@@ -1,28 +1,34 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import AdminLogin from '../views/AdminLogin.vue'
+import Home from '../views/Home.vue'
+import Login from '../views/Login.vue'
+import Register from '../views/Register.vue'
 import AdminDashboard from '../views/AdminDashboard.vue'
 import GetEstimate from '../views/GetEstimate.vue'
 
 const routes = [
-  {
-    path: '/',
-    redirect: '/estimate'
-  },
-  {
-    path: '/estimate',
-    component: GetEstimate
-  },
-  {
-    path: '/admin/login',
-    component: AdminLogin
-  },
+  { path: '/', component: Home },
+  { path: '/login', component: Login },
+  { path: '/register', component: Register },
+  { path: '/estimate', component: GetEstimate },
   {
     path: '/admin/dashboard',
     component: AdminDashboard,
     beforeEnter: () => {
-      if (!localStorage.getItem('adminAuth')) return '/admin/login'
+      const session = localStorage.getItem('sricaterers_session')
+      if (!session) return '/login'
+      const user = JSON.parse(session)
+      if (user.role !== 'admin') return '/'
     }
-  }
+  },
+  {
+    path: '/my-orders',
+    component: () => import('../views/MyOrders.vue'),
+    beforeEnter: () => {
+      if (!localStorage.getItem('sricaterers_session')) return '/login'
+    }
+  },
+  // Keep old admin login route redirecting to unified login
+  { path: '/admin/login', redirect: '/login' }
 ]
 
 const router = createRouter({
