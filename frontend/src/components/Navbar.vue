@@ -19,24 +19,36 @@
 
         <!-- Desktop Nav Links -->
         <div class="hidden md:flex items-center gap-1">
-          <RouterLink
-            v-for="link in navLinks"
-            :key="link.to"
-            :to="link.to"
+          <RouterLink v-for="link in navLinks" :key="link.to" :to="link.to"
             class="px-3 py-2 rounded-lg text-sm font-medium text-[#555] hover:text-[#7a1c2e] hover:bg-[#f9f4ee]
                    transition-all duration-150 relative group"
-            active-class="text-[#7a1c2e] bg-[#f9f4ee]"
-          >
+            active-class="text-[#7a1c2e] bg-[#f9f4ee]">
             {{ link.label }}
             <span class="absolute bottom-1 left-3 right-3 h-0.5 bg-[#7a1c2e] scale-x-0 group-hover:scale-x-100
                          transition-transform duration-200 origin-left rounded-full"></span>
           </RouterLink>
 
-          <!-- Admin button -->
-          <RouterLink to="/admin/login"
+          <!-- Logged in state -->
+          <div v-if="isLoggedIn" class="flex items-center gap-2 ml-2">
+            <div class="flex items-center gap-2 px-3 py-1.5 bg-[#f9f4ee] rounded-lg border border-[#e8ddd0]">
+              <div class="w-6 h-6 rounded-full bg-[#7a1c2e] flex items-center justify-center">
+                <span class="text-white text-[10px] font-bold">{{ currentUser?.name?.charAt(0) }}</span>
+              </div>
+              <span class="text-sm font-medium text-[#555]">{{ currentUser?.name }}</span>
+              <span v-if="isAdmin"
+                class="text-[10px] bg-[#7a1c2e] text-white px-1.5 py-0.5 rounded font-semibold">Admin</span>
+            </div>
+            <button @click="handleLogout"
+              class="px-3 py-2 text-sm text-[#888] hover:text-[#7a1c2e] hover:bg-[#f9f4ee] rounded-lg transition-all">
+              Logout
+            </button>
+          </div>
+
+          <!-- Not logged in -->
+          <RouterLink v-else to="/login"
             class="ml-2 px-4 py-2 bg-[#7a1c2e] text-white text-sm font-semibold rounded-lg
                    hover:bg-[#8f2035] transition-colors duration-150 shadow-sm">
-            Admin
+            Login
           </RouterLink>
         </div>
 
@@ -64,20 +76,25 @@
 
     <!-- Mobile Menu -->
     <div v-if="mobileOpen" class="md:hidden border-t border-[#f0e8de] bg-white px-4 py-3 space-y-1">
-      <RouterLink
-        v-for="link in navLinks"
-        :key="link.to"
-        :to="link.to"
-        @click="mobileOpen = false"
+      <RouterLink v-for="link in navLinks" :key="link.to" :to="link.to" @click="mobileOpen = false"
         class="block px-3 py-2.5 rounded-lg text-sm font-medium text-[#555] hover:text-[#7a1c2e] hover:bg-[#f9f4ee] transition-colors"
-        active-class="text-[#7a1c2e] bg-[#f9f4ee]"
-      >
+        active-class="text-[#7a1c2e] bg-[#f9f4ee]">
         {{ link.label }}
       </RouterLink>
-      <RouterLink to="/admin/login" @click="mobileOpen = false"
+
+      <div v-if="isLoggedIn" class="pt-2 border-t border-[#f0e8de]">
+        <p class="px-3 py-2 text-sm text-[#555] font-medium">{{ currentUser?.name }}
+          <span v-if="isAdmin" class="ml-1 text-[10px] bg-[#7a1c2e] text-white px-1.5 py-0.5 rounded">Admin</span>
+        </p>
+        <button @click="handleLogout" class="block w-full text-left px-3 py-2.5 rounded-lg text-sm text-red-500 hover:bg-red-50">
+          Logout
+        </button>
+      </div>
+      <RouterLink v-else to="/login" @click="mobileOpen = false"
         class="block px-3 py-2.5 rounded-lg text-sm font-semibold text-white bg-[#7a1c2e] text-center mt-2">
-        Admin
+        Login
       </RouterLink>
+
       <div class="flex items-center gap-2 px-3 py-2 text-sm text-[#777]">
         <svg class="w-4 h-4 text-[#7a1c2e]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -91,7 +108,11 @@
 
 <script setup>
 import { ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { useAuth } from '../composables/useAuth'
 
+const router = useRouter()
+const { isLoggedIn, isAdmin, currentUser, logout } = useAuth()
 const mobileOpen = ref(false)
 
 const navLinks = [
@@ -101,4 +122,10 @@ const navLinks = [
   { label: 'Snacks & Sweets', to: '/snacks' },
   { label: 'My Orders', to: '/my-orders' },
 ]
+
+const handleLogout = () => {
+  logout()
+  mobileOpen.value = false
+  router.push('/')
+}
 </script>
