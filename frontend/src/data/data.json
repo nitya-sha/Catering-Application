@@ -1,0 +1,178 @@
+{
+  "menuData": {
+    "Breakfast": {
+      "mainItems": [
+        { "id": "b1", "name": "Idli", "pricePerPlate": 20 },
+        { "id": "b2", "name": "Dosa", "pricePerPlate": 25 },
+        { "id": "b3", "name": "Vada", "pricePerPlate": 20 },
+        { "id": "b4", "name": "Puri", "pricePerPlate": 22 },
+        { "id": "b5", "name": "Upma", "pricePerPlate": 18 },
+        { "id": "b6", "name": "Pongal", "pricePerPlate": 20 },
+        { "id": "b7", "name": "Uthappam", "pricePerPlate": 25 },
+        { "id": "b8", "name": "Poha", "pricePerPlate": 15 },
+        { "id": "b9", "name": "Kesari", "pricePerPlate": 18 },
+        { "id": "b10", "name": "Bonda", "pricePerPlate": 20 }
+      ],
+      "accompaniments": [
+        { "id": "ba1", "name": "Coconut Chutney", "pricePerPlate": 5 },
+        { "id": "ba2", "name": "Sambar", "pricePerPlate": 8 },
+        { "id": "ba3", "name": "Molagai Podi", "pricePerPlate": 5 }
+      ]
+    },
+    "Lunch": {
+      "mainItems": [
+        { "id": "l1", "name": "Veg Thali", "pricePerPlate": 120 },
+        { "id": "l2", "name": "Non-Veg Thali", "pricePerPlate": 180 },
+        { "id": "l3", "name": "Biryani", "pricePerPlate": 150 },
+        { "id": "l4", "name": "Pulao", "pricePerPlate": 100 },
+        { "id": "l5", "name": "Curd Rice", "pricePerPlate": 40 },
+        { "id": "l6", "name": "Rasam Rice", "pricePerPlate": 35 }
+      ],
+      "accompaniments": [
+        { "id": "la1", "name": "Papad", "pricePerPlate": 5 },
+        { "id": "la2", "name": "Pickle", "pricePerPlate": 5 },
+        { "id": "la3", "name": "Buttermilk", "pricePerPlate": 10 },
+        { "id": "la4", "name": "Raita", "pricePerPlate": 12 }
+      ]
+    },
+    "Tiffin": {
+      "mainItems": [
+        { "id": "t1", "name": "Samosa", "pricePerPlate": 15 },
+        { "id": "t2", "name": "Kachori", "pricePerPlate": 15 },
+        { "id": "t3", "name": "Bread Pakoda", "pricePerPlate": 18 },
+        { "id": "t4", "name": "Aloo Tikki", "pricePerPlate": 20 },
+        { "id": "t5", "name": "Dhokla", "pricePerPlate": 18 }
+      ],
+      "accompaniments": [
+        { "id": "ta1", "name": "Green Chutney", "pricePerPlate": 5 },
+        { "id": "ta2", "name": "Tamarind Chutney", "pricePerPlate": 5 }
+      ]
+    },
+    "Dinner": {
+      "mainItems": [
+        { "id": "d1", "name": "Paneer Butter Masala", "pricePerPlate": 80 },
+        { "id": "d2", "name": "Dal Makhani", "pricePerPlate": 60 },
+        { "id": "d3", "name": "Chicken Curry", "pricePerPlate": 120 },
+        { "id": "d4", "name": "Mutton Curry", "pricePerPlate": 160 },
+        { "id": "d5", "name": "Naan / Roti", "pricePerPlate": 15 },
+        { "id": "d6", "name": "Jeera Rice", "pricePerPlate": 40 },
+        { "id": "d7", "name": "Gulab Jamun", "pricePerPlate": 25 },
+        { "id": "d8", "name": "Kheer", "pricePerPlate": 30 }
+      ],
+      "accompaniments": [
+        { "id": "da1", "name": "Salad", "pricePerPlate": 10 },
+        { "id": "da2", "name": "Papad", "pricePerPlate": 5 },
+        { "id": "da3", "name": "Pickle", "pricePerPlate": 5 }
+      ]
+    }
+  },
+  "addOnStalls": [
+    { "id": "s1", "name": "Ice Cream Stall", "price": 5000 },
+    { "id": "s2", "name": "Beeda Stall", "price": 3000 },
+    { "id": "s3", "name": "Chaat Stall", "price": 4000 },
+    { "id": "s4", "name": "Tea/Coffee Stall", "price": 2500 }
+  ],
+  "outsourcedServices": [
+    { "id": "o1", "name": "Flower Decoration", "note": "Quoted separately" },
+    { "id": "o2", "name": "DJ / Music", "note": "Quoted separately" },
+    { "id": "o3", "name": "Priest Arrangement", "note": "Quoted separately" }
+  ],
+  "functionTypes": [
+    "Wedding",
+    "Ayush Homam",
+    "Upanayanam",
+    "Gruhapravesam",
+    "Corporate Programs",
+    "Birthday Party",
+    "Engagement",
+    "Reception",
+    "Seemantham",
+    "Sashtiapthapoorthi"
+  ],
+  "orders": [
+    {
+      "id": "SR001",
+      "customer": "Ravi Kumar",
+      "phone": "+91 99887 76655",
+      "type": "Catering",
+      "functionType": "Wedding",
+      "items": "Veg Thali × 100, Biryani × 50",
+      "guests": 100,
+      "startDate": "2026-03-15",
+      "endDate": "2026-03-16",
+      "amount": 185000,
+      "date": "2026-03-15",
+      "status": "pending"
+    },
+    {
+      "id": "SR002",
+      "customer": "Priya Sharma",
+      "phone": "+91 88776 65544",
+      "type": "Snack",
+      "functionType": null,
+      "items": "Mysore Pak 2kg, Mixture 3kg",
+      "guests": null,
+      "startDate": "2026-02-20",
+      "endDate": "2026-02-20",
+      "amount": 1550,
+      "date": "2026-02-20",
+      "status": "confirmed"
+    },
+    {
+      "id": "SR003",
+      "customer": "Anand Rao",
+      "phone": "+91 77665 54433",
+      "type": "Catering",
+      "functionType": "Corporate Programs",
+      "items": "Non-Veg Thali × 200, Buttermilk × 200",
+      "guests": 200,
+      "startDate": "2026-03-08",
+      "endDate": "2026-03-08",
+      "amount": 320000,
+      "date": "2026-03-08",
+      "status": "completed"
+    },
+    {
+      "id": "SR004",
+      "customer": "Lakshmi Devi",
+      "phone": "+91 66554 43322",
+      "type": "Snack",
+      "functionType": null,
+      "items": "Laddu 5kg, Kaju Katli 2kg",
+      "guests": null,
+      "startDate": "2026-02-18",
+      "endDate": "2026-02-18",
+      "amount": 3350,
+      "date": "2026-02-18",
+      "status": "completed"
+    },
+    {
+      "id": "SR005",
+      "customer": "Suresh Babu",
+      "phone": "+91 55443 32211",
+      "type": "Catering",
+      "functionType": "Engagement",
+      "items": "Veg Thali × 150, Puri × 150",
+      "guests": 150,
+      "startDate": "2026-03-20",
+      "endDate": "2026-03-21",
+      "amount": 225000,
+      "date": "2026-03-20",
+      "status": "confirmed"
+    },
+    {
+      "id": "SR006",
+      "customer": "Meena Iyer",
+      "phone": "+91 44332 21100",
+      "type": "Snack",
+      "functionType": null,
+      "items": "Halwa 3kg, Murukku 2kg",
+      "guests": null,
+      "startDate": "2026-02-25",
+      "endDate": "2026-02-25",
+      "amount": 2100,
+      "date": "2026-02-25",
+      "status": "pending"
+    }
+  ]
+}
