@@ -40,6 +40,7 @@ export function useAuth() {
     const isEmail = identifier.includes('@')
 
     if (isEmail) {
+      // Check admin first
       if (identifier === ADMIN.email && password === ADMIN.password) {
         const s = { role: 'admin', name: ADMIN.name, identifier }
         session.value = s
@@ -47,9 +48,23 @@ export function useAuth() {
         localStorage.setItem('adminAuth', 'true')
         return { success: true, role: 'admin' }
       }
-      return { success: false, message: 'Invalid admin credentials.' }
+
+      // Try customer email login
+      const users = loadUsers()
+      const user = users.find(u => u.email?.toLowerCase() === identifier.toLowerCase())
+      if (!user) {
+        return { success: false, message: 'No account found with this email address.' }
+      }
+      if (user.password !== password) {
+        return { success: false, message: 'Incorrect password.' }
+      }
+      const s = { role: 'customer', name: user.name, phone: user.phone, email: user.email }
+      session.value = s
+      localStorage.setItem(SESSION_KEY, JSON.stringify(s))
+      return { success: true, role: 'customer' }
     }
 
+    // Phone number login
     const users = loadUsers()
     const phone = identifier.replace(/\s+/g, '')
     const user = users.find(u => u.phone.replace(/\s+/g, '') === phone)
@@ -73,6 +88,9 @@ export function useAuth() {
 
     if (users.find(u => u.phone.replace(/\s+/g, '') === cleanPhone)) {
       return { success: false, message: 'An account with this phone number already exists.' }
+    }
+    if (users.find(u => u.email?.toLowerCase() === email.toLowerCase())) {
+      return { success: false, message: 'An account with this email already exists.' }
     }
 
     const newUser = { name, phone: cleanPhone, email, password }

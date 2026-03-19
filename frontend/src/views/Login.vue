@@ -1,11 +1,9 @@
 <template>
   <div class="min-h-screen bg-[#f5f0e8] flex items-center justify-center px-4 py-12 relative overflow-hidden">
-    <!-- Decorative blobs -->
     <div class="absolute top-0 left-0 w-72 h-72 bg-[#7a1c2e]/5 rounded-full -translate-x-1/2 -translate-y-1/2 pointer-events-none"></div>
     <div class="absolute bottom-0 right-0 w-96 h-96 bg-[#2d5a27]/5 rounded-full translate-x-1/3 translate-y-1/3 pointer-events-none"></div>
 
     <div class="w-full max-w-md z-10">
-      <!-- Card -->
       <div class="bg-white rounded-2xl shadow-xl border border-[#e8ddd0] overflow-hidden">
         <div class="h-1.5 bg-gradient-to-r from-[#7a1c2e] via-[#a52840] to-[#2d5a27]"></div>
 
@@ -27,31 +25,31 @@
             {{ error }}
           </div>
 
-          <!-- Form -->
           <div class="space-y-4">
-            <!-- Identifier input -->
+            <!-- Identifier -->
             <div>
               <label class="block text-sm font-medium text-[#444] mb-1.5">
-                Email or Phone Number
+                Phone Number or Email
               </label>
               <div class="relative">
                 <input
                   v-model="identifier"
                   type="text"
-                  placeholder="admin@vrgroup.in or 9876543210"
+                  placeholder="9876543210 or you@email.com"
                   class="w-full px-4 py-3 rounded-lg border border-[#ddd] bg-[#fafafa] text-sm text-[#333]
                          focus:outline-none focus:border-[#7a1c2e] focus:ring-2 focus:ring-[#7a1c2e]/10
                          transition-all duration-200 placeholder-[#bbb]"
                   @keyup.enter="handleLogin"
                 />
-                <!-- Auto-detect badge -->
                 <span v-if="identifier.length > 2"
                   :class="isEmailInput ? 'bg-blue-100 text-blue-600' : 'bg-green-100 text-green-600'"
                   class="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-semibold px-2 py-0.5 rounded-full">
-                  {{ isEmailInput ? 'Admin' : 'Customer' }}
+                  {{ isEmailInput ? 'Email' : 'Phone' }}
                 </span>
               </div>
-              <p class="text-[10px] text-[#bbb] mt-1">We'll detect if you're an admin or customer automatically</p>
+              <p class="text-[10px] text-[#bbb] mt-1">
+                Use your registered phone number or email address
+              </p>
             </div>
 
             <!-- Password -->
@@ -70,14 +68,11 @@
                 <button type="button" @click="showPassword = !showPassword"
                   class="absolute right-3 top-1/2 -translate-y-1/2 text-[#aaa] hover:text-[#666] transition-colors">
                   <svg v-if="!showPassword" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                      d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                      d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
                   </svg>
                   <svg v-else class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                      d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
                   </svg>
                 </button>
               </div>
@@ -107,16 +102,14 @@
             <div class="flex-1 h-px bg-[#eee]"></div>
           </div>
 
-          <!-- Register link -->
           <RouterLink to="/register"
             class="block w-full py-2.5 border-2 border-[#7a1c2e] text-[#7a1c2e] font-semibold rounded-lg
                    text-center text-sm hover:bg-[#7a1c2e] hover:text-white transition-all duration-200">
             Create an Account
           </RouterLink>
 
-          <!-- Demo hint -->
           <p class="text-center text-xs text-[#bbb] mt-5">
-            Admin demo: admin@vrgroup.in / admin123
+            Admin: admin@vrgroup.in / admin123
           </p>
         </div>
       </div>
@@ -152,11 +145,7 @@ const handleLogin = async () => {
   loading.value = false
 
   if (result.success) {
-    if (result.role === 'admin') {
-      router.push('/admin/dashboard')
-    } else {
-      router.push('/my-orders')
-    }
+    router.push(result.role === 'admin' ? '/admin/dashboard' : '/my-orders')
   } else {
     error.value = result.message
   }
