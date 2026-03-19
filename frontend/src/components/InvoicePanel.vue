@@ -1,0 +1,219 @@
+<template>
+  <div>
+    <!-- Header -->
+    <div class="mb-6">
+      <button @click="$emit('back')"
+        class="flex items-center gap-1.5 text-sm text-[#555] hover:text-[#7a1c2e] transition-colors mb-4">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+        </svg>
+        Back to Dashboard
+      </button>
+      <h2 class="text-2xl font-bold text-[#1a1a1a]" style="font-family: 'Georgia', serif;">Invoice Generator</h2>
+      <p class="text-[#888] text-sm mt-1">Generate and print invoices for completed orders</p>
+    </div>
+
+    <!-- Order Selector -->
+    <div class="bg-white rounded-xl border border-[#e8ddd0] p-6 shadow-sm mb-6">
+      <label class="block text-sm font-medium text-[#444] mb-2">Select Order</label>
+      <div class="relative max-w-lg">
+        <select v-model="selectedOrderId"
+          :class="selectedOrderId ? 'border-[#7a1c2e]' : 'border-[#ddd]'"
+          class="w-full px-4 py-2.5 rounded-lg border bg-white text-sm text-[#333]
+                 focus:outline-none appearance-none cursor-pointer transition-colors">
+          <option value="">Choose an order...</option>
+          <option v-for="o in orders" :key="o.id" :value="o.id">
+            {{ o.id }} — {{ o.customer }} (₹{{ o.amount.toLocaleString('en-IN') }})
+          </option>
+        </select>
+        <svg class="w-4 h-4 text-[#aaa] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
+          fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+        </svg>
+      </div>
+    </div>
+
+    <!-- Invoice Card -->
+    <div v-if="selectedOrder" class="bg-white rounded-xl border border-[#e8ddd0] shadow-sm mb-6 overflow-hidden">
+      <div id="invoice-content" class="p-8">
+
+        <!-- Invoice Header -->
+        <div class="flex items-start justify-between mb-8">
+          <div>
+            <h2 class="text-2xl font-bold" style="font-family: 'Georgia', serif;">
+              <span class="text-[#1a1a1a]">VR </span>
+              <span class="text-[#c47a1e]">Group</span>
+            </h2>
+            <p class="text-[#777] text-xs mt-1">123 Market Road, Local City</p>
+            <p class="text-[#777] text-xs">GSTIN: 29ABCDE1234F1Z5</p>
+          </div>
+          <div class="text-right">
+            <p class="text-2xl font-bold text-[#1a1a1a] uppercase tracking-widest text-sm">INVOICE</p>
+            <p class="text-[#7a1c2e] font-semibold mt-1">#{{ selectedOrder.id }}</p>
+            <p class="text-[#888] text-xs mt-0.5">{{ invoiceDate }}</p>
+          </div>
+        </div>
+
+        <!-- Divider -->
+        <div class="h-px bg-[#f0e8de] mb-6"></div>
+
+        <!-- Bill To -->
+        <div class="mb-6">
+          <p class="text-xs font-bold uppercase tracking-widest text-[#aaa] mb-2">Bill To</p>
+          <p class="font-bold text-[#1a1a1a]">{{ selectedOrder.customer }}</p>
+          <p class="text-[#777] text-sm">{{ selectedOrder.phone }}</p>
+          <p v-if="selectedOrder.functionType" class="text-[#777] text-sm">{{ selectedOrder.functionType }}</p>
+          <p v-if="selectedOrder.startDate" class="text-[#777] text-sm">
+            Event: {{ selectedOrder.startDate }}
+            <span v-if="selectedOrder.endDate && selectedOrder.endDate !== selectedOrder.startDate">
+              → {{ selectedOrder.endDate }}
+            </span>
+          </p>
+        </div>
+
+        <!-- Items Table -->
+        <div class="rounded-lg overflow-hidden border border-[#f0e8de] mb-6">
+          <table class="w-full text-sm">
+            <thead>
+              <tr class="bg-[#faf6f0]">
+                <th class="text-left px-4 py-3 text-xs font-bold uppercase tracking-wider text-[#888]">Description</th>
+                <th v-if="selectedOrder.guests" class="text-center px-4 py-3 text-xs font-bold uppercase tracking-wider text-[#888]">Guests</th>
+                <th class="text-right px-4 py-3 text-xs font-bold uppercase tracking-wider text-[#888]">Amount</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[#f5ede4]">
+              <tr v-for="(line, i) in invoiceLines" :key="i">
+                <td class="px-4 py-3 text-[#333]">{{ line.desc }}</td>
+                <td v-if="selectedOrder.guests" class="px-4 py-3 text-center text-[#777]">
+                  {{ selectedOrder.guests }}
+                </td>
+                <td class="px-4 py-3 text-right font-medium text-[#333]">₹{{ line.amount.toLocaleString('en-IN') }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Totals -->
+        <div class="flex justify-end mb-8">
+          <div class="w-64 space-y-2">
+            <div class="flex justify-between text-sm text-[#777]">
+              <span>Subtotal</span>
+              <span>₹{{ selectedOrder.amount.toLocaleString('en-IN') }}</span>
+            </div>
+            <div class="flex justify-between text-sm text-[#777]">
+              <span>GST (5%)</span>
+              <span>₹{{ gstAmount.toLocaleString('en-IN') }}</span>
+            </div>
+            <div class="h-px bg-[#f0e8de]"></div>
+            <div class="flex justify-between font-bold text-base">
+              <span class="text-[#1a1a1a]">Total</span>
+              <span class="text-[#7a1c2e]">₹{{ grandTotal.toLocaleString('en-IN') }}</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Status badge -->
+        <div class="flex justify-between items-center">
+          <p class="text-xs text-[#aaa] text-center flex-1">
+            Thank you for your business! • info@vrgroup.in • +91 98765 43210
+          </p>
+          <span :class="{
+            'bg-amber-100 text-amber-700': selectedOrder.status === 'pending',
+            'bg-blue-100 text-blue-700': selectedOrder.status === 'confirmed',
+            'bg-emerald-100 text-emerald-700': selectedOrder.status === 'completed',
+            'bg-red-100 text-red-700': selectedOrder.status === 'cancelled',
+          }" class="px-3 py-1 rounded-full text-xs font-semibold capitalize">
+            {{ selectedOrder.status }}
+          </span>
+        </div>
+
+      </div>
+
+      <!-- Print Button (outside invoice-content so it doesn't print) -->
+      <div class="px-8 pb-6 flex justify-center no-print">
+        <button @click="printInvoice"
+          class="flex items-center gap-2 px-6 py-3 bg-[#7a1c2e] text-white font-semibold rounded-lg
+                 hover:bg-[#8f2035] transition-colors shadow-sm text-sm">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+          </svg>
+          Print / Save as PDF
+        </button>
+      </div>
+    </div>
+
+    <!-- Empty state -->
+    <div v-else class="bg-white rounded-xl border border-[#e8ddd0] p-12 shadow-sm text-center">
+      <div class="w-14 h-14 rounded-full bg-[#f5f0e8] flex items-center justify-center mx-auto mb-4">
+        <svg class="w-7 h-7 text-[#ccc]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+            d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+        </svg>
+      </div>
+      <p class="text-[#aaa] text-sm">Select an order above to generate its invoice</p>
+    </div>
+
+  </div>
+</template>
+
+<script setup>
+import { ref, computed } from 'vue'
+import { useOrders } from '../composables/useOrders'
+
+defineEmits(['back'])
+const { orders } = useOrders()
+
+const selectedOrderId = ref('')
+
+const selectedOrder = computed(() =>
+  orders.value.find(o => o.id === selectedOrderId.value) || null
+)
+
+const invoiceDate = computed(() => {
+  const d = selectedOrder.value?.date || new Date().toISOString().split('T')[0]
+  return new Date(d).toLocaleDateString('en-IN', { year: 'numeric', month: 'long', day: 'numeric' })
+})
+
+const invoiceLines = computed(() => {
+  if (!selectedOrder.value) return []
+  const o = selectedOrder.value
+  // Try to parse items into individual lines
+  const rawItems = o.items || ''
+  if (rawItems.includes('|')) {
+    return rawItems.split('|').map(part => ({
+      desc: part.trim(),
+      amount: Math.round(o.amount / rawItems.split('|').length)
+    }))
+  }
+  // Single line
+  return [{ desc: rawItems || `${o.type} Service`, amount: o.amount }]
+})
+
+const gstAmount = computed(() =>
+  selectedOrder.value ? Math.round(selectedOrder.value.amount * 0.05) : 0
+)
+
+const grandTotal = computed(() =>
+  selectedOrder.value ? selectedOrder.value.amount + gstAmount.value : 0
+)
+
+function printInvoice() {
+  window.print()
+}
+</script>
+
+<style>
+@media print {
+  /* Hide everything except the invoice */
+  body * { visibility: hidden; }
+  #invoice-content, #invoice-content * { visibility: visible; }
+  #invoice-content {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%;
+    padding: 40px;
+  }
+  .no-print { display: none !important; }
+}
+</style>
