@@ -4,12 +4,15 @@ import Login from '../views/Login.vue'
 import Register from '../views/Register.vue'
 import AdminDashboard from '../views/AdminDashboard.vue'
 import GetEstimate from '../views/GetEstimate.vue'
+import Menu from '../views/Menu.vue'
 
 const routes = [
   { path: '/', component: Home },
   { path: '/login', component: Login },
   { path: '/register', component: Register },
   { path: '/estimate', component: GetEstimate },
+  { path: '/menu', component: Menu },
+  { path: '/customize-menu', redirect: '/menu' }, // keep old route working
   {
     path: '/admin/dashboard',
     component: AdminDashboard,
@@ -27,7 +30,6 @@ const routes = [
       if (!localStorage.getItem('sricaterers_session')) return '/login'
     }
   },
-  // Keep old admin login route redirecting to unified login
   { path: '/admin/login', redirect: '/login' }
 ]
 
