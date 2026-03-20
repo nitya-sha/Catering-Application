@@ -5,6 +5,7 @@ import Register from '../views/Register.vue'
 import AdminDashboard from '../views/AdminDashboard.vue'
 import GetEstimate from '../views/GetEstimate.vue'
 import Menu from '../views/Menu.vue'
+import Snacks from '../views/Snacks.vue' 
 
 const routes = [
   { path: '/', component: Home },
@@ -13,6 +14,7 @@ const routes = [
   { path: '/estimate', component: GetEstimate },
   { path: '/menu', component: Menu },
   { path: '/customize-menu', redirect: '/menu' }, // keep old route working
+  { path: '/snacks', component: Snacks },
   {
     path: '/admin/dashboard',
     component: AdminDashboard,
