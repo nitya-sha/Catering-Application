@@ -23,7 +23,7 @@
       </div>
     </div>
 
-    <div class="max-w-5xl mx-auto px-6 py-10">
+    <div class="max-w-6xl mx-auto px-6 py-10">
 
       <!-- Category Tabs -->
       <div class="flex gap-2 flex-wrap mb-6 justify-center">
@@ -49,27 +49,111 @@
         </div>
       </div>
 
-      <!-- Product Section -->
-      <div class="bg-white rounded-2xl border border-[#e8ddd0] overflow-hidden shadow-sm">
-        <div class="px-6 py-4 border-b border-[#f0e8de] flex items-center justify-between bg-[#faf6f0]">
-          <div class="flex items-center gap-3">
-            <span class="text-xl">{{ activeCategoryMeta.icon }}</span>
-            <h2 class="font-bold text-[#1a1a1a] text-lg" style="font-family: 'Georgia', serif;">{{
-              activeCategoryMeta.label }}</h2>
-          </div>
-          <span class="text-xs text-[#aaa] font-medium">Price per kg</span>
-        </div>
+      <div class="grid lg:grid-cols-[1fr_360px] gap-6">
 
-        <div v-if="visibleItems.length" class="p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          <div v-for="item in visibleItems" :key="item.id" class="flex items-center justify-between px-4 py-3 rounded-xl bg-[#faf6f0]
+        <!-- Product Section -->
+        <div class="bg-white rounded-2xl border border-[#e8ddd0] overflow-hidden shadow-sm">
+          <div class="px-6 py-4 border-b border-[#f0e8de] flex items-center justify-between bg-[#faf6f0]">
+            <div class="flex items-center gap-3">
+              <span class="text-xl">{{ activeCategoryMeta.icon }}</span>
+              <h2 class="font-bold text-[#1a1a1a] text-lg" style="font-family: 'Georgia', serif;">{{
+                activeCategoryMeta.label }}</h2>
+            </div>
+            <span class="text-xs text-[#aaa] font-medium">Price per kg</span>
+          </div>
+
+          <div v-if="visibleItems.length" class="p-6 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div v-for="item in visibleItems" :key="item.id" class="px-4 py-3 rounded-xl bg-[#faf6f0]
                    border border-[#f0e8de] hover:border-[#7a1c2e]/20 transition-colors">
-            <span class="text-sm font-medium text-[#333]">{{ item.name }}</span>
-            <span class="text-sm font-bold text-[#7a1c2e]">₹{{ item.price.toLocaleString('en-IN') }}</span>
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <span class="text-sm font-medium text-[#333]">{{ item.name }}</span>
+                <span class="text-sm font-bold text-[#7a1c2e]">₹{{ item.price.toLocaleString('en-IN') }}</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <div class="inline-flex items-center gap-2">
+                  <button @click="decreaseQty(item.id)"
+                    class="w-7 h-7 rounded-full border border-[#decfbe] text-[#7a1c2e] text-sm font-semibold hover:bg-[#f5ede3]">-</button>
+                  <span class="w-6 text-center text-sm text-[#444]">{{ getQty(item.id) }}</span>
+                  <button @click="increaseQty(item)"
+                    class="w-7 h-7 rounded-full border border-[#decfbe] text-[#7a1c2e] text-sm font-semibold hover:bg-[#f5ede3]">+</button>
+                </div>
+                <button @click="increaseQty(item)"
+                  class="px-3 py-1.5 rounded-md text-xs font-semibold bg-[#7a1c2e] text-white hover:bg-[#671727]">
+                  Add
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div v-else class="p-10 text-center text-sm text-[#8e8172]">
+            No items found for your search.
           </div>
         </div>
 
-        <div v-else class="p-10 text-center text-sm text-[#8e8172]">
-          No items found for your search.
+        <!-- Cart Panel -->
+        <div class="bg-white rounded-2xl border border-[#e8ddd0] shadow-sm h-fit lg:sticky lg:top-24">
+          <div class="px-5 py-4 border-b border-[#f0e8de] bg-[#faf6f0] flex items-center justify-between">
+            <h3 class="font-bold text-[#1a1a1a]" style="font-family: 'Georgia', serif;">Cart</h3>
+            <span class="text-xs text-[#888]">{{ totalItems }} item(s)</span>
+          </div>
+
+          <div class="p-5">
+            <div v-if="!cartItems.length" class="text-sm text-[#8e8172] text-center py-6">
+              Your cart is empty.
+            </div>
+
+            <div v-else>
+              <div class="space-y-2 max-h-56 overflow-auto pr-1">
+                <div v-for="line in cartItems" :key="line.id"
+                  class="rounded-lg border border-[#efe5d9] bg-[#fcfaf7] p-3">
+                  <div class="flex items-center justify-between mb-2">
+                    <p class="text-sm text-[#333] font-medium">{{ line.name }}</p>
+                    <button @click="removeFromCart(line.id)"
+                      class="text-xs text-[#a76a6a] hover:text-[#7a1c2e]">Remove</button>
+                  </div>
+                  <div class="flex items-center justify-between">
+                    <div class="inline-flex items-center gap-2">
+                      <button @click="decreaseQty(line.id)"
+                        class="w-6 h-6 rounded-full border border-[#decfbe] text-[#7a1c2e] text-xs font-semibold hover:bg-[#f5ede3]">-</button>
+                      <span class="w-5 text-center text-xs text-[#444]">{{ line.quantity }}</span>
+                      <button @click="increaseQty(line)"
+                        class="w-6 h-6 rounded-full border border-[#decfbe] text-[#7a1c2e] text-xs font-semibold hover:bg-[#f5ede3]">+</button>
+                    </div>
+                    <p class="text-sm font-bold text-[#7a1c2e]">₹{{ line.lineTotal.toLocaleString('en-IN') }}</p>
+                  </div>
+                </div>
+              </div>
+
+              <div class="border-t border-[#f0e8de] mt-4 pt-4 space-y-2">
+                <div class="flex items-center justify-between text-sm text-[#666]">
+                  <span>Subtotal</span>
+                  <span>₹{{ subtotal.toLocaleString('en-IN') }}</span>
+                </div>
+                <p class="text-[11px] text-[#9a8e80]">Final quote may vary based on packaging and delivery location.</p>
+                <p class="text-base font-bold text-[#7a1c2e]">Total: ₹{{ subtotal.toLocaleString('en-IN') }}</p>
+              </div>
+
+              <div class="border-t border-[#f0e8de] mt-4 pt-4 space-y-3">
+                <h4 class="text-sm font-semibold text-[#333]">Send Request</h4>
+                <input v-model="requestForm.name" type="text" placeholder="Your name"
+                  class="w-full px-3 py-2.5 rounded-lg border border-[#ddd] bg-[#fafafa] text-sm text-[#333] focus:outline-none focus:border-[#7a1c2e]" />
+                <input v-model="requestForm.phone" type="tel" placeholder="Phone number"
+                  class="w-full px-3 py-2.5 rounded-lg border border-[#ddd] bg-[#fafafa] text-sm text-[#333] focus:outline-none focus:border-[#7a1c2e]" />
+                <input v-model="requestForm.deliveryDate" type="date"
+                  class="w-full px-3 py-2.5 rounded-lg border border-[#ddd] bg-[#fafafa] text-sm text-[#333] focus:outline-none focus:border-[#7a1c2e]" />
+                <textarea v-model="requestForm.notes" rows="2" placeholder="Notes (optional)"
+                  class="w-full px-3 py-2.5 rounded-lg border border-[#ddd] bg-[#fafafa] text-sm text-[#333] focus:outline-none focus:border-[#7a1c2e]"></textarea>
+
+                <p v-if="submitError" class="text-xs text-red-500">{{ submitError }}</p>
+                <p v-if="submitSuccess" class="text-xs text-[#2f7d42]">{{ submitSuccess }}</p>
+
+                <button :disabled="isSubmitting" @click="submitSnackRequest"
+                  class="w-full py-3 rounded-lg text-sm font-semibold text-white bg-gradient-to-r from-[#7a1c2e] to-[#a52840] hover:shadow-md disabled:opacity-60 disabled:cursor-not-allowed">
+                  {{ isSubmitting ? 'Submitting...' : `Submit Request - ₹${subtotal.toLocaleString('en-IN')}` }}
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -97,10 +181,17 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, reactive } from 'vue'
+import { useOrders } from '../composables/useOrders'
+
+const { addOrder } = useOrders()
+const SNACK_ORDER_API = import.meta.env.VITE_SNACK_ORDER_API || '/api/snack-orders'
 
 const activeCategory = ref('all')
 const searchQuery = ref('')
+const isSubmitting = ref(false)
+const submitError = ref('')
+const submitSuccess = ref('')
 
 const categories = [
   { key: 'all', label: 'All Items', icon: '🍬' },
@@ -130,6 +221,14 @@ const snackData = {
   ],
 }
 
+const cart = reactive({})
+const requestForm = reactive({
+  name: '',
+  phone: '',
+  deliveryDate: '',
+  notes: '',
+})
+
 const activeCategoryMeta = computed(() => {
   return categories.find((cat) => cat.key === activeCategory.value) || categories[0]
 })
@@ -144,4 +243,115 @@ const visibleItems = computed(() => {
 
   return selected.filter((item) => item.name.toLowerCase().includes(term))
 })
+
+const allItems = computed(() => [...snackData.sweets, ...snackData.savouries, ...snackData['vethal-vadam']])
+
+const cartItems = computed(() => {
+  return allItems.value
+    .filter((item) => cart[item.id] > 0)
+    .map((item) => ({
+      ...item,
+      quantity: cart[item.id],
+      lineTotal: cart[item.id] * item.price,
+    }))
+})
+
+const totalItems = computed(() => {
+  return cartItems.value.reduce((sum, item) => sum + item.quantity, 0)
+})
+
+const subtotal = computed(() => {
+  return cartItems.value.reduce((sum, item) => sum + item.lineTotal, 0)
+})
+
+function getQty(itemId) {
+  return cart[itemId] || 0
+}
+
+function increaseQty(item) {
+  cart[item.id] = (cart[item.id] || 0) + 1
+}
+
+function decreaseQty(itemId) {
+  if (!cart[itemId]) return
+  if (cart[itemId] <= 1) {
+    delete cart[itemId]
+    return
+  }
+  cart[itemId]--
+}
+
+function removeFromCart(itemId) {
+  delete cart[itemId]
+}
+
+function resetCartAndForm() {
+  Object.keys(cart).forEach((key) => delete cart[key])
+  requestForm.name = ''
+  requestForm.phone = ''
+  requestForm.deliveryDate = ''
+  requestForm.notes = ''
+}
+
+async function submitSnackRequest() {
+  submitError.value = ''
+  submitSuccess.value = ''
+
+  if (!cartItems.value.length) {
+    submitError.value = 'Please add at least one item to your cart.'
+    return
+  }
+
+  if (!requestForm.name.trim() || !requestForm.phone.trim()) {
+    submitError.value = 'Please enter your name and phone number.'
+    return
+  }
+
+  const itemsSummary = cartItems.value
+    .map((line) => `${line.name} x ${line.quantity}kg`)
+    .join(', ')
+
+  const payload = {
+    type: 'Snack',
+    customer: requestForm.name.trim(),
+    phone: requestForm.phone.trim(),
+    functionType: null,
+    items: itemsSummary,
+    guests: null,
+    startDate: requestForm.deliveryDate || new Date().toISOString().slice(0, 10),
+    endDate: requestForm.deliveryDate || new Date().toISOString().slice(0, 10),
+    amount: subtotal.value,
+    notes: requestForm.notes.trim(),
+    lines: cartItems.value.map((line) => ({
+      id: line.id,
+      name: line.name,
+      quantityKg: line.quantity,
+      pricePerKg: line.price,
+      lineTotal: line.lineTotal,
+    })),
+  }
+
+  isSubmitting.value = true
+  try {
+    const res = await fetch(SNACK_ORDER_API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    })
+
+    if (!res.ok) {
+      throw new Error(`Request failed with status ${res.status}`)
+    }
+
+    submitSuccess.value = 'Request sent successfully. Our team will contact you shortly.'
+    resetCartAndForm()
+  } catch {
+    // Fallback keeps current app flow working when backend endpoint is not wired yet.
+    const orderId = addOrder(payload)
+    submitSuccess.value = `Request saved locally as ${orderId}. Connect backend endpoint to enable direct submission.`
+    resetCartAndForm()
+  } finally {
+    isSubmitting.value = false
+  }
+}
 </script>

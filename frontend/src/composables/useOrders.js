@@ -35,7 +35,7 @@ export function useOrders() {
     const newOrder = {
       id: newId,
       ...order,
-      type: 'Catering',
+      type: order.type || 'Catering',
       date: order.startDate,
       status: 'pending'
     }
