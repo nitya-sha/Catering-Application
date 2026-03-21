@@ -159,7 +159,7 @@
         </div>
 
         <!-- STEP 5: Customize Menu -->
-        <div v-if="currentStep === 5 && !submitted">
+        <div v-if="currentStep === 5">
           <div class="flex items-start justify-between mb-6">
             <h2 class="text-xl font-bold text-[#1a1a1a]" style="font-family: 'Georgia', serif;">Customize Your Menu</h2>
             <div class="text-right">
@@ -274,27 +274,106 @@
           </div>
 
           <!-- Submit -->
-          <button @click="submitEstimate"
+          <button @click="goToReview"
             class="w-full py-3.5 bg-gradient-to-r from-[#7a1c2e] to-[#a52840] text-white font-semibold
                    rounded-lg hover:shadow-lg transition-all duration-200 text-sm tracking-wide">
-            Submit Estimate — ₹{{ grandTotal.toLocaleString('en-IN') }}
+            Review & Confirm — ₹{{ grandTotal.toLocaleString('en-IN') }}
           </button>
         </div>
 
-        <!-- SUBMITTED -->
-        <div v-if="submitted" class="text-center py-6">
-          <div class="w-16 h-16 rounded-full bg-[#fdf3dc] flex items-center justify-center mx-auto mb-5 text-3xl">
-            🎉
+        <!-- STEP 6: Order Review & Confirmation -->
+        <div v-if="currentStep === 6 && !orderPlaced">
+          <h2 class="text-xl font-bold text-[#1a1a1a] mb-1" style="font-family: 'Georgia', serif;">Review Your Order</h2>
+          <p class="text-sm text-[#888] mb-6">Please review your details before confirming.</p>
+
+          <!-- Summary -->
+          <div class="bg-[#f9f5f0] rounded-xl border border-[#e8ddd0] p-5 mb-6 space-y-3">
+            <div class="flex justify-between text-sm">
+              <span class="text-[#777]">Customer</span>
+              <span class="font-medium text-[#333]">{{ form.name }}</span>
+            </div>
+            <div class="flex justify-between text-sm">
+              <span class="text-[#777]">Phone</span>
+              <span class="font-medium text-[#333]">{{ form.phone }}</span>
+            </div>
+            <div class="flex justify-between text-sm">
+              <span class="text-[#777]">Function</span>
+              <span class="font-medium text-[#333]">{{ form.functionType }}</span>
+            </div>
+            <div class="flex justify-between text-sm">
+              <span class="text-[#777]">Date</span>
+              <span class="font-medium text-[#333]">{{ form.startDate }} {{ form.endDate && form.endDate !== form.startDate ? '→ ' + form.endDate : '' }}</span>
+            </div>
+            <div class="flex justify-between text-sm">
+              <span class="text-[#777]">Guests</span>
+              <span class="font-medium text-[#333]">{{ form.guests }}</span>
+            </div>
+            <div class="h-px bg-[#e8ddd0]"></div>
+            <div class="flex justify-between text-sm">
+              <span class="text-[#777]">Estimate Total</span>
+              <span class="font-bold text-[#1a1a1a]">₹{{ grandTotal.toLocaleString('en-IN') }}</span>
+            </div>
           </div>
-          <h2 class="text-2xl font-bold text-[#1a1a1a] mb-2" style="font-family: 'Georgia', serif;">Estimate Submitted!</h2>
-          <p class="text-[#777] text-sm mb-1">Grand Total:
-            <strong class="text-[#7a1c2e] text-lg">₹{{ grandTotal.toLocaleString('en-IN') }}</strong>
+
+          <!-- Advance Payment Info -->
+          <div class="bg-[#7a1c2e]/5 border border-[#7a1c2e]/20 rounded-xl p-5 mb-6">
+            <p class="text-sm font-semibold text-[#7a1c2e] mb-1">Advance Payment (20%)</p>
+            <p class="text-2xl font-bold text-[#7a1c2e]" style="font-family: 'Georgia', serif;">
+              ₹{{ advanceAmount.toLocaleString('en-IN') }}
+            </p>
+            <p class="text-xs text-[#999] mt-1">Remaining ₹{{ remainingAmount.toLocaleString('en-IN') }} to be paid on the event day.</p>
+          </div>
+
+          <!-- Action Buttons -->
+          <div class="space-y-3">
+            <button @click="confirmOrder"
+              class="w-full py-3.5 bg-gradient-to-r from-[#7a1c2e] to-[#a52840] text-white font-semibold
+                     rounded-lg hover:shadow-lg transition-all duration-200 text-sm flex items-center justify-center gap-2">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+              </svg>
+              Confirm & Pay Advance ₹{{ advanceAmount.toLocaleString('en-IN') }}
+            </button>
+            <button @click="saveDraft"
+              class="w-full py-3 border-2 border-[#ddd] text-[#555] font-semibold rounded-lg
+                     hover:bg-[#f9f5f0] transition-all duration-200 text-sm">
+              Save as Draft — Decide Later
+            </button>
+          </div>
+        </div>
+
+        <!-- ORDER PLACED / DRAFT SAVED -->
+        <div v-if="orderPlaced" class="text-center py-6">
+          <div class="w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-5 text-3xl"
+            :class="isDraft ? 'bg-[#f5f0e8]' : 'bg-[#fdf3dc]'">
+            {{ isDraft ? '📋' : '🎉' }}
+          </div>
+          <h2 class="text-2xl font-bold text-[#1a1a1a] mb-2" style="font-family: 'Georgia', serif;">
+            {{ isDraft ? 'Draft Saved!' : 'Order Confirmed!' }}
+          </h2>
+          <p class="text-[#777] text-sm mb-1">
+            {{ isDraft
+              ? 'Your estimate has been saved as a draft.'
+              : 'Your order has been placed successfully.' }}
           </p>
-          <p class="text-[#999] text-sm mb-8">Our team will contact you at <strong class="text-[#555]">{{ form.phone }}</strong> shortly.</p>
-          <button @click="resetForm"
-            class="px-6 py-2.5 border border-[#ddd] rounded-lg text-sm text-[#555] hover:bg-[#f9f5f0] transition-colors">
-            Submit Another Estimate
-          </button>
+          <p v-if="!isDraft" class="text-[#777] text-sm mb-1">
+            Advance paid: <strong class="text-[#7a1c2e]">₹{{ advanceAmount.toLocaleString('en-IN') }}</strong>
+          </p>
+          <p class="text-[#999] text-sm mb-8">
+            {{ isDraft
+              ? 'You can complete your order anytime from My Orders.'
+              : `Our team will contact you at ${form.phone} shortly.` }}
+          </p>
+          <div class="flex flex-col sm:flex-row gap-3 justify-center">
+            <RouterLink to="/my-orders"
+              class="px-6 py-2.5 bg-[#7a1c2e] text-white font-semibold rounded-lg text-sm hover:bg-[#8f2035] transition-colors">
+              View My Orders
+            </RouterLink>
+            <button @click="resetForm"
+              class="px-6 py-2.5 border border-[#ddd] rounded-lg text-sm text-[#555] hover:bg-[#f9f5f0] transition-colors">
+              New Estimate
+            </button>
+          </div>
         </div>
 
       </div>
@@ -315,18 +394,19 @@ const steps = [
   { key: 'dates', label: 'Date & Guests' },
   { key: 'availability', label: 'Availability' },
   { key: 'customize', label: 'Customize' },
+  { key: 'confirm', label: 'Confirm' },
 ]
 
 const meals = ['Breakfast', 'Lunch', 'Tiffin', 'Dinner']
 const currentStep = ref(1)
 const stepError = ref('')
-const submitted = ref(false)
+const orderPlaced = ref(false)
+const isDraft = ref(false)
 const activeMeal = ref('Breakfast')
 const seerCount = ref('')
 const selectedStalls = ref([])
 const selectedServices = ref([])
 
-// Per-meal selected item IDs
 const selectedItems = reactive({
   Breakfast: [],
   Lunch: [],
@@ -361,17 +441,17 @@ function isSelected(id) {
   return selectedItems[activeMeal.value].includes(id)
 }
 
-const selectedItemsForMeal = computed(() => {
-  return selectedItems[activeMeal.value].map(id => allMealItems.value[id]).filter(Boolean)
-})
+const selectedItemsForMeal = computed(() =>
+  selectedItems[activeMeal.value].map(id => allMealItems.value[id]).filter(Boolean)
+)
 
-const perPlateForMeal = computed(() => {
-  return selectedItemsForMeal.value.reduce((sum, item) => sum + item.pricePerPlate, 0)
-})
+const perPlateForMeal = computed(() =>
+  selectedItemsForMeal.value.reduce((sum, item) => sum + item.pricePerPlate, 0)
+)
 
-const mealSubtotal = computed(() => {
-  return perPlateForMeal.value * (form.guests || 0)
-})
+const mealSubtotal = computed(() =>
+  perPlateForMeal.value * (form.guests || 0)
+)
 
 const grandTotal = computed(() => {
   let total = 0
@@ -380,13 +460,15 @@ const grandTotal = computed(() => {
     const perPlate = items.reduce((sum, item) => sum + item.pricePerPlate, 0)
     total += perPlate * (form.guests || 0)
   })
-  // Add stall costs
   selectedStalls.value.forEach(id => {
     const stall = menuData.addOnStalls.find(s => s.id === id)
     if (stall) total += stall.price
   })
   return total
 })
+
+const advanceAmount = computed(() => Math.round(grandTotal.value * 0.2))
+const remainingAmount = computed(() => grandTotal.value - advanceAmount.value)
 
 function nextStep() {
   stepError.value = ''
@@ -415,16 +497,17 @@ function nextStep() {
 function buildItemsSummary() {
   const parts = []
   meals.forEach(meal => {
-    const names = selectedItems[meal]
-      .map(id => allMealItems.value[id]?.name)
-      .filter(Boolean)
+    const names = selectedItems[meal].map(id => allMealItems.value[id]?.name).filter(Boolean)
     if (names.length) parts.push(`${meal}: ${names.join(', ')}`)
   })
-  if (!parts.length) return 'Custom menu'
-  return parts.join(' | ')
+  return parts.length ? parts.join(' | ') : 'Custom menu'
 }
 
-function submitEstimate() {
+function goToReview() {
+  currentStep.value = 6
+}
+
+function confirmOrder() {
   addOrder({
     customer: form.name,
     phone: form.phone,
@@ -434,8 +517,26 @@ function submitEstimate() {
     startDate: form.startDate,
     endDate: form.endDate,
     amount: grandTotal.value,
+    status: 'confirmed',
   })
-  submitted.value = true
+  isDraft.value = false
+  orderPlaced.value = true
+}
+
+function saveDraft() {
+  addOrder({
+    customer: form.name,
+    phone: form.phone,
+    functionType: form.functionType,
+    items: buildItemsSummary(),
+    guests: form.guests,
+    startDate: form.startDate,
+    endDate: form.endDate,
+    amount: grandTotal.value,
+    status: 'draft',
+  })
+  isDraft.value = true
+  orderPlaced.value = true
 }
 
 function resetForm() {
@@ -445,6 +546,7 @@ function resetForm() {
   selectedServices.value = []
   seerCount.value = ''
   currentStep.value = 1
-  submitted.value = false
+  orderPlaced.value = false
+  isDraft.value = false
 }
 </script>
