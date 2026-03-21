@@ -30,7 +30,7 @@ export function useOrders() {
     const newOrder = {
       id: newId,
       ...order,
-      type: 'Catering',
+      type: order.type || 'Catering',
       date: order.startDate,
       // Use the passed status (draft/confirmed/pending) or default to pending
       status: order.status || 'pending'
