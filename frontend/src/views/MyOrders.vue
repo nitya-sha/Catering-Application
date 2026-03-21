@@ -80,12 +80,28 @@
         <div v-else class="space-y-4">
           <div v-for="order in myEstimates" :key="order.id"
             class="bg-white rounded-xl border border-[#e8ddd0] p-5 shadow-sm hover:shadow-md transition-shadow">
+
+            <!-- Draft banner -->
+            <div v-if="order.status === 'draft'"
+              class="bg-amber-50 border border-amber-200 rounded-lg px-4 py-2.5 mb-4 flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="text-amber-600 text-sm">📋</span>
+                <p class="text-amber-700 text-xs font-medium">This estimate is saved as a draft. Complete your order to confirm it.</p>
+              </div>
+              <button @click="completeOrder(order)"
+                class="px-3 py-1.5 bg-[#7a1c2e] text-white text-xs font-semibold rounded-lg
+                       hover:bg-[#8f2035] transition-colors flex-shrink-0 ml-3">
+                Complete Order
+              </button>
+            </div>
+
             <div class="flex items-start justify-between mb-2">
               <div class="flex items-center gap-2 flex-wrap">
                 <h3 class="font-bold text-[#1a1a1a]" style="font-family: 'Georgia', serif;">
                   {{ order.functionType || order.type }}
                 </h3>
                 <span :class="{
+                  'bg-gray-100 text-gray-600': order.status === 'draft',
                   'bg-amber-100 text-amber-700': order.status === 'pending',
                   'bg-blue-100 text-blue-700': order.status === 'confirmed',
                   'bg-emerald-100 text-emerald-700': order.status === 'completed',
@@ -118,7 +134,6 @@
               </span>
             </div>
 
-            <!-- Item tags -->
             <div class="flex flex-wrap gap-2">
               <span v-for="tag in itemTags(order.items)" :key="tag"
                 class="px-2.5 py-1 bg-[#f5f0e8] text-[#555] text-xs rounded-lg border border-[#e8ddd0]">
@@ -161,6 +176,55 @@
         </div>
       </div>
 
+      <!-- Complete Order Modal -->
+      <div v-if="selectedDraft"
+        class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center px-4">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6">
+          <h3 class="text-lg font-bold text-[#1a1a1a] mb-1" style="font-family: 'Georgia', serif;">Complete Your Order</h3>
+          <p class="text-sm text-[#888] mb-5">Review and confirm your draft order.</p>
+
+          <!-- Summary -->
+          <div class="bg-[#f9f5f0] rounded-xl p-4 mb-5 space-y-2">
+            <div class="flex justify-between text-sm">
+              <span class="text-[#777]">Function</span>
+              <span class="font-medium text-[#333]">{{ selectedDraft.functionType }}</span>
+            </div>
+            <div class="flex justify-between text-sm">
+              <span class="text-[#777]">Date</span>
+              <span class="font-medium text-[#333]">{{ selectedDraft.startDate }}</span>
+            </div>
+            <div class="flex justify-between text-sm">
+              <span class="text-[#777]">Guests</span>
+              <span class="font-medium text-[#333]">{{ selectedDraft.guests }}</span>
+            </div>
+            <div class="h-px bg-[#e8ddd0]"></div>
+            <div class="flex justify-between text-sm font-bold">
+              <span class="text-[#1a1a1a]">Total</span>
+              <span class="text-[#1a1a1a]">₹{{ selectedDraft.amount.toLocaleString('en-IN') }}</span>
+            </div>
+          </div>
+
+          <!-- Advance -->
+          <div class="bg-[#7a1c2e]/5 border border-[#7a1c2e]/20 rounded-xl p-4 mb-5">
+            <p class="text-xs text-[#7a1c2e] font-semibold mb-0.5">Advance Payment (20%)</p>
+            <p class="text-xl font-bold text-[#7a1c2e]">₹{{ Math.round(selectedDraft.amount * 0.2).toLocaleString('en-IN') }}</p>
+            <p class="text-xs text-[#999] mt-1">Remaining ₹{{ Math.round(selectedDraft.amount * 0.8).toLocaleString('en-IN') }} on event day.</p>
+          </div>
+
+          <div class="flex gap-3">
+            <button @click="confirmDraftOrder"
+              class="flex-1 py-3 bg-gradient-to-r from-[#7a1c2e] to-[#a52840] text-white font-semibold
+                     rounded-lg text-sm hover:shadow-md transition-all">
+              Confirm & Pay Advance
+            </button>
+            <button @click="selectedDraft = null"
+              class="px-4 py-3 border border-[#ddd] text-[#555] rounded-lg text-sm hover:bg-[#f9f5f0] transition-colors">
+              Cancel
+            </button>
+          </div>
+        </div>
+      </div>
+
     </div>
   </div>
 </template>
@@ -171,9 +235,10 @@ import { useAuth } from '../composables/useAuth'
 import { useOrders } from '../composables/useOrders'
 
 const { currentUser } = useAuth()
-const { orders } = useOrders()
+const { orders, updateOrderStatus } = useOrders()
 
 const activeTab = ref('estimates')
+const selectedDraft = ref(null)
 
 const myOrders = computed(() => {
   if (!currentUser.value?.phone) return []
@@ -198,9 +263,17 @@ const tabs = computed(() => [
 
 function itemTags(items) {
   if (!items) return []
-  if (items.includes('|')) {
-    return items.split('|').map(s => s.trim()).filter(Boolean).slice(0, 4)
-  }
+  if (items.includes('|')) return items.split('|').map(s => s.trim()).filter(Boolean).slice(0, 4)
   return items.split(',').map(s => s.trim()).filter(Boolean).slice(0, 4)
+}
+
+function completeOrder(order) {
+  selectedDraft.value = order
+}
+
+function confirmDraftOrder() {
+  if (!selectedDraft.value) return
+  updateOrderStatus(selectedDraft.value.id, 'confirmed')
+  selectedDraft.value = null
 }
 </script>
