@@ -24,9 +24,7 @@
           </svg>
         </div>
         <div>
-          <p class="font-bold text-[#1a1a1a] text-lg" style="font-family: 'Georgia', serif;">
-            {{ currentUser?.name }}
-          </p>
+          <p class="font-bold text-[#1a1a1a] text-lg" style="font-family: 'Georgia', serif;">{{ currentUser?.name }}</p>
           <div class="flex flex-wrap items-center gap-3 mt-1">
             <span class="flex items-center gap-1.5 text-sm text-[#777]">
               <svg class="w-3.5 h-3.5 text-[#7a1c2e]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -49,13 +47,10 @@
       <!-- Tabs -->
       <div class="flex gap-2 mb-6">
         <button v-for="tab in tabs" :key="tab.key" @click="activeTab = tab.key"
-          :class="activeTab === tab.key
-            ? 'bg-white border-[#ddd] text-[#1a1a1a] font-semibold shadow-sm'
-            : 'text-[#888] hover:text-[#555]'"
+          :class="activeTab === tab.key ? 'bg-white border-[#ddd] text-[#1a1a1a] font-semibold shadow-sm' : 'text-[#888] hover:text-[#555]'"
           class="px-5 py-2 rounded-lg border border-transparent text-sm transition-all duration-150">
           {{ tab.label }}
-          <span v-if="tab.count > 0"
-            class="ml-1.5 text-xs bg-[#7a1c2e]/10 text-[#7a1c2e] px-1.5 py-0.5 rounded-full font-semibold">
+          <span v-if="tab.count > 0" class="ml-1.5 text-xs bg-[#7a1c2e]/10 text-[#7a1c2e] px-1.5 py-0.5 rounded-full font-semibold">
             {{ tab.count }}
           </span>
         </button>
@@ -63,8 +58,7 @@
 
       <!-- Saved Estimates -->
       <div v-if="activeTab === 'estimates'">
-        <div v-if="myEstimates.length === 0"
-          class="bg-white rounded-xl border border-[#e8ddd0] p-10 text-center shadow-sm">
+        <div v-if="myEstimates.length === 0" class="bg-white rounded-xl border border-[#e8ddd0] p-10 text-center shadow-sm">
           <div class="w-12 h-12 rounded-full bg-[#f5f0e8] flex items-center justify-center mx-auto mb-3">
             <svg class="w-6 h-6 text-[#ccc]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -86,11 +80,10 @@
               class="bg-amber-50 border border-amber-200 rounded-lg px-4 py-2.5 mb-4 flex items-center justify-between">
               <div class="flex items-center gap-2">
                 <span class="text-amber-600 text-sm">📋</span>
-                <p class="text-amber-700 text-xs font-medium">This estimate is saved as a draft. Complete your order to confirm it.</p>
+                <p class="text-amber-700 text-xs font-medium">Saved as draft. Complete your order to confirm it.</p>
               </div>
               <button @click="completeOrder(order)"
-                class="px-3 py-1.5 bg-[#7a1c2e] text-white text-xs font-semibold rounded-lg
-                       hover:bg-[#8f2035] transition-colors flex-shrink-0 ml-3">
+                class="px-3 py-1.5 bg-[#7a1c2e] text-white text-xs font-semibold rounded-lg hover:bg-[#8f2035] transition-colors flex-shrink-0 ml-3">
                 Complete Order
               </button>
             </div>
@@ -134,23 +127,35 @@
               </span>
             </div>
 
-            <div class="flex flex-wrap gap-2">
+            <div class="flex flex-wrap gap-2 mb-4">
               <span v-for="tag in itemTags(order.items)" :key="tag"
                 class="px-2.5 py-1 bg-[#f5f0e8] text-[#555] text-xs rounded-lg border border-[#e8ddd0]">
                 {{ tag }}
               </span>
             </div>
+
+            <!-- Cancel button — only for draft and pending -->
+            <div v-if="order.status === 'draft' || order.status === 'pending'"
+              class="border-t border-[#f0e8de] pt-3 flex justify-end">
+              <button @click="promptCancel(order)"
+                class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-red-500
+                       border border-red-200 rounded-lg hover:bg-red-50 transition-colors">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+                Cancel Order
+              </button>
+            </div>
+
           </div>
         </div>
       </div>
 
       <!-- Order History -->
       <div v-if="activeTab === 'history'">
-        <div v-if="myHistory.length === 0"
-          class="bg-white rounded-xl border border-[#e8ddd0] p-10 text-center shadow-sm">
+        <div v-if="myHistory.length === 0" class="bg-white rounded-xl border border-[#e8ddd0] p-10 text-center shadow-sm">
           <p class="text-[#aaa] text-sm">No order history yet.</p>
         </div>
-
         <div v-else class="space-y-4">
           <div v-for="order in myHistory" :key="order.id"
             class="bg-white rounded-xl border border-[#e8ddd0] p-5 shadow-sm hover:shadow-md transition-shadow">
@@ -177,13 +182,10 @@
       </div>
 
       <!-- Complete Order Modal -->
-      <div v-if="selectedDraft"
-        class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center px-4">
+      <div v-if="selectedDraft" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center px-4">
         <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6">
           <h3 class="text-lg font-bold text-[#1a1a1a] mb-1" style="font-family: 'Georgia', serif;">Complete Your Order</h3>
           <p class="text-sm text-[#888] mb-5">Review and confirm your draft order.</p>
-
-          <!-- Summary -->
           <div class="bg-[#f9f5f0] rounded-xl p-4 mb-5 space-y-2">
             <div class="flex justify-between text-sm">
               <span class="text-[#777]">Function</span>
@@ -203,23 +205,47 @@
               <span class="text-[#1a1a1a]">₹{{ selectedDraft.amount.toLocaleString('en-IN') }}</span>
             </div>
           </div>
-
-          <!-- Advance -->
           <div class="bg-[#7a1c2e]/5 border border-[#7a1c2e]/20 rounded-xl p-4 mb-5">
             <p class="text-xs text-[#7a1c2e] font-semibold mb-0.5">Advance Payment (20%)</p>
             <p class="text-xl font-bold text-[#7a1c2e]">₹{{ Math.round(selectedDraft.amount * 0.2).toLocaleString('en-IN') }}</p>
             <p class="text-xs text-[#999] mt-1">Remaining ₹{{ Math.round(selectedDraft.amount * 0.8).toLocaleString('en-IN') }} on event day.</p>
           </div>
-
           <div class="flex gap-3">
             <button @click="confirmDraftOrder"
-              class="flex-1 py-3 bg-gradient-to-r from-[#7a1c2e] to-[#a52840] text-white font-semibold
-                     rounded-lg text-sm hover:shadow-md transition-all">
+              class="flex-1 py-3 bg-gradient-to-r from-[#7a1c2e] to-[#a52840] text-white font-semibold rounded-lg text-sm hover:shadow-md transition-all">
               Confirm & Pay Advance
             </button>
             <button @click="selectedDraft = null"
               class="px-4 py-3 border border-[#ddd] text-[#555] rounded-lg text-sm hover:bg-[#f9f5f0] transition-colors">
-              Cancel
+              Close
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Cancel Confirmation Modal -->
+      <div v-if="orderToCancel" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center px-4">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 text-center">
+          <div class="w-12 h-12 rounded-full bg-red-100 flex items-center justify-center mx-auto mb-4">
+            <svg class="w-6 h-6 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+            </svg>
+          </div>
+          <h3 class="text-lg font-bold text-[#1a1a1a] mb-1" style="font-family: 'Georgia', serif;">Cancel Order?</h3>
+          <p class="text-sm text-[#888] mb-6">
+            Are you sure you want to cancel
+            <strong class="text-[#333]">{{ orderToCancel.functionType }}</strong>?
+            This action cannot be undone.
+          </p>
+          <div class="flex gap-3">
+            <button @click="confirmCancel"
+              class="flex-1 py-2.5 bg-red-500 text-white font-semibold rounded-lg text-sm hover:bg-red-600 transition-colors">
+              Yes, Cancel Order
+            </button>
+            <button @click="orderToCancel = null"
+              class="flex-1 py-2.5 border border-[#ddd] text-[#555] rounded-lg text-sm hover:bg-[#f9f5f0] transition-colors">
+              Keep Order
             </button>
           </div>
         </div>
@@ -239,22 +265,16 @@ const { orders, updateOrderStatus } = useOrders()
 
 const activeTab = ref('estimates')
 const selectedDraft = ref(null)
+const orderToCancel = ref(null)
 
 const myOrders = computed(() => {
   if (!currentUser.value?.phone) return []
   const phone = currentUser.value.phone.replace(/\s+/g, '')
-  return orders.value.filter(o =>
-    o.phone && o.phone.replace(/\s+/g, '') === phone
-  )
+  return orders.value.filter(o => o.phone && o.phone.replace(/\s+/g, '') === phone)
 })
 
-const myEstimates = computed(() =>
-  myOrders.value.filter(o => o.type === 'Catering')
-)
-
-const myHistory = computed(() =>
-  myOrders.value.filter(o => o.type === 'Snack' || o.status === 'completed')
-)
+const myEstimates = computed(() => myOrders.value.filter(o => o.type === 'Catering'))
+const myHistory = computed(() => myOrders.value.filter(o => o.type === 'Snack' || o.status === 'completed'))
 
 const tabs = computed(() => [
   { key: 'estimates', label: 'Saved Estimates', count: myEstimates.value.length },
@@ -267,13 +287,19 @@ function itemTags(items) {
   return items.split(',').map(s => s.trim()).filter(Boolean).slice(0, 4)
 }
 
-function completeOrder(order) {
-  selectedDraft.value = order
-}
+function completeOrder(order) { selectedDraft.value = order }
 
 function confirmDraftOrder() {
   if (!selectedDraft.value) return
   updateOrderStatus(selectedDraft.value.id, 'confirmed')
   selectedDraft.value = null
+}
+
+function promptCancel(order) { orderToCancel.value = order }
+
+function confirmCancel() {
+  if (!orderToCancel.value) return
+  updateOrderStatus(orderToCancel.value.id, 'cancelled')
+  orderToCancel.value = null
 }
 </script>
