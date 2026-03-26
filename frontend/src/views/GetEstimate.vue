@@ -43,7 +43,7 @@
           <!-- Sub-step A: Enter Phone -->
           <div v-if="otpSubStep === 'phone'">
             <h2 class="text-xl font-bold text-[#1a1a1a] mb-2" style="font-family: 'Georgia', serif;">Enter Your Phone Number</h2>
-            <p class="text-sm text-[#888] mb-6">We'll send you a one-time password to verify your number.</p>
+            <p class="text-sm text-[#888] mb-6">We'll send you a one-time password(OTP) to verify your number.</p>
             <div class="space-y-4">
               <div>
                 <label class="block text-sm font-medium text-[#444] mb-1.5">Phone Number</label>
