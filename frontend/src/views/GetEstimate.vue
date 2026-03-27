@@ -493,50 +493,84 @@
 </template>
 
 <script setup>
-import { ref, computed, reactive, watch } from 'vue'
+import { ref, computed, reactive, watch, onMounted, nextTick } from 'vue'
+import { useRoute } from 'vue-router'
 import menuData from '../data/data.json'
 import { useOrders } from '../composables/useOrders'
 
-const { addOrder } = useOrders()
+const route = useRoute()
+const { addOrder, orders, updateOrder } = useOrders()   // ← added orders, updateOrder
 
 const DEMO_OTP = '123456'
 const USERS_KEY = 'sricaterers_users'
 
 const steps = [
-  { key: 'contact', label: 'Contact' },
-  { key: 'function', label: 'Function' },
-  { key: 'dates', label: 'Dates & Days' },
+  { key: 'contact',      label: 'Contact' },
+  { key: 'function',     label: 'Function' },
+  { key: 'dates',        label: 'Dates & Days' },
   { key: 'availability', label: 'Availability' },
-  { key: 'customize', label: 'Customize' },
-  { key: 'confirm', label: 'Confirm' },
+  { key: 'customize',    label: 'Customize' },
+  { key: 'confirm',      label: 'Confirm' },
 ]
 
 const meals = ['Breakfast', 'Lunch', 'Tiffin', 'Dinner']
-const currentStep = ref(1)
-const stepError = ref('')
-const orderPlaced = ref(false)
-const isDraft = ref(false)
-const activeMeal = ref('Breakfast')
-const activeDay = ref(0)
-const seerCount = ref('')
-const selectedStalls = ref([])
+const currentStep  = ref(1)
+const stepError    = ref('')
+const orderPlaced  = ref(false)
+const isDraft      = ref(false)
+const activeMeal   = ref('Breakfast')
+const activeDay    = ref(0)
+const seerCount    = ref('')
+const selectedStalls   = ref([])
 const selectedServices = ref([])
 
-// OTP sub-steps: 'phone' | 'verify' | 'newuser'
-const otpSubStep = ref('phone')
-const otpLoading = ref(false)
-const otpError = ref(false)
-const otpDigits = ref(['', '', '', '', '', ''])
-const otpRefs = ref([])
+// ── Edit mode ──────────────────────────────────────────────
+const editOrderId = ref(null)   // set when ?edit=SR001 is in URL
+
+// ── OTP sub-steps: 'phone' | 'verify' | 'newuser' ─────────
+const otpSubStep  = ref('phone')
+const otpLoading  = ref(false)
+const otpError    = ref(false)
+const otpDigits   = ref(['', '', '', '', '', ''])
+const otpRefs     = ref([])
 const resendTimer = ref(0)
 let resendInterval = null
 
 const form = reactive({
-  name: '',
-  phone: '',
-  functionType: '',
-  startDate: '',
-  endDate: '',
+  name: '', phone: '', functionType: '', startDate: '', endDate: '',
+})
+
+// ── On mount: detect ?edit=orderId ────────────────────────
+onMounted(() => {
+  const editId = route.query.edit
+  if (!editId) return
+
+  const order = orders.value.find(o => o.id === editId)
+  // Allow editing for both pending and draft orders
+  if (!order || (order.status !== 'pending' && order.status !== 'draft')) return
+
+  editOrderId.value = editId
+
+  // Pre-fill form fields
+  form.name         = order.customer     || ''
+  form.phone        = order.phone        || ''
+  form.functionType = order.functionType || ''
+  form.startDate    = order.startDate    || ''
+  form.endDate      = order.endDate      || ''
+
+  // Restore days array (saved since we now persist it)
+  if (order.days && order.days.length > 0) {
+    days.value = order.days.map(d => ({
+      name:          d.name  || '',
+      guests:        d.guests || null,
+      selectedItems: d.selectedItems
+        ? { ...d.selectedItems }
+        : { Breakfast: [], Lunch: [], Tiffin: [], Dinner: [] },
+    }))
+  }
+
+  // Jump straight to customize — skip phone/OTP since user is already logged in
+  currentStep.value = 5
 })
 
 // ── OTP Logic ──────────────────────────────────────────────
@@ -552,33 +586,23 @@ function startResendTimer() {
 
 function sendOtp() {
   stepError.value = ''
-  if (!form.phone.trim()) {
-    stepError.value = 'Please enter your phone number.'
-    return
-  }
+  if (!form.phone.trim()) { stepError.value = 'Please enter your phone number.'; return }
   otpLoading.value = true
-  otpDigits.value = ['', '', '', '', '', '']
-  otpError.value = false
-  // Simulate backend OTP send (1s delay)
+  otpDigits.value  = ['', '', '', '', '', '']
+  otpError.value   = false
   setTimeout(() => {
-    otpLoading.value = false
-    otpSubStep.value = 'verify'
+    otpLoading.value  = false
+    otpSubStep.value  = 'verify'
     startResendTimer()
     setTimeout(() => otpRefs.value[0]?.focus(), 100)
   }, 1000)
 }
 
 function onOtpInput(i) {
-  const val = otpDigits.value[i]
-  otpError.value = false
+  otpError.value  = false
   stepError.value = ''
-  if (val && i < 5) {
-    setTimeout(() => otpRefs.value[i + 1]?.focus(), 10)
-  }
-  // Auto-verify when all 6 filled
-  if (otpDigits.value.every(d => d !== '')) {
-    verifyOtp()
-  }
+  if (otpDigits.value[i] && i < 5) setTimeout(() => otpRefs.value[i + 1]?.focus(), 10)
+  if (otpDigits.value.every(d => d !== '')) verifyOtp()
 }
 
 function onOtpBackspace(i) {
@@ -590,43 +614,32 @@ function onOtpBackspace(i) {
 
 function verifyOtp() {
   const entered = otpDigits.value.join('')
-  if (entered.length < 6) {
-    stepError.value = 'Please enter the 6-digit OTP.'
-    return
-  }
+  if (entered.length < 6) { stepError.value = 'Please enter the 6-digit OTP.'; return }
   otpLoading.value = true
-  stepError.value = ''
+  stepError.value  = ''
   setTimeout(() => {
     otpLoading.value = false
     if (entered !== DEMO_OTP) {
-      otpError.value = true
-      stepError.value = 'Incorrect OTP. Please try again.'
-      otpDigits.value = ['', '', '', '', '', '']
+      otpError.value   = true
+      stepError.value  = 'Incorrect OTP. Please try again.'
+      otpDigits.value  = ['', '', '', '', '', '']
       setTimeout(() => otpRefs.value[0]?.focus(), 100)
       return
     }
-    // OTP correct — check if existing user in localStorage
-    const users = JSON.parse(localStorage.getItem(USERS_KEY) || '[]')
+    const users      = JSON.parse(localStorage.getItem(USERS_KEY) || '[]')
     const cleanPhone = form.phone.replace(/\s+/g, '')
-    const existing = users.find(u => u.phone.replace(/\s+/g, '') === cleanPhone)
+    const existing   = users.find(u => u.phone.replace(/\s+/g, '') === cleanPhone)
     if (existing) {
-      // Existing user — prefill details and jump to step 2
       form.name = existing.name
-      form.email = existing.email || ''
       currentStep.value = 2
     } else {
-      // New user — collect name first
       otpSubStep.value = 'newuser'
     }
   }, 800)
 }
 
 function completeNewUser() {
-  if (!form.name.trim()) {
-    stepError.value = 'Please enter your full name.'
-    return
-  }
-  // Register new user in localStorage
+  if (!form.name.trim()) { stepError.value = 'Please enter your full name.'; return }
   const users = JSON.parse(localStorage.getItem(USERS_KEY) || '[]')
   users.push({ name: form.name, phone: form.phone })
   localStorage.setItem(USERS_KEY, JSON.stringify(users))
@@ -635,33 +648,27 @@ function completeNewUser() {
 
 // ── Days ───────────────────────────────────────────────────
 
-// Auto-calculate number of days from date range
 const calculatedDays = computed(() => {
   if (!form.startDate || !form.endDate) return 1
-  const start = new Date(form.startDate)
-  const end = new Date(form.endDate)
-  const diff = Math.round((end - start) / (1000 * 60 * 60 * 24)) + 1
+  const diff = Math.round(
+    (new Date(form.endDate) - new Date(form.startDate)) / 86400000
+  ) + 1
   return diff > 0 ? diff : 1
 })
 
 const days = ref([])
+const isRestoring = ref(false)   // ← prevents watcher from wiping edit data
 
 function createDay() {
-  return {
-    name: '',
-    guests: null,
-    selectedItems: { Breakfast: [], Lunch: [], Tiffin: [], Dinner: [] }
-  }
+  return { name: '', guests: null, selectedItems: { Breakfast: [], Lunch: [], Tiffin: [], Dinner: [] } }
 }
 
 watch(calculatedDays, (n) => {
-  const count = Math.min(n, 10)
+  if (isRestoring.value) return   // ← skip when loading edit data
+  const count   = Math.min(n, 10)
   const current = days.value.length
-  if (count > current) {
-    for (let i = current; i < count; i++) days.value.push(createDay())
-  } else {
-    days.value = days.value.slice(0, count)
-  }
+  if (count > current) for (let i = current; i < count; i++) days.value.push(createDay())
+  else days.value = days.value.slice(0, count)
   if (activeDay.value >= count) activeDay.value = 0
 })
 
@@ -686,28 +693,23 @@ const dayPerPlate = computed(() => {
   const day = days.value[activeDay.value]
   if (!day) return 0
   return (day.selectedItems[activeMeal.value] || [])
-    .map(id => allMealItems.value[id])
-    .filter(Boolean)
+    .map(id => allMealItems.value[id]).filter(Boolean)
     .reduce((sum, item) => sum + item.pricePerPlate, 0)
 })
 
-const dayMealSubtotal = computed(() => {
-  const day = days.value[activeDay.value]
-  return dayPerPlate.value * (day?.guests || 0)
-})
+const dayMealSubtotal = computed(() =>
+  dayPerPlate.value * (days.value[activeDay.value]?.guests || 0)
+)
 
 function dayTotal(dayIndex) {
   const day = days.value[dayIndex]
   if (!day) return 0
-  let total = 0
-  meals.forEach(meal => {
-    const perPlate = (day.selectedItems[meal] || [])
-      .map(id => allMealItems.value[id])
-      .filter(Boolean)
-      .reduce((sum, item) => sum + item.pricePerPlate, 0)
-    total += perPlate * (day.guests || 0)
-  })
-  return total
+  return meals.reduce((sum, meal) => {
+    const pp = (day.selectedItems[meal] || [])
+      .map(id => allMealItems.value[id]).filter(Boolean)
+      .reduce((s, item) => s + item.pricePerPlate, 0)
+    return sum + pp * (day.guests || 0)
+  }, 0)
 }
 
 const grandTotal = computed(() => {
@@ -719,7 +721,7 @@ const grandTotal = computed(() => {
   return total
 })
 
-const advanceAmount = computed(() => Math.round(grandTotal.value * 0.2))
+const advanceAmount   = computed(() => Math.round(grandTotal.value * 0.2))
 const remainingAmount = computed(() => grandTotal.value - advanceAmount.value)
 
 // ── Step navigation ────────────────────────────────────────
@@ -727,80 +729,77 @@ const remainingAmount = computed(() => grandTotal.value - advanceAmount.value)
 function nextStep() {
   stepError.value = ''
   if (currentStep.value === 2 && !form.functionType) {
-    stepError.value = 'Please select a function type.'
-    return
+    stepError.value = 'Please select a function type.'; return
   }
-  if (currentStep.value === 3) {
-    if (!form.startDate || !form.endDate) {
-      stepError.value = 'Please fill in both start and end dates.'
-      return
-    }
+  if (currentStep.value === 3 && (!form.startDate || !form.endDate)) {
+    stepError.value = 'Please fill in both start and end dates.'; return
   }
   currentStep.value++
 }
 
 function buildItemsSummary() {
   return days.value.map((day, i) => {
-    const label = day.name || `Day ${i + 1}`
+    const label     = day.name || `Day ${i + 1}`
     const mealParts = meals.map(meal => {
       const names = (day.selectedItems[meal] || [])
-        .map(id => allMealItems.value[id]?.name)
-        .filter(Boolean)
+        .map(id => allMealItems.value[id]?.name).filter(Boolean)
       return names.length ? `${meal}: ${names.join(', ')}` : null
     }).filter(Boolean)
     return `${label} (${day.guests || 0} guests) — ${mealParts.join(' | ') || 'No items'}`
   }).join(' || ')
 }
 
+// ── Build order payload (shared by confirm + draft) ────────
+function buildPayload(status) {
+  return {
+    customer:     form.name,
+    phone:        form.phone,
+    functionType: form.functionType,
+    items:        buildItemsSummary(),
+    days:         days.value.map(d => ({        // ← persist full day data
+      name:          d.name,
+      guests:        d.guests,
+      selectedItems: { ...d.selectedItems },
+    })),
+    guests:       days.value.reduce((sum, d) => sum + (d.guests || 0), 0),
+    startDate:    form.startDate,
+    endDate:      form.endDate,
+    numberOfDays: calculatedDays.value,
+    amount:       grandTotal.value,
+    status,
+  }
+}
+
 function goToReview() { currentStep.value = 6 }
 
 function confirmOrder() {
-  addOrder({
-    customer: form.name,
-    phone: form.phone,
-    functionType: form.functionType,
-    items: buildItemsSummary(),
-    guests: days.value.reduce((sum, d) => sum + (d.guests || 0), 0),
-    startDate: form.startDate,
-    endDate: form.endDate,
-    numberOfDays: calculatedDays.value,
-    amount: grandTotal.value,
-    status: 'confirmed',
-  })
-  isDraft.value = false
+  const payload = buildPayload('confirmed')
+  editOrderId.value ? updateOrder(editOrderId.value, payload) : addOrder(payload)
+  isDraft.value    = false
   orderPlaced.value = true
 }
 
 function saveDraft() {
-  addOrder({
-    customer: form.name,
-    phone: form.phone,
-    functionType: form.functionType,
-    items: buildItemsSummary(),
-    guests: days.value.reduce((sum, d) => sum + (d.guests || 0), 0),
-    startDate: form.startDate,
-    endDate: form.endDate,
-    numberOfDays: calculatedDays.value,
-    amount: grandTotal.value,
-    status: 'draft',
-  })
-  isDraft.value = true
+  const payload = buildPayload('draft')
+  editOrderId.value ? updateOrder(editOrderId.value, payload) : addOrder(payload)
+  isDraft.value    = true
   orderPlaced.value = true
 }
 
 function resetForm() {
-  Object.assign(form, { name: '', phone: '', email: '', functionType: '', startDate: '', endDate: '', numberOfDays: null })
-  days.value = []
-  selectedStalls.value = []
+  Object.assign(form, { name: '', phone: '', functionType: '', startDate: '', endDate: '' })
+  days.value          = []
+  selectedStalls.value   = []
   selectedServices.value = []
-  seerCount.value = ''
-  activeDay.value = 0
-  activeMeal.value = 'Breakfast'
-  currentStep.value = 1
-  otpSubStep.value = 'phone'
-  otpDigits.value = ['', '', '', '', '', '']
-  otpError.value = false
-  orderPlaced.value = false
-  isDraft.value = false
+  seerCount.value     = ''
+  activeDay.value     = 0
+  activeMeal.value    = 'Breakfast'
+  currentStep.value   = 1
+  otpSubStep.value    = 'phone'
+  otpDigits.value     = ['', '', '', '', '', '']
+  otpError.value      = false
+  orderPlaced.value   = false
+  isDraft.value       = false
+  editOrderId.value   = null
 }
 </script>
