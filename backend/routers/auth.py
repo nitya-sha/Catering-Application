@@ -29,7 +29,7 @@ def verify_otp(request: VerifyOTPRequest):
     """API Endpoint to verify OTP and update user status."""
     
     # In a production environment, you would first check if request.otp matches 
-    # the actual sent OTP. Since our get_otp() is currently returning "1234" statically,
+    # the actual sent OTP. Since our get_otp() is currently returning "123456" statically,
     # we can optionally check it here, or just proceed to update the database.
     if request.otp != "1234":
         return {
