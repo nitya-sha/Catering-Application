@@ -1,15 +1,18 @@
 import sqlite3
+import hashlib
+
+def hash_password(password):
+    return hashlib.sha256(password.encode('utf-8')).hexdigest()
 
 def init_db():
-    # Connect to the SQLite database (this will create it if it doesn't exist)
     conn = sqlite3.connect("sri_caterers.db")
-    
-    # Enable foreign key constraints (SQLite has them off by default)
     conn.execute("PRAGMA foreign_keys = ON;")
-    
     cur = conn.cursor()
 
-    # 1. USER & ACCESS MANAGEMENT
+    # ==========================================
+    # 1. CREATE TABLES
+    # ==========================================
+    
     cur.execute("""
     CREATE TABLE IF NOT EXISTS USERS (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -21,7 +24,6 @@ def init_db():
     )
     """)
 
-    # 2. MASTER CATALOGS & FUNCTIONS
     cur.execute("""
     CREATE TABLE IF NOT EXISTS RETAIL_PRODUCTS_CATALOG (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -38,7 +40,9 @@ def init_db():
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         item_name TEXT NOT NULL,
         course_category TEXT NOT NULL,
+        sub_category TEXT NOT NULL,
         price REAL NOT NULL,
+        is_mandatory BOOLEAN DEFAULT 0,
         is_available BOOLEAN DEFAULT 1
     )
     """)
@@ -50,7 +54,7 @@ def init_db():
     )
     """)
 
-    # 3. MAPPING TABLE (Many-to-Many)
+    # Added a UNIQUE constraint to prevent duplicate mappings if run twice
     cur.execute("""
     CREATE TABLE IF NOT EXISTS FUNCTION_MENU_MAPPING (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -58,11 +62,11 @@ def init_db():
         menu_item_id INTEGER NOT NULL,
         is_default_selection BOOLEAN DEFAULT 0,
         FOREIGN KEY (function_id) REFERENCES CATERING_FUNCTIONS(id) ON DELETE CASCADE,
-        FOREIGN KEY (menu_item_id) REFERENCES CATERING_MENU_CATALOG(id) ON DELETE CASCADE
+        FOREIGN KEY (menu_item_id) REFERENCES CATERING_MENU_CATALOG(id) ON DELETE CASCADE,
+        UNIQUE(function_id, menu_item_id)
     )
     """)
 
-    # 4. CATERING LIFECYCLE
     cur.execute("""
     CREATE TABLE IF NOT EXISTS SALES_LEADS (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -96,7 +100,6 @@ def init_db():
     )
     """)
 
-    # 5. PROCUREMENT & BATCHES
     cur.execute("""
     CREATE TABLE IF NOT EXISTS ORDER_PROCUREMENT (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -119,7 +122,6 @@ def init_db():
     )
     """)
 
-    # 6. RETAIL OPERATIONS
     cur.execute("""
     CREATE TABLE IF NOT EXISTS RETAIL_ORDERS (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -146,7 +148,6 @@ def init_db():
     )
     """)
 
-    # 7. FINANCIAL LEDGER
     cur.execute("""
     CREATE TABLE IF NOT EXISTS PAYMENTS (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -158,10 +159,299 @@ def init_db():
     )
     """)
 
-    # Commit the changes and close the connection
+    # ==========================================
+    # 2. INSERT USERS & FUNCTIONS
+    # ==========================================
+
+    users_data = [
+        ('Prasanna', '9176563575', 'Admin', hash_password('22f1000322'), True),
+        ('Ritwik', '9027435408', 'Admin', hash_password('22f1000120'), True),
+        ('Nitya Sharma', '8950474501', 'Admin', hash_password('23f3003687'), True),
+        ('Vijayakumar', '9940148697', 'Visitor', hash_password('21f1004356'), True)
+    ]
+    cur.executemany("INSERT OR IGNORE INTO USERS (name, phone_number, role, password_hash, is_verified) VALUES (?, ?, ?, ?, ?)", users_data)
+
+    functions_data = [
+        ('Poochootal - Baby Shower 1',),
+        ('Seemandham -  Baby Shower 2',),
+        ('Sashtayabidapoorthy - 60th Birthday',),
+        ('Saadhabishegam -  80th birthday',),
+        ('Ayush Homam - 1st Birthday',),
+        ('Engagement',)
+    ] # Birthday removed as requested
+    cur.executemany("INSERT OR IGNORE INTO CATERING_FUNCTIONS (function_name) VALUES (?)", functions_data)
+
+    # ==========================================
+    # 3. INSERT CATERING ITEMS
+    # ==========================================
+    
+    menu_items_data = [
+        # Breakfast
+        ('Kasi Halwa', 'Breakfast', 'Sweet', 0.0, False, True),
+        ('Rava Kesari', 'Breakfast', 'Sweet', 0.0, False, True),
+        ('Idly', 'Breakfast', '', 0.0, False, True),
+        ('Dosa', 'Breakfast', '', 0.0, False, True),
+        ('Poori', 'Breakfast', '', 0.0, False, True),
+        ('Pongal', 'Breakfast', '', 0.0, False, True),
+        ('Idiyappam', 'Breakfast', '', 0.0, False, True),
+        ('Vadacurry', 'Breakfast', '', 0.0, False, True),
+        ('Masala Vada', 'Breakfast', 'Vadai', 0.0, False, True),
+        ('Medhu Vada', 'Breakfast', 'Vadai', 0.0, False, True),
+
+        # Lunch (Mandatory)
+        ('Rice', 'Lunch', 'Mandatory Items', 0.0, True, True),
+        ('Ghee', 'Lunch', 'Mandatory Items', 0.0, True, True),
+        ('Paruppu', 'Lunch', 'Mandatory Items', 0.0, True, True),
+        ('Vethalai Paaku', 'Lunch', 'Mandatory Items', 0.0, True, True),
+        ('Vazhai Pazham Sakkara', 'Lunch', 'Mandatory Items', 0.0, True, True),
+        
+        # Lunch (Sambar & Veg)
+        ('Paruppu Sambar', 'Lunch', 'Sambar', 0.0, False, True),
+        ('Mor Kuzhambu', 'Lunch', 'Sambar', 0.0, False, True),
+        ('Vatha Kuzhambu', 'Lunch', 'Sambar', 0.0, False, True),
+        ('Poosanikkai Sambar', 'Lunch', 'Sambar', 0.0, False, True),
+        ('Beans Paruppu Oosali', 'Lunch', 'Vegetables', 0.0, False, True),
+        ('Urulai Kizhangu', 'Lunch', 'Vegetables', 0.0, False, True),
+        ('Vazhakkai', 'Lunch', 'Vegetables', 0.0, False, True),
+        ('National Poriyal (Cabbage, Carrot, Beans Mixed)', 'Lunch', 'Vegetables', 0.0, False, True),
+        ('Kathirikkai', 'Lunch', 'Vegetables', 0.0, False, True),
+        ('Others', 'Lunch', 'Vegetables', 0.0, False, True),
+        
+        # Lunch (Others)
+        ('Poricha Kootu', 'Lunch', 'Kootu / Aviyal', 0.0, False, True),
+        ('Pulippu Kootu', 'Lunch', 'Kootu / Aviyal', 0.0, False, True),
+        ('Aviyal', 'Lunch', 'Kootu / Aviyal', 0.0, False, True),
+        ('Thayir Vada', 'Lunch', 'Vadai', 0.0, False, True),
+        ('Aamai Vada', 'Lunch', 'Vadai', 0.0, False, True),
+        ('Ulundha Vada', 'Lunch', 'Vadai', 0.0, False, True),
+        ('Appalam', 'Lunch', '', 0.0, False, True),
+        ('Chips', 'Lunch', '', 0.0, False, True),
+        ('Puliyodharai', 'Lunch', '', 0.0, False, True),
+        ('Curd Rice / Curd', 'Lunch', '', 0.0, False, True),
+        ('Pineapple Rasam', 'Lunch', 'Rasam', 0.0, False, True),
+        ('Puli Rasam', 'Lunch', 'Rasam', 0.0, False, True),
+        ('Badusha', 'Lunch', 'Sweet', 0.0, False, True),
+        ('Mysore Pak', 'Lunch', 'Sweet', 0.0, False, True),
+        ('Jaangiri', 'Lunch', 'Sweet', 0.0, False, True),
+        ('Boondhi', 'Lunch', 'Kaaram', 0.0, False, True),
+        ('Karasev', 'Lunch', 'Kaaram', 0.0, False, True),
+        ('Buttersev', 'Lunch', 'Kaaram', 0.0, False, True),
+        ('Mixture', 'Lunch', 'Kaaram', 0.0, False, True),
+        ('Akaaaravadisal', 'Lunch', 'Payasam', 0.0, False, True),
+        ('Paal Payasam', 'Lunch', 'Payasam', 0.0, False, True),
+        ('Vethalai Payasam', 'Lunch', 'Payasam', 0.0, False, True),
+        ('Ilaaneer Payasam', 'Lunch', 'Payasam', 0.0, False, True),
+        ('Mango', 'Lunch', 'Oorgai', 0.0, False, True),
+        ('Lemon', 'Lunch', 'Oorgai', 0.0, False, True),
+        ('Narthangai', 'Lunch', 'Oorgai', 0.0, False, True),
+        ('Aavakkai', 'Lunch', 'Oorgai', 0.0, False, True),
+
+        # Lunch (Newly Added Variety Rices & Sweets)
+        ('Sambar Saadham', 'Lunch', '', 0.0, False, True),
+        ('Lemon Saadham', 'Lunch', '', 0.0, False, True),
+        ('Thengai Saadham', 'Lunch', '', 0.0, False, True),
+        ('Sarkara Pongal', 'Lunch', '', 0.0, False, True),
+
+        # Evening Tiffin
+        ('Pineapple Kesari', 'Evening Tiffin', 'Sweet', 0.0, False, True),
+        ('Rava Kesari', 'Evening Tiffin', 'Sweet', 0.0, False, True),
+        ('Ashoka Halwa', 'Evening Tiffin', 'Sweet', 0.0, False, True),
+        ('Kichdy', 'Evening Tiffin', '', 0.0, False, True),
+        ('Sevai', 'Evening Tiffin', '', 0.0, False, True),
+        ('Bonda', 'Evening Tiffin', '', 0.0, False, True),
+        ('Bajji', 'Evening Tiffin', '', 0.0, False, True),
+
+        # Dinner
+        ('Gobi 65', 'Dinner', 'Starters', 0.0, False, True),
+        ('Mushroom 65', 'Dinner', 'Starters', 0.0, False, True),
+        ('Panner 65', 'Dinner', 'Starters', 0.0, False, True),
+        ('Veg Cutlet', 'Dinner', 'Starters', 0.0, False, True),
+        ('Paneer Cutlet', 'Dinner', 'Starters', 0.0, False, True),
+        ('Spring Roll', 'Dinner', 'Starters', 0.0, False, True),
+        ('Babycorn Fry', 'Dinner', 'Starters', 0.0, False, True),
+        ('Vegetable Soup', 'Dinner', 'Soups', 0.0, False, True),
+        ('Mushroom Soup', 'Dinner', 'Soups', 0.0, False, True),
+        ('Sweet Corn Soup', 'Dinner', 'Soups', 0.0, False, True),
+        ('Tomato Soup', 'Dinner', 'Soups', 0.0, False, True),
+        ('Gulab Jamun', 'Dinner', 'Sweet', 0.0, False, True),
+        ('Badusha', 'Dinner', 'Sweet', 0.0, False, True),
+        ('Rasamalai', 'Dinner', 'Sweet', 0.0, False, True),
+        ('Basundi', 'Dinner', 'Sweet', 0.0, False, True),
+        ('Carrot Halwa', 'Dinner', 'Sweet', 0.0, False, True),
+        ('Poli', 'Dinner', 'Sweet', 0.0, False, True),
+        ('Chapati & Gravy', 'Dinner', 'Main Course', 0.0, False, True),
+        ('Naan & Gravy', 'Dinner', 'Main Course', 0.0, False, True),
+        ('Parotta & Veg Saalna', 'Dinner', 'Main Course', 0.0, False, True),
+        ('Fried Rice & Sauce', 'Dinner', 'Main Course', 0.0, False, True),
+        ('Noodles & Sauce', 'Dinner', 'Main Course', 0.0, False, True),
+        ('Biriyani & Raitha', 'Dinner', 'Main Course', 0.0, False, True),
+        ('Pulao & Raitha', 'Dinner', 'Main Course', 0.0, False, True),
+        ('Kuzhi Paniyaaram with Chutney & Sambar', 'Dinner', 'Main Course', 0.0, False, True),
+        ('Adai Aviyal', 'Dinner', 'Main Course', 0.0, False, True),
+        ('Idiyappam with White Kuruma', 'Dinner', 'Main Course', 0.0, False, True),
+        ('Thayir Saadham & Mango Pickle', 'Dinner', 'Main Course', 0.0, False, True),
+        ('Sambar Saadham', 'Dinner', 'Main Course', 0.0, False, True),
+        ('Rasam Saadham', 'Dinner', 'Main Course', 0.0, False, True),
+        ('Paneer Butter Masala', 'Dinner', 'Gravy', 0.0, False, True),
+        ('Mixed Veg Curry', 'Dinner', 'Gravy', 0.0, False, True),
+        ('Manchurian (Gobi, Mushroom, Paneer)', 'Dinner', 'Gravy', 0.0, False, True),
+        ('Dal', 'Dinner', 'Gravy', 0.0, False, True),
+        ('Urulai Kizhangu Kaara Curry', 'Dinner', 'Sides', 0.0, False, True),
+        ('National Poriyal (Cabbage, Carrot, Beans Mixed)', 'Dinner', 'Sides', 0.0, False, True),
+        ('Appalam / Fryums', 'Dinner', 'Sides', 0.0, False, True),
+        ('Chips', 'Dinner', 'Sides', 0.0, False, True),
+        ('Badam Milk', 'Dinner', 'Desserts', 0.0, False, True),
+
+        # Stalls & Others
+        ('Ice Cream Stall', 'Stalls', '', 0.0, False, True),
+        ('Beeda Stall', 'Stalls', '', 0.0, False, True),
+        ('Chaat Stall', 'Stalls', '', 0.0, False, True),
+        ('Tea / Coffee Stall', 'Stalls', '', 0.0, False, True),
+        ('Juice Stall', 'Stalls', '', 0.0, False, True),
+        ('7 Round Kai Murukku', 'Seer Bakshanam', '', 0.0, False, True),
+        ('Mullu Muruku', 'Seer Bakshanam', '', 0.0, False, True),
+        ('Adhirasam', 'Seer Bakshanam', '', 0.0, False, True),
+        ('Laddu', 'Seer Bakshanam', '', 0.0, False, True),
+        ('Mysore Pak', 'Seer Bakshanam', '', 0.0, False, True),
+        ('Thirattip Paal', 'Seer Bakshanam', '', 0.0, False, True),
+        ('Ompudi', 'Seer Bakshanam', '', 0.0, False, True),
+        ('Manoharam', 'Paruppu Thengai Koodu', '', 0.0, False, True),
+        ('Laddu', 'Paruppu Thengai Koodu', '', 0.0, False, True),
+        ('Verkadalai', 'Paruppu Thengai Koodu', '', 0.0, False, True),
+        ('Mundiri', 'Paruppu Thengai Koodu', '', 0.0, False, True),
+        ('Flowers', 'Other Services at Extra Cost (Not included in the Quotation)', '', 0.0, False, True),
+        ('Kaasi Yaatra Things', 'Other Services at Extra Cost (Not included in the Quotation)', '', 0.0, False, True),
+        ('Vaathiyar', 'Other Services at Extra Cost (Not included in the Quotation)', '', 0.0, False, True),
+        ('DJ', 'Other Services at Extra Cost (Not included in the Quotation)', '', 0.0, False, True),
+        ('Music', 'Other Services at Extra Cost (Not included in the Quotation)', '', 0.0, False, True),
+        ('Nadaswaram', 'Other Services at Extra Cost (Not included in the Quotation)', '', 0.0, False, True)
+    ]
+    
+    cur.execute("SELECT COUNT(*) FROM CATERING_MENU_CATALOG")
+    if cur.fetchone()[0] == 0:
+        cur.executemany("INSERT INTO CATERING_MENU_CATALOG (item_name, course_category, sub_category, price, is_mandatory, is_available) VALUES (?, ?, ?, ?, ?, ?)", menu_items_data)
+
+    # ==========================================
+    # 4. MAP FUNCTIONS TO ITEMS (ENGINE)
+    # ==========================================
+    
+    # Fetch lookups to map text rules to IDs
+    cur.execute("SELECT id, function_name FROM CATERING_FUNCTIONS")
+    func_dict = {row[1]: row[0] for row in cur.fetchall()}
+    
+    cur.execute("SELECT id, item_name, course_category FROM CATERING_MENU_CATALOG")
+    item_dict = {(row[1], row[2]): row[0] for row in cur.fetchall()}
+
+    # Base Mandatory Lunch Defaults shared across many functions
+    base_lunch_defaults = [
+        ('Rice', 'Lunch'), ('Ghee', 'Lunch'), ('Paruppu', 'Lunch'), 
+        ('Vethalai Paaku', 'Lunch'), ('Vazhai Pazham Sakkara', 'Lunch')
+    ]
+
+    # Rules Engine Configuration
+    mapping_rules = {
+        'Seemandham - Baby Shower 1': {
+            'mapped_categories': ['Breakfast', 'Lunch', 'Stalls', 'Paruppu Thengai Koodu', 'Other Services at Extra Cost (Not included in the Quotation)'],
+            'mapped_specifics': [],
+            'defaults': base_lunch_defaults + [
+                ('Rava Kesari', 'Breakfast'), ('Idly', 'Breakfast'), ('Poori', 'Breakfast'), ('Pongal', 'Breakfast'), ('Medhu Vada', 'Breakfast'),
+                ('Paruppu Sambar', 'Lunch'), ('National Poriyal (Cabbage, Carrot, Beans Mixed)', 'Lunch'), ('Poricha Kootu', 'Lunch'), 
+                ('Thayir Vada', 'Lunch'), ('Appalam', 'Lunch'), ('Chips', 'Lunch'), ('Puli Rasam', 'Lunch'), ('Badusha', 'Lunch'), 
+                ('Mixture', 'Lunch'), ('Puliyodharai', 'Lunch'), ('Paal Payasam', 'Lunch'), ('Aavakkai', 'Lunch'), ('Curd Rice / Curd', 'Lunch'),
+                ('Beeda Stall', 'Stalls'), ('Juice Stall', 'Stalls'), ('Verkadalai', 'Paruppu Thengai Koodu')
+            ]
+        },
+        'Sashtayabidapoorthy - 60th Birthday': {
+            'mapped_categories': ['Breakfast', 'Lunch', 'Stalls', 'Paruppu Thengai Koodu', 'Other Services at Extra Cost (Not included in the Quotation)'],
+            'mapped_specifics': [],
+            'defaults': base_lunch_defaults + [
+                ('Kasi Halwa', 'Breakfast'), ('Idly', 'Breakfast'), ('Poori', 'Breakfast'), ('Pongal', 'Breakfast'), ('Medhu Vada', 'Breakfast'),
+                ('Paruppu Sambar', 'Lunch'), ('Mor Kuzhambu', 'Lunch'), ('Beans Paruppu Oosali', 'Lunch'), ('Vazhakkai', 'Lunch'), 
+                ('Pulippu Kootu', 'Lunch'), ('Thayir Vada', 'Lunch'), ('Appalam', 'Lunch'), ('Chips', 'Lunch'), ('Puli Rasam', 'Lunch'), 
+                ('Mysore Pak', 'Lunch'), ('Karasev', 'Lunch'), ('Puliyodharai', 'Lunch'), ('Akaaaravadisal', 'Lunch'), ('Mango', 'Lunch'), 
+                ('Curd Rice / Curd', 'Lunch'), ('Beeda Stall', 'Stalls'), ('Tea / Coffee Stall', 'Stalls'), ('Mundiri', 'Paruppu Thengai Koodu')
+            ]
+        },
+        'Saadhabishegam -  80th birthday': {
+            'mapped_categories': ['Breakfast', 'Lunch', 'Stalls', 'Paruppu Thengai Koodu', 'Other Services at Extra Cost (Not included in the Quotation)'],
+            'mapped_specifics': [],
+            'defaults': base_lunch_defaults + [
+                ('Kasi Halwa', 'Breakfast'), ('Idly', 'Breakfast'), ('Poori', 'Breakfast'), ('Pongal', 'Breakfast'), ('Medhu Vada', 'Breakfast'),
+                ('Paruppu Sambar', 'Lunch'), ('Mor Kuzhambu', 'Lunch'), ('Beans Paruppu Oosali', 'Lunch'), ('Vazhakkai', 'Lunch'), 
+                ('Pulippu Kootu', 'Lunch'), ('Thayir Vada', 'Lunch'), ('Appalam', 'Lunch'), ('Chips', 'Lunch'), ('Puli Rasam', 'Lunch'), 
+                ('Jaangiri', 'Lunch'), ('Karasev', 'Lunch'), ('Puliyodharai', 'Lunch'), ('Akaaaravadisal', 'Lunch'), ('Mango', 'Lunch'), 
+                ('Curd Rice / Curd', 'Lunch'), ('Beeda Stall', 'Stalls'), ('Tea / Coffee Stall', 'Stalls'), ('Laddu', 'Paruppu Thengai Koodu')
+            ]
+        },
+        'Ayush Homam - 1st Birthday': {
+            'mapped_categories': ['Lunch', 'Stalls', 'Paruppu Thengai Koodu', 'Other Services at Extra Cost (Not included in the Quotation)'],
+            'mapped_specifics': [],
+            'defaults': base_lunch_defaults + [
+                ('Paruppu Sambar', 'Lunch'), ('Vatha Kuzhambu', 'Lunch'), ('Kathirikkai', 'Lunch'), ('Vazhakkai', 'Lunch'), 
+                ('Poricha Kootu', 'Lunch'), ('Thayir Vada', 'Lunch'), ('Appalam', 'Lunch'), ('Chips', 'Lunch'), ('Puli Rasam', 'Lunch'), 
+                ('Jaangiri', 'Lunch'), ('Karasev', 'Lunch'), ('Puliyodharai', 'Lunch'), ('Akaaaravadisal', 'Lunch'), ('Mango', 'Lunch'), 
+                ('Curd Rice / Curd', 'Lunch'), ('Manoharam', 'Paruppu Thengai Koodu')
+            ]
+        },
+        'Engagements': {
+            'mapped_categories': ['Breakfast', 'Lunch', 'Dinner', 'Evening Tiffin', 'Stalls', 'Paruppu Thengai Koodu', 'Other Services at Extra Cost (Not included in the Quotation)'],
+            'mapped_specifics': [],
+            'defaults': base_lunch_defaults + [
+                ('Rava Kesari', 'Breakfast'), ('Idly', 'Breakfast'), ('Poori', 'Breakfast'), ('Pongal', 'Breakfast'), ('Medhu Vada', 'Breakfast'),
+                ('Paruppu Sambar', 'Lunch'), ('Mor Kuzhambu', 'Lunch'), ('Beans Paruppu Oosali', 'Lunch'), ('Vazhakkai', 'Lunch'), 
+                ('Pulippu Kootu', 'Lunch'), ('Thayir Vada', 'Lunch'), ('Appalam', 'Lunch'), ('Chips', 'Lunch'), ('Puli Rasam', 'Lunch'), 
+                ('Jaangiri', 'Lunch'), ('Karasev', 'Lunch'), ('Puliyodharai', 'Lunch'), ('Akaaaravadisal', 'Lunch'), ('Mango', 'Lunch'), 
+                ('Curd Rice / Curd', 'Lunch'), ('Pineapple Kesari', 'Evening Tiffin'), ('Sevai', 'Evening Tiffin'), ('Bajji', 'Evening Tiffin'),
+                ('Gobi 65', 'Dinner'), ('Paneer Cutlet', 'Dinner'), ('Sweet Corn Soup', 'Dinner'), ('Badusha', 'Dinner'), 
+                ('Rasamalai', 'Dinner'), ('Chapati & Gravy', 'Dinner'), ('Biriyani & Raitha', 'Dinner'), 
+                ('Kuzhi Paniyaaram with Chutney & Sambar', 'Dinner'), ('Adai Aviyal', 'Dinner'), ('Idiyappam with White Kuruma', 'Dinner'), 
+                ('Thayir Saadham & Mango Pickle', 'Dinner'), ('Paneer Butter Masala', 'Dinner'), ('Mixed Veg Curry', 'Dinner'), 
+                ('National Poriyal (Cabbage, Carrot, Beans Mixed)', 'Dinner'), ('Badam Milk', 'Dinner'),
+                ('Beeda Stall', 'Stalls'), ('Tea / Coffee Stall', 'Stalls'), ('Laddu', 'Paruppu Thengai Koodu')
+            ]
+        },
+        'Poochootal -  Baby Shower 2': {
+            'mapped_categories': ['Paruppu Thengai Koodu'],
+            'mapped_specifics': [
+                ('Sambar Saadham', 'Lunch'), ('Lemon Saadham', 'Lunch'), ('Thengai Saadham', 'Lunch'), 
+                ('Mango', 'Lunch'), ('Sarkara Pongal', 'Lunch'), ('Puliyodharai', 'Lunch'), ('Curd Rice / Curd', 'Lunch')
+            ],
+            'defaults': [('Sambar Saadham', 'Lunch'), ('Lemon Saadham', 'Lunch')]
+        }
+    }
+
+    insert_mappings = []
+
+    # Process rules engine
+    for func_name, rules in mapping_rules.items():
+        if func_name not in func_dict:
+            continue
+        f_id = func_dict[func_name]
+        
+        # 1. Gather all items to map for this function
+        items_to_map = set()
+        for item_key, i_id in item_dict.items():
+            item_name, item_category = item_key
+            if item_category in rules['mapped_categories']:
+                items_to_map.add(item_key)
+            if item_key in rules['mapped_specifics']:
+                items_to_map.add(item_key)
+                
+        # 2. Build the insert row (f_id, i_id, is_default)
+        for item_key in items_to_map:
+            i_id = item_dict.get(item_key)
+            is_default = 1 if item_key in rules['defaults'] else 0
+            insert_mappings.append((f_id, i_id, is_default))
+
+    # Insert into database using INSERT OR IGNORE due to UNIQUE constraint
+    cur.executemany("""
+        INSERT OR IGNORE INTO FUNCTION_MENU_MAPPING (function_id, menu_item_id, is_default_selection) 
+        VALUES (?, ?, ?)
+    """, insert_mappings)
+
     conn.commit()
     conn.close()
-    print("Database schema initialized successfully.")
+    print("Database schema created and complex mapping initialized successfully.")
 
 if __name__ == "__main__":
     init_db()
