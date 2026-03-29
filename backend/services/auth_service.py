@@ -2,7 +2,7 @@ from database import get_db_connection
 
 def get_otp(phone_number: str) -> str:
     """Temporary OTP generator."""
-    return "1234"
+    return "123456"
 
 def process_login(phone_number: str) -> dict:
     """Handles the business logic for logging in or signing up a user."""
