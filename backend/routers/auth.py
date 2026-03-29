@@ -31,7 +31,7 @@ def verify_otp(request: VerifyOTPRequest):
     # In a production environment, you would first check if request.otp matches 
     # the actual sent OTP. Since our get_otp() is currently returning "123456" statically,
     # we can optionally check it here, or just proceed to update the database.
-    if request.otp != "1234":
+    if request.otp != "123456":
         return {
             "status": "error",
             "message": "Invalid OTP."
