@@ -4,6 +4,7 @@
 
       <AnalyticsPanel v-if="activeTab === 'analytics'" @back="activeTab = 'orders'" />
       <InvoicePanel   v-else-if="activeTab === 'invoice'" @back="activeTab = 'orders'" />
+      <MenuPanel      v-else-if="activeTab === 'menu'" @back="activeTab = 'orders'" />
 
       <template v-else>
         <!-- Header -->
@@ -353,6 +354,7 @@ import { useOrders } from '../composables/useOrders'
 import { useAuth } from '../composables/useAuth'
 import AnalyticsPanel from '../components/AnalyticsPanel.vue'
 import InvoicePanel from '../components/InvoicePanel.vue'
+import MenuPanel from '../components/MenuPanel.vue'
 
 const router = useRouter()
 const { orders, updateOrderStatus } = useOrders()
@@ -364,6 +366,7 @@ const actionTabs   = [
   { key: 'orders',    label: '📋 Orders'    },
   { key: 'analytics', label: '📊 Analytics' },
   { key: 'invoice',   label: '🧾 Invoice'   },
+  { key: 'menu',      label: '🍽️ Menu'      },
 ]
 
 const completedRevenue = computed(() =>

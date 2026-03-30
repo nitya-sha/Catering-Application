@@ -538,7 +538,8 @@
 <script setup>
 import { ref, computed, reactive, watch, onMounted, nextTick } from 'vue'
 import { useRoute } from 'vue-router'
-import menuData from '../data/data.json'
+import { useMenu } from '../composables/useMenu'
+const { menuData } = useMenu()
 import { useOrders } from '../composables/useOrders'
 
 const route = useRoute()
