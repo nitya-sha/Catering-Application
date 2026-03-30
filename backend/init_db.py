@@ -350,7 +350,7 @@ def init_db():
 
     # Rules Engine Configuration
     mapping_rules = {
-        'Seemandham - Baby Shower 1': {
+        'Seemandham -  Baby Shower 2': {
             'mapped_categories': ['Breakfast', 'Lunch', 'Stalls', 'Paruppu Thengai Koodu', 'Other Services at Extra Cost (Not included in the Quotation)'],
             'mapped_specifics': [],
             'defaults': base_lunch_defaults + [
@@ -393,7 +393,7 @@ def init_db():
                 ('Curd Rice / Curd', 'Lunch'), ('Manoharam', 'Paruppu Thengai Koodu')
             ]
         },
-        'Engagements': {
+        'Engagement': {
             'mapped_categories': ['Breakfast', 'Lunch', 'Dinner', 'Evening Tiffin', 'Stalls', 'Paruppu Thengai Koodu', 'Other Services at Extra Cost (Not included in the Quotation)'],
             'mapped_specifics': [],
             'defaults': base_lunch_defaults + [
@@ -410,7 +410,7 @@ def init_db():
                 ('Beeda Stall', 'Stalls'), ('Tea / Coffee Stall', 'Stalls'), ('Laddu', 'Paruppu Thengai Koodu')
             ]
         },
-        'Poochootal -  Baby Shower 2': {
+        'Poochootal - Baby Shower 1': {
             'mapped_categories': ['Paruppu Thengai Koodu'],
             'mapped_specifics': [
                 ('Sambar Saadham', 'Lunch'), ('Lemon Saadham', 'Lunch'), ('Thengai Saadham', 'Lunch'), 
