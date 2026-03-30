@@ -607,15 +607,13 @@ onMounted(async () => {
 
   // 2. Edit mode — prefill form if ?edit=orderId in URL
   const editId = route.query.edit
+  console.log('editId:', editId)
   if (!editId) return
 
   const order = orders.value.find(o => o.id === editId)
+  console.log('order found:', order)
   if (!order) return
 
-  const sessionRaw = localStorage.getItem('sricaterers_session')
-  const session    = sessionRaw ? JSON.parse(sessionRaw) : {}
-  const adminEdit  = session.role === 'admin' || !!localStorage.getItem('adminAuth')
-  if (!adminEdit && order.status !== 'pending' && order.status !== 'draft') return
 
   editOrderId.value = editId
   isRestoring.value = true
@@ -637,6 +635,9 @@ onMounted(async () => {
         Dinner:    [...(d.selectedItems?.Dinner    || [])],
       },
     }))
+  } else {
+    // Order has no day data — create one empty day as fallback
+    days.value = [{ name: '', guests: order.guests || null, selectedItems: { Breakfast: [], Lunch: [], Tiffin: [], Dinner: [] } }]
   }
 
   await nextTick()
