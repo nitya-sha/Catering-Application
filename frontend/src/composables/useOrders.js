@@ -1,11 +1,7 @@
 // src/composables/useOrders.js
-// This acts as a shared in-memory store (replaces backend/DB for now).
-// In production, replace with real API calls.
-
 import { ref } from 'vue'
 import initialData from '../data/data.json'
 
-// Reactive shared state - persisted to localStorage so it survives page refresh
 const STORAGE_KEY = 'sricaterers_orders'
 
 function loadOrders() {
@@ -26,7 +22,6 @@ const orders = ref(loadOrders())
 
 export function useOrders() {
   function addOrder(order) {
-    // Generate next ID
     const lastId = orders.value.length > 0
       ? parseInt(orders.value[orders.value.length - 1].id.replace('SR', ''))
       : 0
@@ -37,7 +32,7 @@ export function useOrders() {
       ...order,
       type: order.type || 'Catering',
       date: order.startDate,
-      status: 'pending'
+      status: order.status || 'pending'
     }
 
     orders.value = [...orders.value, newOrder]
@@ -52,5 +47,14 @@ export function useOrders() {
     saveOrders(orders.value)
   }
 
-  return { orders, addOrder, updateOrderStatus }
+  function updateOrder(id, payload) {
+    orders.value = orders.value.map(o =>
+      o.id === id
+        ? { ...o, ...payload, id: o.id, date: o.date }  // preserve original id & date
+        : o
+    )
+    saveOrders(orders.value)
+  }
+
+  return { orders, addOrder, updateOrderStatus, updateOrder }
 }
