@@ -1,30 +1,34 @@
-# Software-Engineering-Jan-2026
+# Sri Caterers — Software Engineering Project
+> Catering That Cares | Team 11 — Software Engineering Jan 2026
 
-Software Engineering Jan 2026 project for Team 11.
+A catering management web application built with Vue 3 and Tailwind CSS, supporting customer and admin workflows.
 
-This repository currently contains a Vue 3 + Vite frontend for a catering platform (Sri Caterers) with customer and admin workflows.
+---
 
 ## Overview
 
 The app supports:
-
-- customer registration and login
-- browsing catering menu and snacks catalog
-- creating catering estimates through a multi-step flow
-- placing snack requests
-- tracking customer orders in a personal dashboard
-- managing all requests in an admin dashboard
-- viewing analytics and printing invoices
+- Customer registration and login
+- Browsing catering menu and snacks catalog
+- Creating catering estimates through a 6-step flow
+- Placing snack requests
+- Tracking customer orders in a personal dashboard
+- Managing all requests in an admin dashboard
+- Viewing analytics and printing invoices
 
 The current implementation is frontend-first and uses `localStorage` for auth/session and order persistence.
 
+---
+
 ## Tech Stack
 
-- Vue 3
-- Vue Router
-- Vite
-- Tailwind CSS (with PostCSS)
-- Chart.js (admin analytics)
+- **Framework:** Vue 3 (Composition API)
+- **Routing:** Vue Router
+- **Build Tool:** Vite
+- **Styling:** Tailwind CSS (with PostCSS)
+- **Charts:** Chart.js (admin analytics)
+
+---
 
 ## Repository Structure
 
@@ -33,38 +37,45 @@ Software-Engineering-Jan-2026/
 |-- README.md
 |-- LICENSE
 `-- frontend/
-	|-- package.json
-	|-- index.html
-	|-- public/
-	`-- src/
-		|-- App.vue
-		|-- main.js
-		|-- router/index.js
-		|-- components/
-		|   |-- Navbar.vue
-		|   |-- AnalyticsPanel.vue
-		|   `-- InvoicePanel.vue
-		|-- composables/
-		|   |-- useAuth.js
-		|   `-- useOrders.js
-		|-- data/data.json
-		`-- views/
-			|-- Home.vue
-			|-- Login.vue
-			|-- Register.vue
-			|-- GetEstimate.vue
-			|-- Menu.vue
-			|-- Snacks.vue
-			|-- MyOrders.vue
-			`-- AdminDashboard.vue
+    |-- package.json
+    |-- index.html
+    |-- public/
+    `-- src/
+        |-- App.vue
+        |-- main.js
+        |-- router/index.js
+        |-- components/
+        |   |-- Navbar.vue
+        |   |-- AnalyticsPanel.vue
+        |   `-- InvoicePanel.vue
+        |-- composables/
+        |   |-- useAuth.js
+        |   `-- useOrders.js
+        |-- data/data.json
+        `-- views/
+            |-- Home.vue
+            |-- Login.vue
+            |-- Register.vue
+            |-- GetEstimate.vue
+            |-- Menu.vue
+            |-- Snacks.vue
+            |-- MyOrders.vue
+            `-- AdminDashboard.vue
 ```
+
+---
 
 ## Getting Started
 
 ### Prerequisites
 
-- Node.js 20+ (recommended for newer Vite versions)
-- npm
+Make sure you have the following installed:
+
+| Tool    | Version         | Check command   |
+|---------|-----------------|-----------------|
+| Node.js | 20+ recommended | `node -v`       |
+| npm     | comes with Node | `npm -v`        |
+| Git     | any             | `git --version` |
 
 ### Run Locally
 
@@ -84,67 +95,84 @@ npm run build
 npm run preview
 ```
 
+---
+
 ## Application Routes
 
-- `/` - Home
-- `/login` - Login
-- `/register` - Register
-- `/estimate` - Catering estimate workflow
-- `/menu` - Catering menu and pricing
-- `/snacks` - Snacks and sweets ordering
-- `/my-orders` - Customer dashboard (requires login)
-- `/admin/dashboard` - Admin dashboard (requires admin session)
+| Route                | Page                        | Access         |
+|----------------------|-----------------------------|----------------|
+| `/`                  | Home                        | Public         |
+| `/login`             | Login                       | Public         |
+| `/register`          | Register                    | Public         |
+| `/estimate`          | Catering Estimate (6 steps) | Public         |
+| `/menu`              | Menu & Pricing              | Public         |
+| `/snacks`            | Snacks & Sweets             | Public         |
+| `/my-orders`         | Customer Dashboard          | Customer only  |
+| `/admin/dashboard`   | Admin Dashboard             | Admin only     |
 
-Compatibility redirects currently included:
+Compatibility redirects:
+- `/customize-menu` → `/menu`
+- `/admin/login` → `/login`
 
-- `/customize-menu` -> `/menu`
-- `/admin/login` -> `/login`
+---
 
-## Demo Admin Credentials
+## Demo Credentials
 
-- Email: `admin@vrgroup.in`
-- Password: `admin123`
+| Role     | Email                | Password  |
+|----------|----------------------|-----------|
+| Admin    | admin@vrgroup.in     | admin123  |
+| Customer | Register at `/register` | —      |
 
-Defined in `frontend/src/composables/useAuth.js`.
+Admin credentials are defined in `frontend/src/composables/useAuth.js`.
+
+---
 
 ## Data and Persistence
 
 The app stores data in browser `localStorage`:
 
-- `sricaterers_users` - registered customer accounts
-- `sricaterers_session` - active session
-- `sricaterers_orders` - created/updated orders
-- `adminAuth` - admin login marker
+| Key                   | Description                        |
+|-----------------------|------------------------------------|
+| `sricaterers_users`   | Registered customer accounts       |
+| `sricaterers_session` | Active session                     |
+| `sricaterers_orders`  | Created and updated orders         |
+| `adminAuth`           | Admin login marker                 |
 
 Seed data is loaded from `frontend/src/data/data.json` when no saved orders exist.
+
+---
 
 ## Snacks API Integration
 
 `Snacks.vue` posts snack requests to:
-
-- `VITE_SNACK_ORDER_API` (if defined), otherwise
-- `/api/snack-orders`
+- `VITE_SNACK_ORDER_API` (if defined), otherwise `/api/snack-orders`
 
 If the API call fails, the app falls back to saving the order locally so the user flow still works.
 
-## Current Scope and Limitations
+---
+
+## Current Limitations
 
 - No backend authentication or database yet
 - Admin and customer auth are demo/local-only
-- Order/invoice/analytics data is browser-local
+- Order, invoice, and analytics data is browser-local
 - API integration is partial (snacks request endpoint is optional)
+- Availability check always confirms available (real check requires backend)
+- Payment integration (Razorpay) planned for backend phase
 
-## Team Notes
+---
 
-Suggested next milestones:
+## Suggested Next Milestones
 
-1. Add a backend service and persistent database.
-2. Replace demo auth with secure JWT/session-based auth.
-3. Move order and analytics logic to server APIs.
-4. Add automated tests.
-5. Add deployment configuration (environment-based builds).
+1. Add a backend service and persistent database
+2. Replace demo auth with secure JWT/session-based auth
+3. Move order and analytics logic to server APIs
+4. Add payment gateway integration (Razorpay)
+5. Add automated tests
+6. Add deployment configuration (environment-based builds)
+
+---
 
 ## License
 
 See `LICENSE` for details.
-
