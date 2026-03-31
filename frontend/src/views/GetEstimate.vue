@@ -260,7 +260,7 @@
     <p class="text-[#777] text-sm mb-8">
       You have <strong class="text-[#1a1a1a]">{{ calculatedDays }} day{{ calculatedDays !== 1 ? 's' : '' }}</strong> to plan.
     </p>
-    <button @click="nextStep"
+    <button @click="goToCustomize"
       class="px-8 py-3 bg-gradient-to-r from-[#7a1c2e] to-[#a52840] text-white font-semibold
              rounded-lg hover:shadow-md transition-all duration-200 text-sm">
       Customize Your Menu
@@ -538,8 +538,7 @@
 <script setup>
 import { ref, computed, reactive, watch, onMounted, nextTick } from 'vue'
 import { useRoute } from 'vue-router'
-import { useMenu } from '../composables/useMenu'
-const { menuData } = useMenu()
+import menuData from '../data/data.json'
 import { useOrders } from '../composables/useOrders'
 
 const route = useRoute()
@@ -867,6 +866,13 @@ if (data.status === 'warning') {
 
 function goToReview() { currentStep.value = 6 }
 
+function goToCustomize() {
+  if (days.value.length === 0) {
+    const count = Math.min(calculatedDays.value, 10)
+    for (let i = 0; i < count; i++) days.value.push(createDay())
+  }
+  currentStep.value = 5
+}
 // ── Payload builder ────────────────────────────────────────
 function buildItemsSummary() {
   return days.value.map((day, i) => {
