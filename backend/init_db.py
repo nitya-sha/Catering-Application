@@ -47,14 +47,16 @@ def init_db():
     )
     """)
 
+    # Updated Table Schema
     cur.execute("""
     CREATE TABLE IF NOT EXISTS CATERING_FUNCTIONS (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
-        function_name TEXT UNIQUE NOT NULL
+        function_name TEXT UNIQUE NOT NULL,
+        is_multi_day BOOLEAN DEFAULT 0,
+        remarks TEXT
     )
     """)
 
-    # Added a UNIQUE constraint to prevent duplicate mappings if run twice
     cur.execute("""
     CREATE TABLE IF NOT EXISTS FUNCTION_MENU_MAPPING (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -171,15 +173,23 @@ def init_db():
     ]
     cur.executemany("INSERT OR IGNORE INTO USERS (name, phone_number, role, password_hash, is_verified) VALUES (?, ?, ?, ?, ?)", users_data)
 
+    # Updated Functions Data (name, is_multi_day, remarks)
     functions_data = [
-        ('Poochootal - Baby Shower 1',),
-        ('Seemandham -  Baby Shower 2',),
-        ('Sashtayabidapoorthy - 60th Birthday',),
-        ('Saadhabishegam -  80th birthday',),
-        ('Ayush Homam - 1st Birthday',),
-        ('Engagement',)
-    ] # Birthday removed as requested
-    cur.executemany("INSERT OR IGNORE INTO CATERING_FUNCTIONS (function_name) VALUES (?)", functions_data)
+        # Multi-Day Events
+        ('Wedding', True, 'A beautiful union of two souls and the coming together of two families in joyous celebration.\nFrom vibrant traditional rituals to heartfelt vows, every moment is crafted to create lifelong memories.\nCapture the magic, love, and tradition of your special day with a seamless, elegant experience.'),
+        ('School Annual Days', True, 'A spectacular showcase of student talent, academic achievements, and the vibrant spirit of the school community.\nFrom dynamic stage performances to award ceremonies, it is a proud milestone for parents, teachers, and students. Please note: If this event concludes on the same day it begins, you must enter the end date as the same day.'),
+        ('Corporate Programs', True, 'Professionally curated events designed to foster team building, celebrate company milestones, and enhance corporate culture.\nDeliver a seamless and engaging experience for your employees, clients, and stakeholders with flawless execution. Please note: If this event concludes on the same day it begins, you must enter the end date as the same day.'),
+        ('Poonal / Upanayanam - Sacred Thread Wearing Ceremony', True, 'A profound spiritual initiation ceremony where a young boy receives the sacred thread and the revered Gayatri Mantra.\nThis significant rite of passage beautifully marks the formal beginning of his lifelong educational and spiritual journey. Please note: If this event concludes on the same day it begins, you must enter the end date as the same day.'),
+        
+        # Single-Day Events
+        ('Poochootal - Baby Shower 1', False, 'An intimate and fragrant celebration where the expectant mother is adorned with beautiful, fresh flowers.\nThis cherished tradition marks the joyful beginning of the maternal journey with blessings from close family and friends.\nCreate a heartwarming occasion to shower the mother-to-be with love, joy, and vibrant floral arrangements.'),
+        ('Seemandham -  Baby Shower 2', False, 'A traditional blessing ceremony dedicated to ensuring the health, happiness, and safe delivery of the mother-to-be.\nSurrounded by loved ones, the expectant mother is adorned with beautiful bangles and showered with affection.\nCelebrate this divine maternal milestone with joyous chants, delicious feasts, and heartfelt family prayers.'),
+        ('Sashtayabidapoorthy - 60th Birthday', False, 'A grand and auspicious milestone celebrating the completion of 60 fulfilling years of life, wisdom, and family.\nCouples joyfully renew their vows and seek divine blessings for continued health, peace, and prosperity.\nGather generations together to honor a lifetime of achievements and beautiful memories with reverence.'),
+        ('Saadhabishegam -  80th birthday', False, 'A highly revered ceremony honoring the family patriarch or matriarch on their monumental 80th birthday.\nSymbolizing the rare milestone of witnessing a thousand full moons, it is a deeply sacred family gathering.\nCelebrate a beautiful legacy of love, devotion, and ancestral wisdom with profound gratitude and traditional rituals.'),
+        ('Ayush Homam - 1st Birthday', False, "A sacred fire ritual performed on a child's first birthday to invoke blessings for a long, healthy, and prosperous life.\nSeek the divine grace of the deity of life to ward off negativity and beautifully ensure the child's well-being.\nLay a profound spiritual foundation for your little one, surrounded by the warmth and love of close family."),
+        ('Engagement', False, 'The official and joyous announcement of a couple\'s beautiful decision to spend their lives together.\nAn exchange of rings and heartfelt promises, warmly celebrated with close family and dearest friends.\nSet the perfect, elegant tone for the upcoming wedding festivities with a memorable and romantic celebration.')
+    ]
+    cur.executemany("INSERT OR IGNORE INTO CATERING_FUNCTIONS (function_name, is_multi_day, remarks) VALUES (?, ?, ?)", functions_data)
 
     # ==========================================
     # 3. INSERT CATERING ITEMS
