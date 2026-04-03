@@ -346,33 +346,79 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useAuth } from '../composables/useAuth'
 import { useOrders } from '../composables/useOrders'
 import menuData from '../data/data.json'
 
-const { currentUser } = useAuth()
-const { orders, updateOrderStatus } = useOrders()
+const API_BASE = 'http://127.0.0.1:8000'
 
-// Build a flat id→name lookup from all meals
+const { currentUser } = useAuth()
+const { updateOrderStatus } = useOrders()
+
+// ── Build flat id→name lookup from new sub-category structure ──
 const allMenuItems = (() => {
   const map = {}
   const meals = ['Breakfast', 'Lunch', 'Tiffin', 'Dinner']
   meals.forEach(meal => {
-    const data = menuData.menuData?.[meal]
-    if (!data) return
-    ;[...( data.mainItems || []), ...(data.accompaniments || [])].forEach(item => {
-      map[item.id] = item.name
+    const mealData = menuData.menuData?.[meal]
+    if (!mealData) return
+    // New structure: each key is a sub-category containing an array of items
+    Object.values(mealData).forEach(items => {
+      if (Array.isArray(items)) {
+        items.forEach(item => { map[item.id] = item.name })
+      }
     })
   })
   return map
 })()
 
-const activeTab = ref('estimates')
+// ── State ──
+const activeTab     = ref('estimates')
 const selectedDraft = ref(null)
 const orderToCancel = ref(null)
+const backendOrders = ref([])
+const loading       = ref(false)
+
+// ── Fetch orders from backend ──
+onMounted(async () => {
+  loading.value = true
+  try {
+    const res = await fetch(`${API_BASE}/api/catering/my-orders`, {
+      headers: { 'Authorization': `Bearer ${localStorage.getItem('jwt_token')}` }
+    })
+    const data = await res.json()
+    if (res.ok && data.data) {
+      // Map backend fields to what the template expects
+      backendOrders.value = data.data.map(o => ({
+        id:           o.id || o.lead_id,
+        customer:     o.customer_name || currentUser.value?.name || '',
+        phone:        o.phone_number  || currentUser.value?.phone || '',
+        type:         'Catering',
+        functionType: o.function_name || o.function_type || '',
+        startDate:    o.start_date    || o.dates_of_function?.[0] || '',
+        endDate:      o.end_date      || o.dates_of_function?.at(-1) || '',
+        amount:       o.total_bill_amount || 0,
+        date:         o.created_at?.split('T')[0] || o.start_date || '',
+        status:       o.status?.toLowerCase() || 'pending',
+        days:         o.days || [],
+        items:        o.items || '',
+        guests:       o.guests || 0,
+      }))
+    }
+  } catch (e) {
+    console.warn('Backend unavailable, falling back to localStorage')
+  } finally {
+    loading.value = false
+  }
+})
+
+// ── Use backend orders if available, else fall back to localStorage ──
+const { orders } = useOrders()
 
 const myOrders = computed(() => {
+  if (backendOrders.value.length > 0) return backendOrders.value
+  // localStorage fallback
   if (!currentUser.value?.phone) return []
   const phone = currentUser.value.phone.replace(/\s+/g, '')
   return orders.value.filter(o => o.phone && o.phone.replace(/\s+/g, '') === phone)
@@ -390,23 +436,20 @@ const tabs = computed(() => [
 
 function statusClass(s) {
   return {
-    'bg-gray-100 text-gray-600':     s === 'draft',
-    'bg-amber-100 text-amber-700':   s === 'pending',
-    'bg-blue-100 text-blue-700':     s === 'confirmed',
+    'bg-gray-100 text-gray-600':       s === 'draft',
+    'bg-amber-100 text-amber-700':     s === 'pending',
+    'bg-blue-100 text-blue-700':       s === 'confirmed',
     'bg-emerald-100 text-emerald-700': s === 'completed',
-    'bg-red-100 text-red-700':       s === 'cancelled',
+    'bg-red-100 text-red-700':         s === 'cancelled',
   }
 }
 
-// Sum guests across all days (or fall back to order.guests for old orders)
 function totalGuests(order) {
-  if (order.days && order.days.length > 0) {
+  if (order.days && order.days.length > 0)
     return order.days.reduce((sum, d) => sum + (parseInt(d.guests) || 0), 0)
-  }
   return order.guests || 0
 }
 
-// Build { MealName: "item1, item2" } — uses capitalized keys, resolves IDs to names
 function dayMeals(day) {
   const result = {}
   const mealKeys = ['Breakfast', 'Lunch', 'Tiffin', 'Dinner']
@@ -424,7 +467,6 @@ function hasMeals(day) {
   return Object.keys(dayMeals(day)).length > 0
 }
 
-// Fallback tags for orders without day data
 function itemTags(items) {
   if (!items) return []
   if (items.includes('|')) return items.split('|').map(s => s.trim()).filter(Boolean).slice(0, 4)

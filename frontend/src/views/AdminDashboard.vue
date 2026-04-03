@@ -348,7 +348,7 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useOrders } from '../composables/useOrders'
 import { useAuth } from '../composables/useAuth'
@@ -356,28 +356,73 @@ import AnalyticsPanel from '../components/AnalyticsPanel.vue'
 import InvoicePanel from '../components/InvoicePanel.vue'
 import MenuPanel from '../components/MenuPanel.vue'
 
+const API_BASE = 'http://127.0.0.1:8000'
+
 const router = useRouter()
 const { orders, updateOrderStatus } = useOrders()
 const { logout } = useAuth()
 
-const activeFilter = ref('All')
-const activeTab    = ref('orders')
-const actionTabs   = [
+const activeFilter   = ref('All')
+const activeTab      = ref('orders')
+const backendOrders  = ref([])
+const loading        = ref(false)
+
+const actionTabs = [
   { key: 'orders',    label: '📋 Orders'    },
   { key: 'analytics', label: '📊 Analytics' },
   { key: 'invoice',   label: '🧾 Invoice'   },
   { key: 'menu',      label: '🍽️ Menu'      },
 ]
 
-const completedRevenue = computed(() =>
-  orders.value.filter(o => o.status === 'completed').reduce((sum, o) => sum + o.amount, 0))
-const pendingCount    = computed(() => orders.value.filter(o => o.status === 'pending').length)
-const uniqueCustomers = computed(() => new Set(orders.value.map(o => o.phone)).size)
+// ── Fetch all leads from backend ───────────────────────────
+onMounted(async () => {
+  loading.value = true
+  try {
+    const res = await fetch(`${API_BASE}/api/catering/admin/leads`, {
+      headers: { 'Authorization': `Bearer ${localStorage.getItem('jwt_token')}` }
+    })
+    const data = await res.json()
+    if (res.ok && data.data) {
+      backendOrders.value = data.data.map(o => ({
+        id:           o.id || o.lead_id,
+        customer:     o.customer_name  || o.name || '',
+        phone:        o.phone_number   || o.phone || '',
+        type:         'Catering',
+        functionType: o.function_name  || o.function_type || '',
+        items:        o.items          || o.function_name || '',
+        amount:       o.total_bill_amount || 0,
+        date:         o.created_at?.split('T')[0] || o.start_date || '',
+        startDate:    o.start_date     || o.dates_of_function?.[0] || '',
+        endDate:      o.end_date       || o.dates_of_function?.at(-1) || '',
+        status:       o.status?.toLowerCase() || 'pending',
+        days:         o.days || [],
+        guests:       o.guests || 0,
+      }))
+    }
+  } catch (e) {
+    console.warn('Backend unavailable, using localStorage orders')
+  } finally {
+    loading.value = false
+  }
+})
 
+// ── Use backend orders if available, else localStorage ─────
+const allOrders = computed(() =>
+  backendOrders.value.length > 0 ? backendOrders.value : orders.value
+)
+
+// ── Stats ──────────────────────────────────────────────────
+const completedRevenue = computed(() =>
+  allOrders.value.filter(o => o.status === 'completed').reduce((sum, o) => sum + (o.amount || 0), 0)
+)
+const pendingCount    = computed(() => allOrders.value.filter(o => o.status === 'pending').length)
+const uniqueCustomers = computed(() => new Set(allOrders.value.map(o => o.phone)).size)
+
+// ── Filtered table ─────────────────────────────────────────
 const filteredRequests = computed(() => {
-  if (activeFilter.value === 'All')      return orders.value
-  if (activeFilter.value === 'Catering') return orders.value.filter(o => o.type === 'Catering')
-  return orders.value.filter(o => o.type === 'Snack')
+  if (activeFilter.value === 'All')      return allOrders.value
+  if (activeFilter.value === 'Catering') return allOrders.value.filter(o => o.type === 'Catering')
+  return allOrders.value.filter(o => o.type === 'Snack')
 })
 
 const handleLogout = () => { logout(); router.push('/login') }
