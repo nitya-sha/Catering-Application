@@ -643,15 +643,18 @@ async function nextStep() {
 
     stepLoading.value = true
     try {
-      const res  = await fetch(`${API_BASE}/api/catering/inquiry`, {
-        method:  'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify({
-          phone_number:      form.phone,
-          function_id:       form.functionId,
-          dates_of_function: getDateRange(),
-        }),
-      })
+      const res = await fetch(`${API_BASE}/api/catering/inquiry`, {
+  method: 'POST',
+  headers: {
+    'Content-Type': 'application/json',
+    'Authorization': `Bearer ${localStorage.getItem('jwt_token')}`
+  },
+  body: JSON.stringify({
+    phone_number:      form.phone,
+    function_id:       form.functionId,
+    dates_of_function: getDateRange(),
+  }),
+})
       const data = await res.json()
 if (data.status === 'warning') {
   inquiryWarning.value = data.message
