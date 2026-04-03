@@ -47,13 +47,6 @@
             </div>
 
             <div>
-              <label class="block text-sm font-medium text-[#444] mb-1.5">Email Address</label>
-              <input v-model="form.email" type="email" placeholder="e.g. ravi@email.com"
-                class="w-full px-4 py-3 rounded-lg border border-[#ddd] bg-[#fafafa] text-sm text-[#333]
-                       focus:outline-none focus:border-[#7a1c2e] focus:ring-2 focus:ring-[#7a1c2e]/10 transition-all" />
-            </div>
-
-            <div>
               <label class="block text-sm font-medium text-[#444] mb-1.5">Password</label>
               <div class="relative">
                 <input v-model="form.password" :type="showPassword ? 'text' : 'password'" placeholder="Min. 6 characters"
@@ -107,18 +100,19 @@ import { useRouter } from 'vue-router'
 import { useAuth } from '../composables/useAuth'
 
 const router = useRouter()
-const { register } = useAuth()
+const { signup } = useAuth()
 
-const loading = ref(false)
-const error = ref('')
-const success = ref(false)
+const loading      = ref(false)
+const error        = ref('')
+const success      = ref(false)
 const showPassword = ref(false)
 
-const form = reactive({ name: '', phone: '', email: '', password: '' })
+// Removed email field — backend only needs name, phone, password
+const form = reactive({ name: '', phone: '', password: '' })
 
 const handleRegister = async () => {
   error.value = ''
-  if (!form.name.trim() || !form.phone.trim() || !form.email.trim() || !form.password) {
+  if (!form.name.trim() || !form.phone.trim() || !form.password) {
     error.value = 'Please fill in all fields.'
     return
   }
@@ -127,15 +121,14 @@ const handleRegister = async () => {
     return
   }
   loading.value = true
-  await new Promise(r => setTimeout(r, 600))
-  const result = register(form.name, form.phone, form.email, form.password)
+  const result = await signup(form.name.trim(), form.phone.trim(), form.password)
   loading.value = false
 
   if (result.success) {
     success.value = true
     setTimeout(() => router.push('/my-orders'), 1000)
   } else {
-    error.value = result.message
+    error.value = result.message || 'Could not create account. Please try again.'
   }
 }
 </script>

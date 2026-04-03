@@ -32,15 +32,13 @@
           </RouterLink>
 
           <!-- Logged in -->
-          <div v-if="isLoggedIn" class="flex items-center gap-2 ml-2">
-            <div class="flex items-center gap-2 px-3 py-1.5 bg-[#f9f4ee] rounded-lg border border-[#e8ddd0]">
-              <div class="w-6 h-6 rounded-full bg-[#7a1c2e] flex items-center justify-center">
-                <span class="text-white text-[10px] font-bold">{{ currentUser?.name?.charAt(0) }}</span>
-              </div>
-              <span class="text-sm font-medium text-[#555]">{{ currentUser?.name }}</span>
-              <span v-if="isAdmin"
-                class="text-[10px] bg-[#7a1c2e] text-white px-1.5 py-0.5 rounded font-semibold">Admin</span>
-            </div>
+          <div v-if="loggedIn" class="flex items-center gap-2 ml-2">
+           <div class="flex items-center gap-2 px-3 py-1.5 bg-[#f9f4ee] rounded-lg border border-[#e8ddd0]">
+  <div class="w-6 h-6 rounded-full bg-[#7a1c2e] flex items-center justify-center">
+    <span class="text-white text-[10px] font-bold">{{ currentUser?.name?.charAt(0) || '?' }}</span>
+  </div>
+  <span class="text-sm font-medium text-[#555]">{{ currentUser?.name || currentUser?.phone }}</span>
+</div>
             <button @click="handleLogout"
               class="px-3 py-2 text-sm text-[#888] hover:text-[#7a1c2e] hover:bg-[#f9f4ee] rounded-lg transition-all">
               Logout
@@ -89,10 +87,10 @@
         {{ link.label }}
       </RouterLink>
 
-      <div v-if="isLoggedIn" class="pt-2 border-t border-[#f0e8de]">
+      <div v-if="loggedIn" class="pt-2 border-t border-[#f0e8de]">
         <p class="px-3 py-2 text-sm text-[#555] font-medium">
           {{ currentUser?.name }}
-          <span v-if="isAdmin" class="ml-1 text-[10px] bg-[#7a1c2e] text-white px-1.5 py-0.5 rounded">Admin</span>
+          <span v-if="adminUser" class="ml-1 text-[10px] bg-[#7a1c2e] text-white px-1.5 py-0.5 rounded">Admin</span>
         </p>
         <button @click="handleLogout"
           class="block w-full text-left px-3 py-2.5 rounded-lg text-sm text-red-500 hover:bg-red-50">
@@ -113,40 +111,37 @@ import { useRouter } from 'vue-router'
 import { useAuth } from '../composables/useAuth'
 
 const router = useRouter()
-const { isLoggedIn, isAdmin, currentUser, logout } = useAuth()
+const { currentUser, logout, isLoggedIn, isAdmin } = useAuth()
 const mobileOpen = ref(false)
 
-// Role-based nav links
+const loggedIn  = computed(() => isLoggedIn())
+const adminUser = computed(() => isAdmin())
+
 const navLinks = computed(() => {
-  if (!isLoggedIn.value) {
-    // Guest
+  if (!loggedIn.value) {
     return [
-      { label: 'Home', to: '/' },
-      { label: 'Get Estimate', to: '/estimate' },
-      { label: 'Menu', to: '/menu' },
-      { label: 'Snacks & Sweets', to: '/snacks' },
+      { label: 'Home',            to: '/'        },
+      { label: 'Get Estimate',    to: '/estimate' },
+      { label: 'Snacks & Sweets', to: '/snacks'   },
     ]
   }
-  if (isAdmin.value) {
-    // Admin
+  if (adminUser.value) {
     return [
-      { label: 'Home', to: '/' },
+      { label: 'Home',            to: '/'                },
       { label: 'Admin Dashboard', to: '/admin/dashboard' },
     ]
   }
-  // Logged-in customer
   return [
-    { label: 'Home', to: '/' },
-    { label: 'Get Estimate', to: '/estimate' },
-    { label: 'Menu', to: '/menu' },
-    { label: 'Snacks & Sweets', to: '/snacks' },
-    { label: 'My Orders', to: '/my-orders' },
+    { label: 'Home',            to: '/'         },
+    { label: 'Get Estimate',    to: '/estimate' },
+    { label: 'Snacks & Sweets', to: '/snacks'   },
+    { label: 'My Orders',       to: '/my-orders' },
   ]
 })
 
 const handleLogout = () => {
   logout()
   mobileOpen.value = false
-  router.push('/')
+  router.push('/login')
 }
 </script>

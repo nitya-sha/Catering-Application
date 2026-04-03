@@ -1,113 +1,106 @@
-// src/composables/useAuth.js
-import { ref, computed } from 'vue'
+import { ref } from 'vue'
 
-const USERS_KEY = 'sricaterers_users'
+const API_BASE    = 'http://127.0.0.1:8000'
 const SESSION_KEY = 'sricaterers_session'
+const TOKEN_KEY   = 'jwt_token'
 
-const ADMIN = {
-  email: 'admin@vrgroup.in',
-  password: 'admin123',
-  role: 'admin',
-  name: 'Admin'
-}
-
-function loadUsers() {
-  try {
-    const saved = localStorage.getItem(USERS_KEY)
-    return saved ? JSON.parse(saved) : []
-  } catch { return [] }
-}
-
-function saveUsers(users) {
-  localStorage.setItem(USERS_KEY, JSON.stringify(users))
-}
-
-function loadSession() {
-  try {
-    const saved = localStorage.getItem(SESSION_KEY)
-    return saved ? JSON.parse(saved) : null
-  } catch { return null }
-}
-
-const session = ref(loadSession())
+// ── Shared state ───────────────────────────────────────────
+const session = ref(JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'))
 
 export function useAuth() {
-  const isLoggedIn = computed(() => !!session.value)
-  const isAdmin = computed(() => session.value?.role === 'admin')
-  const currentUser = computed(() => session.value)
 
-  function login(identifier, password) {
-    const isEmail = identifier.includes('@')
+  const currentUser = session
 
-    if (isEmail) {
-      // Check admin first
-      if (identifier === ADMIN.email && password === ADMIN.password) {
-        const s = { role: 'admin', name: ADMIN.name, identifier }
-        session.value = s
-        localStorage.setItem(SESSION_KEY, JSON.stringify(s))
-        localStorage.setItem('adminAuth', 'true')
-        return { success: true, role: 'admin' }
-      }
+  // ── Get stored JWT token ───────────────────────────────
+  function getToken() {
+    return localStorage.getItem(TOKEN_KEY)
+  }
 
-      // Try customer email login
-      const users = loadUsers()
-      const user = users.find(u => u.email?.toLowerCase() === identifier.toLowerCase())
-      if (!user) {
-        return { success: false, message: 'No account found with this email address.' }
-      }
-      if (user.password !== password) {
-        return { success: false, message: 'Incorrect password.' }
-      }
-      const s = { role: 'customer', name: user.name, phone: user.phone, email: user.email }
+  // ── Auth headers helper ────────────────────────────────
+  function authHeaders() {
+    const token = getToken()
+    return {
+      'Content-Type': 'application/json',
+      ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+    }
+  }
+
+  // ── Login ──────────────────────────────────────────────
+  async function login(phone, password) {
+    try {
+      const res  = await fetch(`${API_BASE}/api/auth/login`, {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify({ phone_number: phone, password }),
+      })
+      const data = await res.json()
+      if (!res.ok) return { success: false, message: data.detail || 'Login failed.' }
+
+      // Try to get name from localStorage (saved during signup)
+      const savedUsers = JSON.parse(localStorage.getItem('sricaterers_users') || '[]')
+      const savedUser  = savedUsers.find(u => u.phone === phone)
+      const adminNames = {
+  '8950474501': 'Nitya Sharma',
+  '9176563575': 'Prasanna',
+  '9027435408': 'Ritwik',
+  '9940148697': 'Vijayakumar',
+}
+const name = savedUser?.name || adminNames[phone] || data.name || ''
+
+      localStorage.setItem(TOKEN_KEY, data.access_token)
+      const s = { role: data.role, name, phone, email: '' }
       session.value = s
       localStorage.setItem(SESSION_KEY, JSON.stringify(s))
-      return { success: true, role: 'customer' }
+      return { success: true, role: data.role?.toLowerCase() }
+    } catch {
+      return { success: false, message: 'Could not connect to server.' }
     }
-
-    // Phone number login
-    const users = loadUsers()
-    const phone = identifier.replace(/\s+/g, '')
-    const user = users.find(u => u.phone.replace(/\s+/g, '') === phone)
-
-    if (!user) {
-      return { success: false, message: 'No account found with this phone number. Please register first.' }
-    }
-    if (user.password !== password) {
-      return { success: false, message: 'Incorrect password.' }
-    }
-
-    const s = { role: 'customer', name: user.name, phone: user.phone, email: user.email }
-    session.value = s
-    localStorage.setItem(SESSION_KEY, JSON.stringify(s))
-    return { success: true, role: 'customer' }
   }
 
-  function register(name, phone, email, password) {
-    const users = loadUsers()
-    const cleanPhone = phone.replace(/\s+/g, '')
+  // ── Signup ─────────────────────────────────────────────
+  async function signup(name, phone, password) {
+    try {
+      const res  = await fetch(`${API_BASE}/api/auth/signup`, {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify({ name, phone_number: phone, password }),
+      })
+      const data = await res.json()
+      if (!res.ok) return { success: false, message: data.detail || 'Signup failed.' }
 
-    if (users.find(u => u.phone.replace(/\s+/g, '') === cleanPhone)) {
-      return { success: false, message: 'An account with this phone number already exists.' }
+      // Save name to localStorage so login can retrieve it later
+      const savedUsers = JSON.parse(localStorage.getItem('sricaterers_users') || '[]')
+      if (!savedUsers.find(u => u.phone === phone)) {
+        savedUsers.push({ name, phone })
+        localStorage.setItem('sricaterers_users', JSON.stringify(savedUsers))
+      }
+
+      localStorage.setItem(TOKEN_KEY, data.access_token)
+      const s = { role: data.role, name, phone, email: '' }
+      session.value = s
+      localStorage.setItem(SESSION_KEY, JSON.stringify(s))
+      return { success: true, role: data.role?.toLowerCase() }
+    } catch {
+      return { success: false, message: 'Could not connect to server.' }
     }
-    if (users.find(u => u.email?.toLowerCase() === email.toLowerCase())) {
-      return { success: false, message: 'An account with this email already exists.' }
-    }
-
-    const newUser = { name, phone: cleanPhone, email, password }
-    users.push(newUser)
-    saveUsers(users)
-
-    const s = { role: 'customer', name, phone: cleanPhone, email }
-    session.value = s
-    localStorage.setItem(SESSION_KEY, JSON.stringify(s))
-    return { success: true, role: 'customer' }
   }
 
+  // ── Logout ─────────────────────────────────────────────
   function logout() {
     session.value = null
     localStorage.removeItem(SESSION_KEY)
+    localStorage.removeItem(TOKEN_KEY)
     localStorage.removeItem('adminAuth')
   }
 
-  return { session, isLoggedIn, isAdmin, currentUser, login, register, logout }
+  // ── Check if logged in ─────────────────────────────────
+  function isLoggedIn() {
+    return !!session.value && !!getToken()
+  }
+
+  function isAdmin() {
+    return session.value?.role?.toLowerCase() === 'admin'
+  }
+
+  return { currentUser, login, signup, logout, getToken, authHeaders, isLoggedIn, isAdmin }
 }
