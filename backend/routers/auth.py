@@ -1,58 +1,92 @@
-from fastapi import APIRouter
 from pydantic import BaseModel
-from services.auth_service import process_login, verify_user_otp
+from services.auth_service import create_new_user, authenticate_user, update_user_name, change_user_password
 from services.auth_service import update_user_profile
-
+from security import create_access_token
+from fastapi import APIRouter, Depends
+from security import require_admin, verify_token
 # Create a router to group all auth-related endpoints together
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
 
+class SignupRequest(BaseModel):
+    name: str
+    phone_number: str
+    password: str
+
 class LoginRequest(BaseModel):
     phone_number: str
+    password: str
 
-class VerifyOTPRequest(BaseModel):
-    phone_number: str
-    otp: str  # We ask for the OTP in the payload to match standard frontend flows
+class UpdateNameRequest(BaseModel):
+    new_name: str
 
-class UpdateProfileRequest(BaseModel):
-    phone_number: str
-    name: str
+class ChangePasswordRequest(BaseModel):
+    current_password: str
+    new_password: str
 
-@router.post("/login")
-def login_or_signup(request: LoginRequest):
-    """API Endpoint to initiate login or signup via phone number."""
-    # Call the business logic function from our services folder
-    result = process_login(request.phone_number)
+@router.post("/signup")
+def signup(request: SignupRequest):
+    """API Endpoint to register a new user."""
+    # Call the service layer to create the user
+    result = create_new_user(request.name, request.phone_number, request.password)
+    
+    # If successful, immediately log them in by generating a token
+    if result["status"] == "success":
+        token_data = {
+            "phone_number": request.phone_number,
+            "role": result["role"]
+        }
+        result["access_token"] = create_access_token(token_data)
+        result["token_type"] = "bearer"
+        
     return result
 
-@router.post("/verify-otp")
-def verify_otp(request: VerifyOTPRequest):
-    """API Endpoint to verify OTP and update user status."""
+@router.post("/login")
+def login(request: LoginRequest):
+    """API Endpoint to authenticate an existing user."""
+    # Call the service layer to check credentials
+    result = authenticate_user(request.phone_number, request.password)
     
-    # In a production environment, you would first check if request.otp matches 
-    # the actual sent OTP. Since our get_otp() is currently returning "123456" statically,
-    # we can optionally check it here, or just proceed to update the database.
-    if request.otp != "123456":
-        return {
-            "status": "error",
-            "message": "Invalid OTP."
+    # If credentials are correct, generate the token
+    if result["status"] == "success":
+        token_data = {
+            "phone_number": request.phone_number,
+            "role": result["role"]
         }
+        result["access_token"] = create_access_token(token_data)
+        result["token_type"] = "bearer"
         
-    # Call the business logic to update the database
-    result = verify_user_otp(request.phone_number)
     return result
 
 @router.put("/update-profile")
-def update_profile(request: UpdateProfileRequest):
-    """API Endpoint to update user details like their name."""
+def update_profile(request: UpdateNameRequest, current_user: dict = Depends(verify_token)):
+    """API Endpoint to update the user's name. Requires valid JWT."""
     
-    # Basic validation to ensure the name isn't completely empty
-    if not request.name.strip():
-        return {
-            "status": "error",
-            "message": "Name cannot be empty."
-        }
+    # We extract the phone number directly from the verified token
+    phone_number = current_user.get("phone_number")
+    
+    if not request.new_name.strip():
+        return {"status": "error", "message": "Name cannot be empty."}
+        
+    result = update_user_name(phone_number, request.new_name)
+    return result
 
-    # Call the business logic
-    result = update_user_profile(request.phone_number, request.name)
+@router.put("/change-password")
+def change_password(request: ChangePasswordRequest, current_user: dict = Depends(verify_token)):
+    """API Endpoint to securely change a password. Requires valid JWT."""
+    
+    phone_number = current_user.get("phone_number")
+    
+    # Basic validation
+    if request.current_password == request.new_password:
+        return {"status": "error", "message": "New password must be different from the old one."}
+        
+    if len(request.new_password) < 6:
+        return {"status": "error", "message": "New password must be at least 6 characters long."}
+
+    result = change_user_password(
+        phone_number=phone_number, 
+        current_password=request.current_password, 
+        new_password=request.new_password
+    )
     return result
 
