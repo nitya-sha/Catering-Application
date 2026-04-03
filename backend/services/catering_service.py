@@ -1,14 +1,14 @@
 from database import get_db_connection
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 import json
 
 def get_all_functions() -> dict:
-    """Fetches all catering functions from the database."""
+    """Fetches all catering functions from the database, including multi-day flags and remarks."""
     conn = get_db_connection()
     cur = conn.cursor()
     
-    # Fetch all functions ordered by their ID
-    cur.execute("SELECT id, function_name FROM CATERING_FUNCTIONS ORDER BY id ASC")
+    # Fetch all functions including the new columns ordered by their ID
+    cur.execute("SELECT id, function_name, is_multi_day, remarks FROM CATERING_FUNCTIONS ORDER BY id ASC")
     rows = cur.fetchall()
     
     # Convert the SQLite rows into a list of Python dictionaries
@@ -16,7 +16,9 @@ def get_all_functions() -> dict:
     for row in rows:
         functions_list.append({
             "id": row["id"],
-            "function_name": row["function_name"]
+            "function_name": row["function_name"],
+            "is_multi_day": bool(row["is_multi_day"]), # Convert 1/0 to True/False
+            "remarks": row["remarks"]
         })
         
     conn.close()
@@ -227,4 +229,256 @@ def submit_catering_estimation(
         "status": "success",
         "message": "Estimation submitted and order successfully generated!",
         "order_id": order_id
+    }
+
+def get_all_admin_leads() -> dict:
+    """
+    Fetches all leads/orders for the Admin Dashboard, including customer details, 
+    dates, billing amounts, and the saved menu data.
+    """
+    conn = get_db_connection()
+    cur = conn.cursor()
+    
+    # Use LEFT JOINs so we get ALL leads, even if they don't have an order/menu yet
+    query = """
+        SELECT 
+            sl.id AS lead_id,
+            u.name AS customer_name,
+            u.phone_number,
+            cf.function_name,
+            sl.event_details,
+            sl.status,
+            co.id AS order_id,
+            co.total_bill_amount,
+            mv.menu_json
+        FROM SALES_LEADS sl
+        JOIN USERS u ON sl.user_id = u.id
+        JOIN CATERING_FUNCTIONS cf ON sl.function_id = cf.id
+        LEFT JOIN CATERING_ORDERS co ON sl.id = co.lead_id
+        LEFT JOIN MENU_VERSIONS mv ON co.id = mv.order_id AND mv.version_number = 1
+        ORDER BY sl.id DESC
+    """
+    cur.execute(query)
+    rows = cur.fetchall()
+    
+    admin_dashboard_data = []
+    
+    for row in rows:
+        # 1. Parse the Event Details to extract start and end dates
+        start_date = None
+        end_date = None
+        event_details_str = row["event_details"]
+        
+        if event_details_str:
+            try:
+                events = json.loads(event_details_str)
+                # Extract all dates from the JSON array
+                dates = [event["event_date"] for event in events if "event_date" in event]
+                if dates:
+                    # Sort them to easily grab the first and last day
+                    dates.sort()
+                    start_date = dates[0]
+                    end_date = dates[-1]
+            except json.JSONDecodeError:
+                pass # Failsafe in case of bad JSON data
+
+        # 2. Parse the Menu JSON if it exists
+        menu_data = None
+        if row["menu_json"]:
+            try:
+                menu_data = json.loads(row["menu_json"])
+            except json.JSONDecodeError:
+                pass
+
+        # 3. Construct the clean dictionary for the frontend
+        admin_dashboard_data.append({
+            "id": row["lead_id"], # We use lead_id as the primary unique identifier
+            "order_id": row["order_id"], # Will be null if estimation isn't submitted yet
+            "customer_name": row["customer_name"],
+            "phone": row["phone_number"],
+            "function_type": row["function_name"],
+            "start_date": start_date,
+            "end_date": end_date,
+            "total_amount": row["total_bill_amount"],
+            "status": row["status"],
+            "menu_data": menu_data
+        })
+        
+    conn.close()
+    
+    return {
+        "status": "success",
+        "data": admin_dashboard_data
+    }
+
+def get_user_leads(phone_number: str) -> dict:
+    """
+    Fetches all leads/orders strictly for the logged-in user based on their phone number.
+    """
+    conn = get_db_connection()
+    cur = conn.cursor()
+    
+    # Notice the added WHERE u.phone_number = ? clause
+    query = """
+        SELECT 
+            sl.id AS lead_id,
+            u.name AS customer_name,
+            u.phone_number,
+            cf.function_name,
+            sl.event_details,
+            sl.status,
+            co.id AS order_id,
+            co.total_bill_amount,
+            mv.menu_json
+        FROM SALES_LEADS sl
+        JOIN USERS u ON sl.user_id = u.id
+        JOIN CATERING_FUNCTIONS cf ON sl.function_id = cf.id
+        LEFT JOIN CATERING_ORDERS co ON sl.id = co.lead_id
+        LEFT JOIN MENU_VERSIONS mv ON co.id = mv.order_id AND mv.version_number = 1
+        WHERE u.phone_number = ?
+        ORDER BY sl.id DESC
+    """
+    cur.execute(query, (phone_number,))
+    rows = cur.fetchall()
+    
+    user_orders_data = []
+    
+    for row in rows:
+        # 1. Parse the Event Details to extract start and end dates
+        start_date = None
+        end_date = None
+        event_details_str = row["event_details"]
+        
+        if event_details_str:
+            try:
+                events = json.loads(event_details_str)
+                dates = [event["event_date"] for event in events if "event_date" in event]
+                if dates:
+                    dates.sort()
+                    start_date = dates[0]
+                    end_date = dates[-1]
+            except json.JSONDecodeError:
+                pass
+
+        # 2. Parse the Menu JSON if it exists
+        menu_data = None
+        if row["menu_json"]:
+            try:
+                menu_data = json.loads(row["menu_json"])
+            except json.JSONDecodeError:
+                pass
+
+        # 3. Construct the clean dictionary
+        user_orders_data.append({
+            "id": row["lead_id"],
+            "order_id": row["order_id"],
+            "customer_name": row["customer_name"],
+            "phone": row["phone_number"],
+            "function_type": row["function_name"],
+            "start_date": start_date,
+            "end_date": end_date,
+            "total_amount": row["total_bill_amount"],
+            "status": row["status"],
+            "menu_data": menu_data
+        })
+        
+    conn.close()
+    
+    return {
+        "status": "success",
+        "data": user_orders_data
+    }
+
+def update_lead_status(lead_id: int, new_status: str) -> dict:
+    """
+    Updates the status of a specific Sales Lead/Order in the database.
+    """
+    conn = get_db_connection()
+    cur = conn.cursor()
+    
+    # 1. Verify the lead exists
+    cur.execute("SELECT id FROM SALES_LEADS WHERE id = ?", (lead_id,))
+    lead = cur.fetchone()
+    
+    if not lead:
+        conn.close()
+        return {
+            "status": "error",
+            "message": f"Lead with ID {lead_id} not found."
+        }
+        
+    # 2. Update the status
+    cur.execute("""
+        UPDATE SALES_LEADS 
+        SET status = ? 
+        WHERE id = ?
+    """, (new_status, lead_id))
+    
+    conn.commit()
+    conn.close()
+    
+    return {
+        "status": "success",
+        "message": f"Order status successfully updated to '{new_status}'."
+    }
+
+def update_lead_menu(lead_id: int, total_bill_amount: float, menu_data: dict) -> dict:
+    """
+    Updates the total bill amount for an order and saves a new version of the menu.
+    """
+    conn = get_db_connection()
+    cur = conn.cursor()
+    
+    try:
+        # 1. Verify that an order actually exists for this lead
+        cur.execute("SELECT id FROM CATERING_ORDERS WHERE lead_id = ?", (lead_id,))
+        order = cur.fetchone()
+        
+        if not order:
+            conn.close()
+            return {
+                "status": "error",
+                "message": "No estimation/order found for this lead. Cannot update menu."
+            }
+            
+        order_id = order["id"]
+
+        # 2. Update the total bill amount in the Orders table
+        cur.execute("""
+            UPDATE CATERING_ORDERS 
+            SET total_bill_amount = ? 
+            WHERE id = ?
+        """, (total_bill_amount, order_id))
+        
+        # 3. Determine the next version number
+        cur.execute("SELECT MAX(version_number) as max_version FROM MENU_VERSIONS WHERE order_id = ?", (order_id,))
+        row = cur.fetchone()
+        next_version = (row["max_version"] or 0) + 1
+        
+        # 4. Save the new Menu Version
+        # Note: Using the updated timezone-aware datetime approach!
+        current_timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+        menu_json_string = json.dumps(menu_data)
+        
+        cur.execute("""
+            INSERT INTO MENU_VERSIONS (order_id, version_number, menu_json, saved_at)
+            VALUES (?, ?, ?, ?)
+        """, (order_id, next_version, menu_json_string, current_timestamp))
+        
+        # Commit the transaction
+        conn.commit()
+        
+    except Exception as e:
+        conn.rollback()
+        return {
+            "status": "error",
+            "message": f"An error occurred while updating the menu: {str(e)}"
+        }
+    finally:
+        conn.close()
+        
+    return {
+        "status": "success",
+        "message": f"Menu successfully updated and saved as Version {next_version}!",
+        "new_version": next_version
     }
