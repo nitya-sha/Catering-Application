@@ -476,8 +476,35 @@ onMounted(async () => {
   const editId = route.query.edit
   if (!editId) return
 
-  const order = orders.value.find(o => o.id === editId)
-  if (!order) return
+  let order = orders.value.find(o => String(o.id) === String(editId))
+
+// If not in localStorage, fetch from backend
+if (!order) {
+  try {
+    const res = await fetch(`${API_BASE}/api/catering/admin/leads`, {
+      headers: { 'Authorization': `Bearer ${localStorage.getItem('jwt_token')}` }
+    })
+    const data = await res.json()
+    if (res.ok && data.data) {
+      const found = data.data.find(o => String(o.id) === String(editId) || String(o.lead_id) === String(editId))
+      if (found) {
+        order = {
+          id:           found.id || found.lead_id,
+          customer:     found.customer_name  || '',
+          phone:        found.phone_number   || '',
+          functionType: found.function_name  || found.function_type || '',
+          startDate:    found.start_date     || found.dates_of_function?.[0] || '',
+          endDate:      found.end_date       || found.dates_of_function?.at(-1) || '',
+          days:         found.days           || [],
+          guests:       found.guests         || 0,
+          status:       found.status?.toLowerCase() || 'pending',
+        }
+      }
+    }
+  } catch { console.warn('Could not fetch order from backend') }
+}
+
+if (!order) return
 
   editOrderId.value = editId
   isRestoring.value = true
@@ -550,8 +577,11 @@ const currentMealData = computed(() => menuData.menuData?.[activeMeal.value] || 
 const allMealItems = computed(() => {
   const all = {}
   meals.forEach(meal => {
-    const data = menuData.menuData[meal]
-    ;[...data.mainItems, ...data.accompaniments].forEach(item => { all[item.id] = item })
+    const mealData = menuData.menuData?.[meal]
+    if (!mealData) return
+    Object.values(mealData).forEach(items => {
+      if (Array.isArray(items)) items.forEach(item => { all[item.id] = item })
+    })
   })
   return all
 })
@@ -565,7 +595,7 @@ const dayPerPlate = computed(() => {
   if (!day) return 0
   return (day.selectedItems[activeMeal.value] || [])
     .map(id => allMealItems.value[id]).filter(Boolean)
-    .reduce((sum, item) => sum + item.pricePerPlate, 0)
+    .reduce((sum, item) => sum + (item.price || 0), 0)
 })
 
 const dayMealSubtotal = computed(() =>
@@ -578,7 +608,7 @@ function dayTotal(dayIndex) {
   return meals.reduce((sum, meal) => {
     const pp = (day.selectedItems[meal] || [])
       .map(id => allMealItems.value[id]).filter(Boolean)
-      .reduce((s, item) => s + item.pricePerPlate, 0)
+      .reduce((s, item) => s + (item.price || 0), 0)
     return sum + pp * (day.guests || 0)
   }, 0)
 }
