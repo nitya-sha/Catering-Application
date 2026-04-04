@@ -400,7 +400,15 @@ onMounted(async () => {
         endDate:      o.end_date      || o.dates_of_function?.at(-1) || '',
         amount:       o.total_bill_amount || 0,
         date:         o.created_at?.split('T')[0] || o.start_date || '',
-        status:       o.status?.toLowerCase() || 'pending',
+        status: (() => {
+  const s = o.status?.toLowerCase() || ''
+  if (s === 'new lead' || s === 'new_lead') return 'pending'
+  if (s === 'confirmed') return 'confirmed'
+  if (s === 'completed') return 'completed'
+  if (s === 'cancelled') return 'cancelled'
+  if (s === 'draft') return 'draft'
+  return 'pending'
+})(),
         days:         o.days || [],
         items:        o.items || '',
         guests:       o.guests || 0,
