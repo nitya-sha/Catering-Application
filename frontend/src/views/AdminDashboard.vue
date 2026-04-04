@@ -50,7 +50,7 @@
               </div>
               <div>
                 <p class="text-xs text-[#999] font-medium uppercase tracking-wide">Total Requests</p>
-                <p class="text-xl font-bold text-[#1a1a1a] mt-0.5">{{ orders.length }}</p>
+                <p class="text-xl font-bold text-[#1a1a1a] mt-0.5">{{ allOrders.length }}</p>
               </div>
             </div>
           </div>
@@ -113,7 +113,6 @@
                   <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">ID</th>
                   <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Customer</th>
                   <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Type</th>
-                  <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Items</th>
                   <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Amount</th>
                   <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Date</th>
                   <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Status</th>
@@ -131,7 +130,6 @@
                     <span :class="req.type === 'Catering' ? 'bg-[#7a1c2e]/10 text-[#7a1c2e]' : 'bg-[#1a1a1a]/10 text-[#333]'"
                       class="px-2.5 py-1 rounded-md text-xs font-semibold">{{ req.type }}</span>
                   </td>
-                  <td class="px-4 py-4 text-[#555] max-w-[160px] truncate text-xs">{{ req.items }}</td>
                   <td class="px-4 py-4 font-semibold text-[#333]">₹{{ req.amount.toLocaleString('en-IN') }}</td>
                   <td class="px-4 py-4 text-[#777]">{{ req.date }}</td>
                   <td class="px-4 py-4">
@@ -147,6 +145,16 @@
                   </td>
                   <td class="px-4 py-4">
                     <div class="flex items-center gap-2">
+                      <!-- View button -->
+                      <button @click="viewOrder(req)"
+                        class="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#555]
+                               border border-[#ddd] rounded-lg hover:bg-[#f5f0e8] transition-colors whitespace-nowrap">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                        </svg>
+                        View
+                      </button>
                       <!-- Status dropdown -->
                       <select :value="req.status" @change="updateOrderStatus(req.id, $event.target.value)"
                         class="text-xs px-2 py-1.5 rounded-lg border border-[#ddd] bg-white text-[#555]
@@ -179,10 +187,77 @@
       </template>
     </div>
 
-    <!-- ══════════════════════════════════════════════
-         EDIT ORDER MODAL
-    ══════════════════════════════════════════════ -->
-    
+    <!-- ── ORDER DETAILS POPUP ── -->
+    <div v-if="viewingOrder" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center px-4">
+      <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[80vh] overflow-y-auto">
+        <div class="flex items-center justify-between px-6 py-4 border-b border-[#f0e8de] sticky top-0 bg-white">
+          <div>
+            <h3 class="text-lg font-bold text-[#1a1a1a]" style="font-family: 'Georgia', serif;">
+              Order #{{ viewingOrder.id }} — {{ viewingOrder.customer }}
+            </h3>
+            <p class="text-xs text-[#999] mt-0.5">
+              {{ viewingOrder.functionType }} ·
+              {{ viewingOrder.startDate }}{{ viewingOrder.endDate !== viewingOrder.startDate ? ' → ' + viewingOrder.endDate : '' }}
+            </p>
+          </div>
+          <button @click="viewingOrder = null" class="w-8 h-8 flex items-center justify-center rounded-full hover:bg-[#f5f0e8]">
+            <svg class="w-5 h-5 text-[#777]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+        <div class="p-6">
+          <!-- Day wise breakdown -->
+          <div v-if="viewingOrder.days && viewingOrder.days.length > 0" class="space-y-4">
+            <div v-for="(day, i) in viewingOrder.days" :key="i"
+              class="rounded-xl border border-[#e8ddd0] overflow-hidden">
+              <div class="bg-[#f9f5f0] px-4 py-2.5 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                  <span class="w-5 h-5 rounded-full bg-[#7a1c2e] text-white text-[10px] font-bold flex items-center justify-center">
+                    {{ i + 1 }}
+                  </span>
+                  <span class="font-semibold text-sm text-[#1a1a1a]">{{ day.name || 'Day ' + (i + 1) }}</span>
+                </div>
+                <span class="text-xs font-medium text-[#7a1c2e] bg-[#7a1c2e]/10 px-2 py-0.5 rounded-full">
+                  {{ day.guests || 0 }} guests
+                </span>
+              </div>
+              <div class="px-4 py-3 bg-white space-y-1.5">
+                <div v-for="meal in ['Breakfast', 'Lunch', 'Tiffin', 'Dinner']" :key="meal">
+                  <div v-if="day.selectedItems?.[meal]?.length > 0">
+                    <span class="text-xs font-semibold text-[#7a1c2e]">{{ meal }}: </span>
+                    <span class="text-xs text-[#555]">
+                      {{ day.selectedItems[meal].map(id => allMenuItems[id] || id).join(', ') }}
+                    </span>
+                  </div>
+                </div>
+                <p v-if="!hasAnyItems(day)" class="text-xs text-[#ccc] italic">No items selected</p>
+              </div>
+            </div>
+          </div>
+          <!-- Fallback for orders without day data -->
+          <div v-else>
+            <p class="text-sm text-[#555]">{{ viewingOrder.items || 'No item details available' }}</p>
+          </div>
+
+          <!-- Payment summary -->
+          <div class="grid grid-cols-3 gap-3 mt-5">
+            <div class="bg-[#f9f5f0] rounded-lg p-3 text-center">
+              <p class="text-xs text-[#999] mb-0.5">Total</p>
+              <p class="font-bold text-sm text-[#1a1a1a]">₹{{ viewingOrder.amount.toLocaleString('en-IN') }}</p>
+            </div>
+            <div class="bg-emerald-50 border border-emerald-200 rounded-lg p-3 text-center">
+              <p class="text-xs text-emerald-600 mb-0.5">Advance</p>
+              <p class="font-bold text-sm text-emerald-700">₹{{ Math.round(viewingOrder.amount * 0.2).toLocaleString('en-IN') }}</p>
+            </div>
+            <div class="bg-amber-50 border border-amber-200 rounded-lg p-3 text-center">
+              <p class="text-xs text-amber-600 mb-0.5">Remaining</p>
+              <p class="font-bold text-sm text-amber-700">₹{{ Math.round(viewingOrder.amount * 0.8).toLocaleString('en-IN') }}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
 
   </div>
 </template>
@@ -195,7 +270,7 @@ import { useAuth } from '../composables/useAuth'
 import AnalyticsPanel from '../components/AnalyticsPanel.vue'
 import InvoicePanel from '../components/InvoicePanel.vue'
 import MenuPanel from '../components/MenuPanel.vue'
-
+import menuData from '../data/data.json'
 const API_BASE = 'http://127.0.0.1:8000'
 
 const router = useRouter()
@@ -243,7 +318,15 @@ onMounted(async () => {
   if (s === 'draft') return 'draft'
   return 'pending'
 })(),
-        days:         o.days || [],
+        days: (() => {
+  if (o.days && o.days.length > 0) return o.days
+  const localOrder = orders.value.find(lo =>
+    (lo.phone?.replace(/\s+/g, '') === (o.phone || o.phone_number)?.replace(/\s+/g, '')) &&
+    lo.functionType === (o.function_type || o.function_name) &&
+    lo.startDate === o.start_date
+  )
+  return localOrder?.days || []
+})(),
         guests:       o.guests || 0,
       }))
     }
@@ -274,4 +357,28 @@ const filteredRequests = computed(() => {
 })
 
 const handleLogout = () => { logout(); router.push('/login') }
+
+
+
+const viewingOrder = ref(null)
+
+// Build flat id→name lookup
+const allMenuItems = (() => {
+  const map = {}
+  const meals = ['Breakfast', 'Lunch', 'Tiffin', 'Dinner']
+  meals.forEach(meal => {
+    const mealData = menuData.menuData?.[meal]
+    if (!mealData) return
+    Object.values(mealData).forEach(items => {
+      if (Array.isArray(items)) items.forEach(item => { map[item.id] = item.name })
+    })
+  })
+  return map
+})()
+
+function viewOrder(order) { viewingOrder.value = order }
+
+function hasAnyItems(day) {
+  return ['Breakfast', 'Lunch', 'Tiffin', 'Dinner'].some(m => day.selectedItems?.[m]?.length > 0)
+}
 </script>
