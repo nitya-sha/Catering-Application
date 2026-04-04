@@ -255,7 +255,7 @@
           <button @click="goToReview"
             class="w-full py-3.5 bg-gradient-to-r from-[#7a1c2e] to-[#a52840] text-white font-semibold
                    rounded-lg hover:shadow-lg transition-all duration-200 text-sm tracking-wide">
-            Review &amp; Confirm — ₹{{ grandTotal.toLocaleString('en-IN') }}
+            Review &amp; Confirm
           </button>
         </div>
 
@@ -299,7 +299,7 @@
             </div>
           </div>
 
-          <div v-if="!(isAdmin && editOrderId)"
+          <div v-if="!(isAdmin && editOrderId) && !editOrderId"
             class="bg-[#7a1c2e]/5 border border-[#7a1c2e]/20 rounded-xl p-5 mb-6">
             <p class="text-sm font-semibold text-[#7a1c2e] mb-1">Advance Payment (20%)</p>
             <p class="text-2xl font-bold text-[#7a1c2e]" style="font-family: 'Georgia', serif;">
@@ -317,21 +317,28 @@
               </svg>
               Save Changes
             </button>
-            <template v-else>
-              <button @click="confirmOrder"
-                class="w-full py-3.5 bg-gradient-to-r from-[#7a1c2e] to-[#a52840] text-white font-semibold
-                       rounded-lg hover:shadow-lg transition-all duration-200 text-sm flex items-center justify-center gap-2">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
-                </svg>
-                Confirm &amp; Pay Advance ₹{{ advanceAmount.toLocaleString('en-IN') }}
-              </button>
-              <button @click="saveDraft"
-                class="w-full py-3 border-2 border-[#ddd] text-[#555] font-semibold rounded-lg
-                       hover:bg-[#f9f5f0] transition-all duration-200 text-sm">
-                Save as Draft — Decide Later
-              </button>
-            </template>
+            <template v-else-if="editOrderId">
+  <button @click="saveDraft"
+    class="w-full py-3 border-2 border-[#ddd] text-[#555] font-semibold rounded-lg
+           hover:bg-[#f9f5f0] transition-all duration-200 text-sm">
+    Save Changes
+  </button>
+</template>
+<template v-else>
+  <button @click="confirmOrder"
+    class="w-full py-3.5 bg-gradient-to-r from-[#7a1c2e] to-[#a52840] text-white font-semibold
+           rounded-lg hover:shadow-lg transition-all duration-200 text-sm flex items-center justify-center gap-2">
+    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+    </svg>
+    Confirm &amp; Pay Advance ₹{{ advanceAmount.toLocaleString('en-IN') }}
+  </button>
+  <button @click="saveDraft"
+    class="w-full py-3 border-2 border-[#ddd] text-[#555] font-semibold rounded-lg
+           hover:bg-[#f9f5f0] transition-all duration-200 text-sm">
+    Save as Draft — Decide Later
+  </button>
+</template>
           </div>
         </div>
 
