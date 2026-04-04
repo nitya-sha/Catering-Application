@@ -156,7 +156,7 @@
                         View
                       </button>
                       <!-- Status dropdown -->
-                      <select :value="req.status" @change="updateOrderStatus(req.id, $event.target.value)"
+                      <select :value="req.status" @change="handleStatusUpdate(req.id, $event.target.value)"
                         class="text-xs px-2 py-1.5 rounded-lg border border-[#ddd] bg-white text-[#555]
                                focus:outline-none focus:border-[#7a1c2e] cursor-pointer">
                         <option value="draft">Draft</option>
@@ -355,7 +355,34 @@ const filteredRequests = computed(() => {
   if (activeFilter.value === 'Catering') return allOrders.value.filter(o => o.type === 'Catering')
   return allOrders.value.filter(o => o.type === 'Snack')
 })
+async function handleStatusUpdate(leadId, newStatus) {
+  // Map frontend status to backend status
+  const statusMap = {
+    'pending':   'New Lead',
+    'confirmed': 'Confirmed',
+    'completed': 'Completed',
+    'cancelled': 'Cancelled',
+    'draft':     'New Lead',
+  }
+  const backendStatus = statusMap[newStatus] || 'New Lead'
 
+  // Update localStorage
+  updateOrderStatus(leadId, newStatus)
+
+  // Update backend if it's a numeric ID (backend order)
+  if (!String(leadId).startsWith('SR')) {
+    try {
+      await fetch(`${API_BASE}/api/catering/leads/${leadId}/status`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${localStorage.getItem('jwt_token')}`
+        },
+        body: JSON.stringify({ status: backendStatus })
+      })
+    } catch (e) { console.warn('Status update API unavailable', e) }
+  }
+}
 const handleLogout = () => { logout(); router.push('/login') }
 
 
