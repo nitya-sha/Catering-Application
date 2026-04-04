@@ -462,10 +462,8 @@ onMounted(async () => {
   // Load function types from backend
   try {
     const res = await fetch(`${API_BASE}/api/catering/functions`, {
-  headers: {
-    'Authorization': `Bearer ${localStorage.getItem('jwt_token')}`
-  }
-})
+      headers: { 'Authorization': `Bearer ${localStorage.getItem('jwt_token')}` }
+    })
     const data = await res.json()
     functionsList.value = data.data || []
   } catch {
@@ -478,46 +476,66 @@ onMounted(async () => {
 
   let order = orders.value.find(o => String(o.id) === String(editId))
 
-// If not in localStorage, fetch from backend
-if (!order) {
-  try {
-    console.log('JWT token:', localStorage.getItem('jwt_token'))
-    console.log('Fetching leads for editId:', editId)
-    const res = await fetch(`${API_BASE}/api/catering/admin/leads`, {
-      headers: { 'Authorization': `Bearer ${localStorage.getItem('jwt_token')}` }
-    })
-    const data = await res.json()
-    console.log('Backend response:', data)
-    if (res.ok && data.data) {
-      const found = data.data.find(o => String(o.id) === String(editId) || String(o.lead_id) === String(editId))
-      console.log('Found order:', found)
-      if (found) {
-  order = {
-    id:           found.id || found.lead_id,
-    customer:     found.customer_name  || '',
-    phone:        found.phone          || found.phone_number || '',
-    functionType: found.function_type  || found.function_name || '',
-    startDate:    found.start_date     || found.dates_of_function?.[0] || '',
-    endDate:      found.end_date       || found.dates_of_function?.at(-1) || '',
-    days:         found.days           || [],
-    guests:       found.guests         || 0,
-    status: (() => {
-      const s = found.status?.toLowerCase() || ''
-      if (s === 'new lead' || s === 'new_lead') return 'pending'
-      if (s === 'confirmed') return 'confirmed'
-      if (s === 'completed') return 'completed'
-      if (s === 'cancelled') return 'cancelled'
-      if (s === 'draft') return 'draft'
-      return 'pending'
-    })(),
+  // If not in localStorage, fetch from backend
+  if (!order) {
+    try {
+      if (isAdmin) {
+        // Admin: fetch from admin leads
+        const res = await fetch(`${API_BASE}/api/catering/admin/leads`, {
+          headers: { 'Authorization': `Bearer ${localStorage.getItem('jwt_token')}` }
+        })
+        const data = await res.json()
+        if (res.ok && data.data) {
+          const found = data.data.find(o => String(o.id) === String(editId) || String(o.lead_id) === String(editId))
+          if (found) {
+            order = {
+              id:           found.id || found.lead_id,
+              customer:     found.customer_name  || '',
+              phone:        found.phone          || found.phone_number || '',
+              functionType: found.function_type  || found.function_name || '',
+              startDate:    found.start_date     || found.dates_of_function?.[0] || '',
+              endDate:      found.end_date       || found.dates_of_function?.at(-1) || '',
+              days:         found.days           || [],
+              guests:       found.guests         || 0,
+              status: (() => {
+                const s = found.status?.toLowerCase() || ''
+                if (s === 'new lead' || s === 'new_lead') return 'pending'
+                if (s === 'confirmed') return 'confirmed'
+                if (s === 'completed') return 'completed'
+                if (s === 'cancelled') return 'cancelled'
+                if (s === 'draft') return 'draft'
+                return 'pending'
+              })(),
+            }
+          }
+        }
+      } else {
+        // Customer: fetch from my-orders
+        const res = await fetch(`${API_BASE}/api/catering/my-orders`, {
+          headers: { 'Authorization': `Bearer ${localStorage.getItem('jwt_token')}` }
+        })
+        const data = await res.json()
+        if (res.ok && data.data) {
+          const found = data.data.find(o => String(o.id) === String(editId) || String(o.lead_id) === String(editId))
+          if (found) {
+            order = {
+              id:           found.id || found.lead_id,
+              customer:     found.customer_name || '',
+              phone:        found.phone         || found.phone_number || '',
+              functionType: found.function_type || found.function_name || '',
+              startDate:    found.start_date    || '',
+              endDate:      found.end_date      || '',
+              days:         found.days          || [],
+              guests:       found.guests        || 0,
+              status:       found.status?.toLowerCase() || 'pending',
+            }
+          }
+        }
+      }
+    } catch (e) { console.warn('Could not fetch order from backend', e) }
   }
-  console.log('Mapped order:', order)
-}
-    }
-  } catch (e) { console.warn('Could not fetch order from backend', e) }
-}
 
-if (!order) return
+  if (!order) return
 
   editOrderId.value = editId
   isRestoring.value = true
@@ -529,20 +547,18 @@ if (!order) return
   form.endDate      = order.endDate      || ''
 
   // Try to get days from localStorage if backend doesn't have them
-// Try to get days from localStorage if backend doesn't have them
-if (!order.days || order.days.length === 0) {
-  const localOrder = orders.value.find(o => 
-    String(o.id) === String(editId) ||
-    (o.phone?.replace(/\s+/g, '') === order.phone?.replace(/\s+/g, '') && 
-     o.functionType === order.functionType &&
-     o.startDate === order.startDate)
-  )
-  if (localOrder?.days) order.days = localOrder.days
-  console.log('Local order found:', localOrder)
-}
+  if (!order.days || order.days.length === 0) {
+    const localOrder = orders.value.find(o =>
+      String(o.id) === String(editId) ||
+      (o.phone?.replace(/\s+/g, '') === order.phone?.replace(/\s+/g, '') &&
+       o.functionType === order.functionType &&
+       o.startDate === order.startDate)
+    )
+    if (localOrder?.days) order.days = localOrder.days
+  }
 
-if (order.days && order.days.length > 0) {
-  days.value = order.days.map(d => ({
+  if (order.days && order.days.length > 0) {
+    days.value = order.days.map(d => ({
       name:   d.name   || '',
       guests: d.guests || null,
       selectedItems: {
@@ -557,12 +573,9 @@ if (order.days && order.days.length > 0) {
   }
 
   await nextTick()
-isRestoring.value = false
-console.log('Setting step to 3, days:', JSON.stringify(days.value), 'form:', form.functionType, form.startDate)
-currentStep.value = 3
-console.log('currentStep is now:', currentStep.value)
+  isRestoring.value = false
+  currentStep.value = 3
 })
-
 // ── Function selection — show remarks popup ────────────────
 function onFunctionChange() {
   const match = functionsList.value.find(f => f.function_name === form.functionType)
