@@ -482,3 +482,174 @@ def update_lead_menu(lead_id: int, total_bill_amount: float, menu_data: dict) ->
         "message": f"Menu successfully updated and saved as Version {next_version}!",
         "new_version": next_version
     }
+
+def delete_catering_order(order_id: int) -> dict:
+    """
+    Deletes a catering order and cascades the deletion to its menu versions.
+    Updates the parent Sales Lead status to 'Cancelled'.
+    """
+    conn = get_db_connection()
+    cur = conn.cursor()
+    
+    try:
+        # 1. Find the parent Lead ID before we delete the order
+        cur.execute("SELECT lead_id FROM CATERING_ORDERS WHERE id = ?", (order_id,))
+        order = cur.fetchone()
+        
+        if not order:
+            conn.close()
+            return {
+                "status": "error",
+                "message": f"Order with ID {order_id} not found."
+            }
+            
+        lead_id = order["lead_id"]
+
+        # 2. Update the parent Sales Lead status
+        cur.execute("""
+            UPDATE SALES_LEADS 
+            SET status = 'Cancelled' 
+            WHERE id = ?
+        """, (lead_id,))
+        
+        # 3. Delete the Order (SQLite ON DELETE CASCADE will automatically delete the Menu Versions)
+        cur.execute("DELETE FROM CATERING_ORDERS WHERE id = ?", (order_id,))
+        
+        # Commit the transaction
+        conn.commit()
+        
+    except Exception as e:
+        # Revert changes if anything breaks
+        conn.rollback()
+        return {
+            "status": "error",
+            "message": f"An error occurred while deleting the order: {str(e)}"
+        }
+    finally:
+        conn.close()
+        
+    return {
+        "status": "success",
+        "message": f"Order {order_id} successfully deleted. The original lead has been marked as Cancelled."
+    }
+
+
+def cancel_user_order(phone_number: str, order_id: int) -> dict:
+    """
+    Allows a customer to cancel their own order. 
+    Strictly verifies ownership before cascading the deletion.
+    """
+    conn = get_db_connection()
+    cur = conn.cursor()
+    
+    try:
+        # 1. Verify the order exists AND belongs to this specific user
+        cur.execute("""
+            SELECT co.id, co.lead_id 
+            FROM CATERING_ORDERS co
+            JOIN SALES_LEADS sl ON co.lead_id = sl.id
+            JOIN USERS u ON sl.user_id = u.id
+            WHERE co.id = ? AND u.phone_number = ?
+        """, (order_id, phone_number))
+        
+        order = cur.fetchone()
+        
+        if not order:
+            conn.close()
+            return {
+                "status": "error",
+                "message": "Order not found, or you do not have permission to cancel it."
+            }
+            
+        lead_id = order["lead_id"]
+
+        # 2. Update the parent Sales Lead status
+        cur.execute("""
+            UPDATE SALES_LEADS 
+            SET status = 'Cancelled' 
+            WHERE id = ?
+        """, (lead_id,))
+        
+        # 3. Delete the Order (SQLite ON DELETE CASCADE handles the menus)
+        cur.execute("DELETE FROM CATERING_ORDERS WHERE id = ?", (order_id,))
+        
+        # Commit the transaction
+        conn.commit()
+        
+    except Exception as e:
+        conn.rollback()
+        return {
+            "status": "error",
+            "message": f"An error occurred while cancelling your order: {str(e)}"
+        }
+    finally:
+        conn.close()
+        
+    return {
+        "status": "success",
+        "message": "Your order has been successfully cancelled."
+    }
+
+
+def add_menu_item(item_data: dict) -> dict:
+    """Adds a completely new item to the global catering catalog."""
+    conn = get_db_connection()
+    cur = conn.cursor()
+    
+    try:
+        cur.execute("""
+            INSERT INTO CATERING_MENU_CATALOG 
+            (item_name, course_category, sub_category, price, is_mandatory, is_available)
+            VALUES (?, ?, ?, ?, ?, ?)
+        """, (
+            item_data['item_name'],
+            item_data['course_category'],
+            item_data.get('sub_category', ''),
+            item_data.get('price', 0.0),
+            item_data.get('is_mandatory', False),
+            item_data.get('is_available', True)
+        ))
+        item_id = cur.lastrowid
+        conn.commit()
+    except Exception as e:
+        conn.rollback()
+        return {"status": "error", "message": f"Could not add item: {str(e)}"}
+    finally:
+        conn.close()
+        
+    return {"status": "success", "message": "Item added to catalog.", "item_id": item_id}
+
+def update_catalog_item(item_id: int, updates: dict) -> dict:
+    """Dynamically updates specific fields of a catalog item (e.g., availability or price)."""
+    conn = get_db_connection()
+    cur = conn.cursor()
+    
+    # 1. Build a dynamic SQL query based on what fields were sent
+    fields = []
+    values = []
+    for key, value in updates.items():
+        # Prevent updating the ID
+        if key != "id":
+            fields.append(f"{key} = ?")
+            values.append(value)
+    
+    if not fields:
+        conn.close()
+        return {"status": "error", "message": "No fields provided for update."}
+    
+    values.append(item_id)
+    query = f"UPDATE CATERING_MENU_CATALOG SET {', '.join(fields)} WHERE id = ?"
+    
+    try:
+        cur.execute(query, values)
+        if cur.rowcount == 0:
+            conn.close()
+            return {"status": "error", "message": "Item not found."}
+        conn.commit()
+    except Exception as e:
+        conn.rollback()
+        return {"status": "error", "message": f"Update failed: {str(e)}"}
+    finally:
+        conn.close()
+        
+    return {"status": "success", "message": "Catalog item updated successfully."}
