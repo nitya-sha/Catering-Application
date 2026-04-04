@@ -2,6 +2,7 @@ from typing import List  # Add this to your imports at the top
 from fastapi import APIRouter, Depends
 from security import require_admin, verify_token
 from pydantic import BaseModel
+from enum import Enum
 from services.catering_service import (
     get_all_functions, 
     process_function_inquiry, 
@@ -9,7 +10,11 @@ from services.catering_service import (
     get_all_admin_leads,
     get_user_leads,
     update_lead_status,
-    update_lead_menu
+    update_lead_menu,
+    cancel_user_order, 
+    delete_catering_order,
+    add_menu_item,
+    update_catalog_item
 )
 from typing import Dict, Any
 
@@ -17,8 +22,35 @@ from typing import Dict, Any
 router = APIRouter(prefix="/api/catering", tags=["Catering Configuration"])
 
 
+# --- 1. Define your strict allowed values ---
+class LeadStatus(str, Enum):
+    NEW_LEAD = "New Lead"
+    LOST = "Lost"
+    CONFIRMED = "Confirmed"
+    CANCELLED = "Cancelled"
+    COMPLETED = "Completed"
+
+# --- 2. Update the Pydantic Model ---
 class UpdateStatusRequest(BaseModel):
-    status: str
+    status: LeadStatus  # Now it strictly expects one of the Enum values
+
+
+class NewItemRequest(BaseModel):
+    item_name: str
+    course_category: str
+    sub_category: str = ""
+    price: float = 0.0
+    is_mandatory: bool = False
+    is_available: bool = True
+
+class UpdateItemRequest(BaseModel):
+    # All fields are optional for PATCH
+    item_name: str = None
+    course_category: str = None
+    sub_category: str = None
+    price: float = None
+    is_mandatory: bool = None
+    is_available: bool = None
 
 class InquiryRequest(BaseModel):
     phone_number: str
@@ -104,17 +136,13 @@ def update_status(lead_id: int, request: UpdateStatusRequest):
     API Endpoint for Admins to update the pipeline status of an order.
     LOCKED: Only users with a valid Admin token can access this.
     """
-    # 1. Enforce strict status categories to prevent dirty data
-    allowed_statuses = ["New Lead", "Estimation Submitted", "Pending", "Confirmed", "Completed", "Cancelled"]
+    # 1. Pydantic already validated the status, so we skip manual checks!
     
-    if request.status not in allowed_statuses:
-        return {
-            "status": "error", 
-            "message": f"Invalid status. Must be one of: {', '.join(allowed_statuses)}"
-        }
-
-    # 2. Call the service layer
-    result = update_lead_status(lead_id, request.status)
+    # 2. Extract the string value from the Enum and send it to the database
+    status_string = request.status.value
+    
+    # 3. Call the service layer
+    result = update_lead_status(lead_id, status_string)
     return result
 
 @router.put("/leads/{lead_id}/menu", dependencies=[Depends(require_admin)])
@@ -138,3 +166,42 @@ def update_menu(lead_id: int, request: UpdateMenuRequest):
         menu_data=request.menu_data
     )
     return result
+
+
+@router.delete("/orders/{order_id}", dependencies=[Depends(require_admin)])
+def delete_order(order_id: int):
+    """
+    API Endpoint for Admins to delete a confirmed order.
+    This will wipe the order and menu versions, and mark the lead as Cancelled.
+    LOCKED: Only users with a valid Admin token can access this.
+    """
+    result = delete_catering_order(order_id)
+    return result
+
+@router.delete("/my-orders/{order_id}")
+def cancel_my_order(order_id: int, current_user: dict = Depends(verify_token)):
+    """
+    API Endpoint for a Customer to cancel their own active order.
+    LOCKED: Users can only delete orders associated with their own secure token.
+    """
+    # Extract the user's secure identity
+    phone_number = current_user.get("phone_number")
+    
+    # Call the secure service layer
+    result = cancel_user_order(phone_number, order_id)
+    return result
+
+@router.post("/catalog", dependencies=[Depends(require_admin)])
+def create_item(request: NewItemRequest):
+    """Adds a new item to the Sri Caterers catalog. Admin only."""
+    return add_menu_item(request.model_dump())
+
+@router.patch("/catalog/{item_id}", dependencies=[Depends(require_admin)])
+def update_item(item_id: int, request: UpdateItemRequest):
+    """
+    Updates item details like availability or price. 
+    Only sends the fields that need to change. Admin only.
+    """
+    # Clean the dictionary to remove None values
+    update_data = request.model_dump(exclude_unset=True)
+    return update_catalog_item(item_id, update_data)
