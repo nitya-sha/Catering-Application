@@ -2,3 +2,8 @@ fastapi
 pydantic
 unicorn
 PyJWT
+requests
+pyyaml
+python-dotenv
+pytest
+httpx
