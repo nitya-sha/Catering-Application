@@ -745,10 +745,18 @@ async function nextStep() {
   }),
 })
       const data = await res.json()
+
+// Handle 409 — already booked
+if (res.status === 409) {
+  inquiryWarning.value = data.detail
+  leadId.value = null
+  currentStep.value++
+  return
+}
+
 if (data.status === 'warning') {
   inquiryWarning.value = data.message
   leadId.value = null
-  // Only go to availability step to show the "not available" message
   currentStep.value++
   return
 } else {
@@ -824,13 +832,15 @@ async function confirmOrder() {
     try {
       console.log('grandTotal at submission:', grandTotal.value)
 console.log('advanceAmount:', advanceAmount.value)
-      await authFetch(`${API_BASE}/api/catering/submit-estimation`, {
+      const submitRes = await authFetch(`${API_BASE}/api/catering/submit-estimation`, {
   method:  'POST',
   body:    JSON.stringify({
     lead_id: leadId.value, total_bill_amount: grandTotal.value,
     menu_data: { days: days.value }, payment_made: true, amount_paid: advanceAmount.value,
   }),
 })
+const submitData = await submitRes?.json()
+console.log('Submit estimation response:', submitData)
     } catch { console.warn('Submit API unavailable') }
   }
   const payload = buildPayload(status)
@@ -868,13 +878,15 @@ async function saveDraft() {
 
   if (!editOrderId.value) {
     try {
-      await authFetch(`${API_BASE}/api/catering/submit-estimation`, {
-        method: 'POST',
-        body: JSON.stringify({
-          lead_id: leadId.value, total_bill_amount: grandTotal.value,
-          menu_data: { days: days.value }, payment_made: false, amount_paid: 0,
-        }),
-      })
+      const submitRes = await authFetch(`${API_BASE}/api/catering/submit-estimation`, {
+  method: 'POST',
+  body: JSON.stringify({
+    lead_id: leadId.value, total_bill_amount: grandTotal.value,
+    menu_data: { days: days.value }, payment_made: false, amount_paid: 0,
+  }),
+})
+const submitData = await submitRes?.json()
+console.log('Draft submit response:', submitData)
     } catch { console.warn('Submit API unavailable') }
   }
   const payload = buildPayload('draft')
