@@ -41,8 +41,18 @@
               {{ currentUser?.email }}
             </span>
           </div>
+          <button @click="showChangePassword = true"
+            class="flex items-center gap-1.5 text-xs text-[#7a1c2e] font-medium hover:underline mt-2">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
+            </svg>
+            Change Password
+          </button>
         </div>
       </div>
+
+      <!-- Tabs -->
 
       <!-- Tabs -->
       <div class="flex gap-1 mb-6 bg-white border border-[#e8ddd0] rounded-xl p-1 shadow-sm w-fit">
@@ -342,37 +352,183 @@
       </div>
 
     </div>
+    <!-- Change Password Popup -->
+    <div v-if="showChangePassword" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center px-4">
+      <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6">
+        <div class="flex items-center justify-between mb-5">
+          <h3 class="text-lg font-bold text-[#1a1a1a]" style="font-family: 'Georgia', serif;">Change Password</h3>
+          <button @click="showChangePassword = false; passwordError = ''; passwordSuccess = false"
+            class="w-8 h-8 flex items-center justify-center rounded-full hover:bg-[#f5f0e8]">
+            <svg class="w-5 h-5 text-[#777]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+        <div v-if="passwordSuccess"
+          class="mb-4 px-4 py-3 bg-green-50 border border-green-200 rounded-lg text-green-700 text-sm">
+          Password changed successfully!
+        </div>
+        <div v-if="passwordError"
+          class="mb-4 px-4 py-3 bg-red-50 border border-red-200 rounded-lg text-red-600 text-sm">
+          {{ passwordError }}
+        </div>
+        <div class="space-y-4">
+          <div>
+            <label class="block text-sm font-medium text-[#444] mb-1.5">Current Password</label>
+            <input v-model="passwordForm.current" type="password" placeholder="Enter current password"
+              class="w-full px-4 py-3 rounded-lg border border-[#ddd] bg-[#fafafa] text-sm
+                     focus:outline-none focus:border-[#7a1c2e]" />
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-[#444] mb-1.5">New Password</label>
+            <input v-model="passwordForm.newPass" type="password" placeholder="Min. 6 characters"
+              class="w-full px-4 py-3 rounded-lg border border-[#ddd] bg-[#fafafa] text-sm
+                     focus:outline-none focus:border-[#7a1c2e]" />
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-[#444] mb-1.5">Confirm New Password</label>
+            <input v-model="passwordForm.confirm" type="password" placeholder="Re-enter new password"
+              class="w-full px-4 py-3 rounded-lg border border-[#ddd] bg-[#fafafa] text-sm
+                     focus:outline-none focus:border-[#7a1c2e]" />
+          </div>
+          <button @click="handleChangePassword" :disabled="passwordLoading"
+            class="w-full py-3 bg-gradient-to-r from-[#7a1c2e] to-[#a52840] text-white font-semibold
+                   rounded-lg hover:shadow-md transition-all duration-200 text-sm disabled:opacity-60">
+            {{ passwordLoading ? 'Changing...' : 'Change Password' }}
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
+
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted, reactive } from 'vue'
 import { useAuth } from '../composables/useAuth'
 import { useOrders } from '../composables/useOrders'
 import menuData from '../data/data.json'
 
-const { currentUser } = useAuth()
-const { orders, updateOrderStatus } = useOrders()
+const API_BASE = 'http://127.0.0.1:8000'
 
-// Build a flat id→name lookup from all meals
+const { currentUser, authFetch } = useAuth()
+const { updateOrderStatus } = useOrders()
+
+// ── Build flat id→name lookup from new sub-category structure ──
 const allMenuItems = (() => {
   const map = {}
   const meals = ['Breakfast', 'Lunch', 'Tiffin', 'Dinner']
   meals.forEach(meal => {
-    const data = menuData.menuData?.[meal]
-    if (!data) return
-    ;[...( data.mainItems || []), ...(data.accompaniments || [])].forEach(item => {
-      map[item.id] = item.name
+    const mealData = menuData.menuData?.[meal]
+    if (!mealData) return
+    // New structure: each key is a sub-category containing an array of items
+    Object.values(mealData).forEach(items => {
+      if (Array.isArray(items)) {
+        items.forEach(item => { map[item.id] = item.name })
+      }
     })
   })
   return map
 })()
 
-const activeTab = ref('estimates')
+// ── State ──
+const activeTab     = ref('estimates')
 const selectedDraft = ref(null)
 const orderToCancel = ref(null)
+const backendOrders = ref([])
+const loading       = ref(false)
+// ── Change password state ──
+const showChangePassword = ref(false)
+const passwordForm = reactive({ current: '', newPass: '', confirm: '' })
+const passwordError = ref('')
+const passwordSuccess = ref(false)
+const passwordLoading = ref(false)
+
+async function handleChangePassword() {
+  passwordError.value = ''
+  passwordSuccess.value = false
+  if (!passwordForm.current || !passwordForm.newPass || !passwordForm.confirm) {
+    passwordError.value = 'Please fill in all fields.'
+    return
+  }
+  if (passwordForm.newPass.length < 6) {
+    passwordError.value = 'New password must be at least 6 characters.'
+    return
+  }
+  if (passwordForm.newPass !== passwordForm.confirm) {
+    passwordError.value = 'New passwords do not match.'
+    return
+  }
+  passwordLoading.value = true
+  try {
+    const res = await authFetch(`${API_BASE}/api/auth/change-password`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        current_password: passwordForm.current,
+        new_password: passwordForm.newPass,
+      })
+    })
+    if (res && res.ok) {
+      passwordSuccess.value = true
+      passwordForm.current = ''
+      passwordForm.newPass = ''
+      passwordForm.confirm = ''
+    } else {
+      const data = await res.json()
+      passwordError.value = data.detail || 'Failed to change password.'
+    }
+  } catch (e) {
+    passwordError.value = 'Could not connect to server.'
+  } finally {
+    passwordLoading.value = false
+  }
+}
+
+// ── Fetch orders from backend ──
+onMounted(async () => {
+  loading.value = true
+  try {
+    const res = await authFetch(`${API_BASE}/api/catering/my-orders`)
+    const data = await res.json()
+    if (res.ok && data.data) {
+      // Map backend fields to what the template expects
+      backendOrders.value = data.data.map(o => ({
+        id:           o.id || o.lead_id,
+        customer:     o.customer_name || currentUser.value?.name || '',
+        phone:        o.phone_number  || currentUser.value?.phone || '',
+        type:         'Catering',
+        functionType: o.function_name || o.function_type || '',
+        startDate:    o.start_date    || o.dates_of_function?.[0] || '',
+        endDate:      o.end_date      || o.dates_of_function?.at(-1) || '',
+        amount:       o.total_bill_amount || 0,
+        date:         o.created_at?.split('T')[0] || o.start_date || '',
+        status: (() => {
+  const s = o.status?.toLowerCase() || ''
+  if (s === 'new lead' || s === 'new_lead') return 'pending'
+  if (s === 'confirmed') return 'confirmed'
+  if (s === 'completed') return 'completed'
+  if (s === 'cancelled') return 'cancelled'
+  if (s === 'draft') return 'draft'
+  return 'pending'
+})(),
+        days:         o.days || [],
+        items:        o.items || '',
+        guests:       o.guests || 0,
+      }))
+    }
+  } catch (e) {
+    console.warn('Backend unavailable, falling back to localStorage')
+  } finally {
+    loading.value = false
+  }
+})
+
+// ── Use backend orders if available, else fall back to localStorage ──
+const { orders } = useOrders()
 
 const myOrders = computed(() => {
+  if (backendOrders.value.length > 0) return backendOrders.value
+  // localStorage fallback
   if (!currentUser.value?.phone) return []
   const phone = currentUser.value.phone.replace(/\s+/g, '')
   return orders.value.filter(o => o.phone && o.phone.replace(/\s+/g, '') === phone)
@@ -390,23 +546,20 @@ const tabs = computed(() => [
 
 function statusClass(s) {
   return {
-    'bg-gray-100 text-gray-600':     s === 'draft',
-    'bg-amber-100 text-amber-700':   s === 'pending',
-    'bg-blue-100 text-blue-700':     s === 'confirmed',
+    'bg-gray-100 text-gray-600':       s === 'draft',
+    'bg-amber-100 text-amber-700':     s === 'pending',
+    'bg-blue-100 text-blue-700':       s === 'confirmed',
     'bg-emerald-100 text-emerald-700': s === 'completed',
-    'bg-red-100 text-red-700':       s === 'cancelled',
+    'bg-red-100 text-red-700':         s === 'cancelled',
   }
 }
 
-// Sum guests across all days (or fall back to order.guests for old orders)
 function totalGuests(order) {
-  if (order.days && order.days.length > 0) {
+  if (order.days && order.days.length > 0)
     return order.days.reduce((sum, d) => sum + (parseInt(d.guests) || 0), 0)
-  }
   return order.guests || 0
 }
 
-// Build { MealName: "item1, item2" } — uses capitalized keys, resolves IDs to names
 function dayMeals(day) {
   const result = {}
   const mealKeys = ['Breakfast', 'Lunch', 'Tiffin', 'Dinner']
@@ -424,7 +577,6 @@ function hasMeals(day) {
   return Object.keys(dayMeals(day)).length > 0
 }
 
-// Fallback tags for orders without day data
 function itemTags(items) {
   if (!items) return []
   if (items.includes('|')) return items.split('|').map(s => s.trim()).filter(Boolean).slice(0, 4)
@@ -443,9 +595,22 @@ function confirmDraftOrder() {
 
 function promptCancel(order) { orderToCancel.value = order }
 
-function confirmCancel() {
+async function confirmCancel() {
   if (!orderToCancel.value) return
-  updateOrderStatus(orderToCancel.value.id, 'cancelled')
+  const order = orderToCancel.value
+
+  // Update localStorage
+  updateOrderStatus(order.id, 'cancelled')
+
+  // Cancel on backend if numeric ID
+  if (!String(order.id).startsWith('SR')) {
+    try {
+      await authFetch(`${API_BASE}/api/catering/my-orders/${order.id}`, {
+  method: 'DELETE'
+})
+    } catch (e) { console.warn('Cancel API unavailable', e) }
+  }
+
   orderToCancel.value = null
 }
 </script>

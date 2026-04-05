@@ -4,6 +4,7 @@
 
       <AnalyticsPanel v-if="activeTab === 'analytics'" @back="activeTab = 'orders'" />
       <InvoicePanel   v-else-if="activeTab === 'invoice'" @back="activeTab = 'orders'" />
+      <MenuPanel      v-else-if="activeTab === 'menu'" @back="activeTab = 'orders'" />
 
       <template v-else>
         <!-- Header -->
@@ -49,7 +50,7 @@
               </div>
               <div>
                 <p class="text-xs text-[#999] font-medium uppercase tracking-wide">Total Requests</p>
-                <p class="text-xl font-bold text-[#1a1a1a] mt-0.5">{{ orders.length }}</p>
+                <p class="text-xl font-bold text-[#1a1a1a] mt-0.5">{{ allOrders.length }}</p>
               </div>
             </div>
           </div>
@@ -112,7 +113,6 @@
                   <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">ID</th>
                   <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Customer</th>
                   <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Type</th>
-                  <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Items</th>
                   <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Amount</th>
                   <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Date</th>
                   <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Status</th>
@@ -130,7 +130,6 @@
                     <span :class="req.type === 'Catering' ? 'bg-[#7a1c2e]/10 text-[#7a1c2e]' : 'bg-[#1a1a1a]/10 text-[#333]'"
                       class="px-2.5 py-1 rounded-md text-xs font-semibold">{{ req.type }}</span>
                   </td>
-                  <td class="px-4 py-4 text-[#555] max-w-[160px] truncate text-xs">{{ req.items }}</td>
                   <td class="px-4 py-4 font-semibold text-[#333]">₹{{ req.amount.toLocaleString('en-IN') }}</td>
                   <td class="px-4 py-4 text-[#777]">{{ req.date }}</td>
                   <td class="px-4 py-4">
@@ -146,8 +145,18 @@
                   </td>
                   <td class="px-4 py-4">
                     <div class="flex items-center gap-2">
+                      <!-- View button -->
+                      <button @click="viewOrder(req)"
+                        class="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#555]
+                               border border-[#ddd] rounded-lg hover:bg-[#f5f0e8] transition-colors whitespace-nowrap">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                        </svg>
+                        View
+                      </button>
                       <!-- Status dropdown -->
-                      <select :value="req.status" @change="updateOrderStatus(req.id, $event.target.value)"
+                      <select :value="req.status" @change="handleStatusUpdate(req.id, $event.target.value)"
                         class="text-xs px-2 py-1.5 rounded-lg border border-[#ddd] bg-white text-[#555]
                                focus:outline-none focus:border-[#7a1c2e] cursor-pointer">
                         <option value="draft">Draft</option>
@@ -166,6 +175,15 @@
                         </svg>
                         Edit
                       </RouterLink>
+                      <!-- Delete button — only for catering orders -->
+                      <button v-if="req.type === 'Catering'" @click="deleteOrder(req)"
+                        class="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-red-500
+                               border border-red-200 rounded-lg hover:bg-red-50 transition-colors whitespace-nowrap">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                        </svg>
+                        Delete
+                      </button>
                     </div>
                   </td>
                 </tr>
@@ -178,168 +196,75 @@
       </template>
     </div>
 
-    <!-- ══════════════════════════════════════════════
-         EDIT ORDER MODAL
-    ══════════════════════════════════════════════ -->
-    <div v-if="editingOrder" class="fixed inset-0 bg-black/60 z-50 flex items-start justify-center px-4 py-8 overflow-y-auto">
-      <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl my-auto">
-
-        <!-- Modal Header -->
-        <div class="flex items-center justify-between px-6 py-4 border-b border-[#f0e8de]">
+    <!-- ── ORDER DETAILS POPUP ── -->
+    <div v-if="viewingOrder" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center px-4">
+      <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[80vh] overflow-y-auto">
+        <div class="flex items-center justify-between px-6 py-4 border-b border-[#f0e8de] sticky top-0 bg-white">
           <div>
             <h3 class="text-lg font-bold text-[#1a1a1a]" style="font-family: 'Georgia', serif;">
-              Edit Order — {{ editingOrder.id }}
+              Order #{{ viewingOrder.id }} — {{ viewingOrder.customer }}
             </h3>
-            <p class="text-xs text-[#999] mt-0.5">{{ editingOrder.customer }} · {{ editingOrder.functionType }}</p>
+            <p class="text-xs text-[#999] mt-0.5">
+              {{ viewingOrder.functionType }} ·
+              {{ viewingOrder.startDate }}{{ viewingOrder.endDate !== viewingOrder.startDate ? ' → ' + viewingOrder.endDate : '' }}
+            </p>
           </div>
-          <button @click="editingOrder = null" class="w-8 h-8 flex items-center justify-center rounded-full hover:bg-[#f5f0e8] transition-colors">
+          <button @click="viewingOrder = null" class="w-8 h-8 flex items-center justify-center rounded-full hover:bg-[#f5f0e8]">
             <svg class="w-5 h-5 text-[#777]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
             </svg>
           </button>
         </div>
-
-        <div class="p-6 space-y-6">
-
-          <!-- Basic Info -->
-          <div class="grid grid-cols-2 gap-4">
-            <div>
-              <label class="block text-xs font-semibold text-[#555] uppercase tracking-wide mb-1.5">Function Type</label>
-              <select v-model="editForm.functionType"
-                class="w-full px-3 py-2.5 rounded-lg border border-[#ddd] bg-[#fafafa] text-sm text-[#333]
-                       focus:outline-none focus:border-[#7a1c2e]">
-                <option v-for="fn in menuData.functionTypes" :key="fn" :value="fn">{{ fn }}</option>
-              </select>
-            </div>
-            <div>
-              <label class="block text-xs font-semibold text-[#555] uppercase tracking-wide mb-1.5">Status</label>
-              <select v-model="editForm.status"
-                class="w-full px-3 py-2.5 rounded-lg border border-[#ddd] bg-[#fafafa] text-sm text-[#333]
-                       focus:outline-none focus:border-[#7a1c2e]">
-                <option value="draft">Draft</option>
-                <option value="pending">Pending</option>
-                <option value="confirmed">Confirmed</option>
-                <option value="completed">Completed</option>
-                <option value="cancelled">Cancelled</option>
-              </select>
-            </div>
-            <div>
-              <label class="block text-xs font-semibold text-[#555] uppercase tracking-wide mb-1.5">Start Date</label>
-              <input v-model="editForm.startDate" type="date"
-                class="w-full px-3 py-2.5 rounded-lg border border-[#ddd] bg-[#fafafa] text-sm text-[#333]
-                       focus:outline-none focus:border-[#7a1c2e]" />
-            </div>
-            <div>
-              <label class="block text-xs font-semibold text-[#555] uppercase tracking-wide mb-1.5">End Date</label>
-              <input v-model="editForm.endDate" type="date"
-                class="w-full px-3 py-2.5 rounded-lg border border-[#ddd] bg-[#fafafa] text-sm text-[#333]
-                       focus:outline-none focus:border-[#7a1c2e]" />
-            </div>
-          </div>
-
-          <!-- Day-wise Menu Editor -->
-          <div v-if="editForm.days && editForm.days.length > 0">
-            <p class="text-xs font-semibold text-[#555] uppercase tracking-wide mb-3">Day-wise Menu</p>
-
-            <!-- Day tabs -->
-            <div class="flex gap-1 mb-4 bg-[#f5f0e8] p-1 rounded-lg overflow-x-auto">
-              <button v-for="(day, i) in editForm.days" :key="i"
-                @click="editActiveDay = i"
-                :class="editActiveDay === i ? 'bg-white text-[#7a1c2e] shadow-sm font-semibold' : 'text-[#888] hover:text-[#555]'"
-                class="flex-shrink-0 px-3 py-1.5 rounded-md text-sm font-medium transition-all whitespace-nowrap">
-                {{ day.name || `Day ${i + 1}` }}
-              </button>
-            </div>
-
-            <!-- Day name + guests -->
-            <div class="grid grid-cols-2 gap-3 mb-4 bg-[#f9f5f0] border border-[#e8ddd0] rounded-xl p-4">
-              <div>
-                <label class="block text-xs font-medium text-[#555] mb-1">Day Name <span class="text-[#aaa]">(optional)</span></label>
-                <input v-model="editForm.days[editActiveDay].name" type="text" placeholder="e.g. Haldi, Sangeet"
-                  class="w-full px-3 py-2 rounded-lg border border-[#ddd] bg-white text-sm focus:outline-none focus:border-[#7a1c2e]" />
-              </div>
-              <div>
-                <label class="block text-xs font-medium text-[#555] mb-1">Guests for this day</label>
-                <input v-model.number="editForm.days[editActiveDay].guests" type="number" placeholder="e.g. 100" min="1"
-                  class="w-full px-3 py-2 rounded-lg border border-[#ddd] bg-white text-sm focus:outline-none focus:border-[#7a1c2e]" />
-              </div>
-            </div>
-
-            <!-- Meal tabs -->
-            <div class="flex gap-1 mb-4 bg-[#f5f0e8] p-1 rounded-lg">
-              <button v-for="meal in meals" :key="meal"
-                @click="editActiveMeal = meal"
-                :class="editActiveMeal === meal ? 'bg-white text-[#7a1c2e] shadow-sm font-semibold' : 'text-[#888] hover:text-[#555]'"
-                class="flex-1 py-1.5 rounded-md text-sm font-medium transition-all">
-                {{ meal }}
-              </button>
-            </div>
-
-            <!-- Menu checkboxes -->
-            <div class="space-y-4">
-              <div>
-                <p class="text-xs font-semibold text-[#777] uppercase tracking-wide mb-2">Main Items</p>
-                <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                  <label v-for="item in currentEditMealData.mainItems" :key="item.id"
-                    :class="isEditSelected(item.id) ? 'border-[#7a1c2e] bg-[#fdf8f5]' : 'border-[#e0d8d0] bg-white'"
-                    class="flex items-center gap-2 px-3 py-2 rounded-lg border cursor-pointer hover:border-[#7a1c2e]/50 transition-all">
-                    <input type="checkbox" :value="item.id"
-                      v-model="editForm.days[editActiveDay].selectedItems[editActiveMeal]"
-                      class="accent-[#7a1c2e] w-3.5 h-3.5 flex-shrink-0" />
-                    <span class="text-[#333] text-xs leading-tight">{{ item.name }}</span>
-                    <span class="text-[10px] text-[#aaa] ml-auto">₹{{ item.pricePerPlate }}</span>
-                  </label>
+        <div class="p-6">
+          <!-- Day wise breakdown -->
+          <div v-if="viewingOrder.days && viewingOrder.days.length > 0" class="space-y-4">
+            <div v-for="(day, i) in viewingOrder.days" :key="i"
+              class="rounded-xl border border-[#e8ddd0] overflow-hidden">
+              <div class="bg-[#f9f5f0] px-4 py-2.5 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                  <span class="w-5 h-5 rounded-full bg-[#7a1c2e] text-white text-[10px] font-bold flex items-center justify-center">
+                    {{ i + 1 }}
+                  </span>
+                  <span class="font-semibold text-sm text-[#1a1a1a]">{{ day.name || 'Day ' + (i + 1) }}</span>
                 </div>
+                <span class="text-xs font-medium text-[#7a1c2e] bg-[#7a1c2e]/10 px-2 py-0.5 rounded-full">
+                  {{ day.guests || 0 }} guests
+                </span>
               </div>
-              <div>
-                <p class="text-xs font-semibold text-[#777] uppercase tracking-wide mb-2">Accompaniments</p>
-                <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                  <label v-for="item in currentEditMealData.accompaniments" :key="item.id"
-                    :class="isEditSelected(item.id) ? 'border-[#7a1c2e] bg-[#fdf8f5]' : 'border-[#e0d8d0] bg-white'"
-                    class="flex items-center gap-2 px-3 py-2 rounded-lg border cursor-pointer hover:border-[#7a1c2e]/50 transition-all">
-                    <input type="checkbox" :value="item.id"
-                      v-model="editForm.days[editActiveDay].selectedItems[editActiveMeal]"
-                      class="accent-[#7a1c2e] w-3.5 h-3.5 flex-shrink-0" />
-                    <span class="text-[#333] text-xs leading-tight">{{ item.name }}</span>
-                    <span class="text-[10px] text-[#aaa] ml-auto">₹{{ item.pricePerPlate }}</span>
-                  </label>
+              <div class="px-4 py-3 bg-white space-y-1.5">
+                <div v-for="meal in ['Breakfast', 'Lunch', 'Tiffin', 'Dinner']" :key="meal">
+                  <div v-if="day.selectedItems?.[meal]?.length > 0">
+                    <span class="text-xs font-semibold text-[#7a1c2e]">{{ meal }}: </span>
+                    <span class="text-xs text-[#555]">
+                      {{ day.selectedItems[meal].map(id => allMenuItems[id] || id).join(', ') }}
+                    </span>
+                  </div>
                 </div>
+                <p v-if="!hasAnyItems(day)" class="text-xs text-[#ccc] italic">No items selected</p>
               </div>
             </div>
           </div>
-
-          <!-- Recalculated total -->
-          <div class="bg-[#f9f5f0] border border-[#e8ddd0] rounded-xl p-4 flex items-center justify-between">
-            <div>
-              <p class="text-xs text-[#999] mb-0.5">Recalculated Total</p>
-              <p class="text-2xl font-bold text-[#7a1c2e]" style="font-family: 'Georgia', serif;">
-                ₹{{ editGrandTotal.toLocaleString('en-IN') }}
-              </p>
-            </div>
-            <div class="text-right text-xs text-[#aaa]">
-              <p>Advance (20%): ₹{{ Math.round(editGrandTotal * 0.2).toLocaleString('en-IN') }}</p>
-              <p>Remaining (80%): ₹{{ Math.round(editGrandTotal * 0.8).toLocaleString('en-IN') }}</p>
-            </div>
+          <!-- Fallback for orders without day data -->
+          <div v-else>
+            <p class="text-sm text-[#555]">{{ viewingOrder.items || 'No item details available' }}</p>
           </div>
 
+          <!-- Payment summary -->
+          <div class="grid grid-cols-3 gap-3 mt-5">
+            <div class="bg-[#f9f5f0] rounded-lg p-3 text-center">
+              <p class="text-xs text-[#999] mb-0.5">Total</p>
+              <p class="font-bold text-sm text-[#1a1a1a]">₹{{ viewingOrder.amount.toLocaleString('en-IN') }}</p>
+            </div>
+            <div class="bg-emerald-50 border border-emerald-200 rounded-lg p-3 text-center">
+              <p class="text-xs text-emerald-600 mb-0.5">Advance</p>
+              <p class="font-bold text-sm text-emerald-700">₹{{ Math.round(viewingOrder.amount * 0.2).toLocaleString('en-IN') }}</p>
+            </div>
+            <div class="bg-amber-50 border border-amber-200 rounded-lg p-3 text-center">
+              <p class="text-xs text-amber-600 mb-0.5">Remaining</p>
+              <p class="font-bold text-sm text-amber-700">₹{{ Math.round(viewingOrder.amount * 0.8).toLocaleString('en-IN') }}</p>
+            </div>
+          </div>
         </div>
-
-        <!-- Modal Footer -->
-        <div class="flex gap-3 px-6 pb-6">
-          <button @click="saveEdit"
-            class="flex-1 py-3 bg-gradient-to-r from-[#7a1c2e] to-[#a52840] text-white font-semibold
-                   rounded-lg text-sm hover:shadow-md transition-all flex items-center justify-center gap-2">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
-            </svg>
-            Save Changes
-          </button>
-          <button @click="editingOrder = null"
-            class="px-5 py-3 border border-[#ddd] text-[#555] rounded-lg text-sm hover:bg-[#f9f5f0] transition-colors">
-            Cancel
-          </button>
-        </div>
-
       </div>
     </div>
 
@@ -347,35 +272,194 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useOrders } from '../composables/useOrders'
 import { useAuth } from '../composables/useAuth'
 import AnalyticsPanel from '../components/AnalyticsPanel.vue'
 import InvoicePanel from '../components/InvoicePanel.vue'
+import MenuPanel from '../components/MenuPanel.vue'
+import menuData from '../data/data.json'
+const API_BASE = 'http://127.0.0.1:8000'
 
 const router = useRouter()
 const { orders, updateOrderStatus } = useOrders()
-const { logout } = useAuth()
+const { logout, authFetch } = useAuth()
 
-const activeFilter = ref('All')
-const activeTab    = ref('orders')
-const actionTabs   = [
+const activeFilter   = ref('All')
+const activeTab      = ref('orders')
+const backendOrders  = ref([])
+const loading        = ref(false)
+const backendLoaded  = ref(false)
+
+const actionTabs = [
   { key: 'orders',    label: '📋 Orders'    },
   { key: 'analytics', label: '📊 Analytics' },
   { key: 'invoice',   label: '🧾 Invoice'   },
+  { key: 'menu',      label: '🍽️ Menu'      },
 ]
 
-const completedRevenue = computed(() =>
-  orders.value.filter(o => o.status === 'completed').reduce((sum, o) => sum + o.amount, 0))
-const pendingCount    = computed(() => orders.value.filter(o => o.status === 'pending').length)
-const uniqueCustomers = computed(() => new Set(orders.value.map(o => o.phone)).size)
-
-const filteredRequests = computed(() => {
-  if (activeFilter.value === 'All')      return orders.value
-  if (activeFilter.value === 'Catering') return orders.value.filter(o => o.type === 'Catering')
-  return orders.value.filter(o => o.type === 'Snack')
+// ── Fetch all leads from backend ───────────────────────────
+onMounted(async () => {
+  loading.value = true
+  try {
+    const res = await authFetch(`${API_BASE}/api/catering/admin/leads`)
+    const data = await res.json()
+    if (res.ok && data.data) {
+  backendLoaded.value = true
+  backendOrders.value = data.data
+    .filter(o => o.status?.toLowerCase() !== 'cancelled')
+    .map(o => ({
+        id:           o.id || o.lead_id,
+        customer:     o.customer_name  || o.name || '',
+        phone:        o.phone_number   || o.phone || '',
+        type:         'Catering',
+        functionType: o.function_name  || o.function_type || '',
+        items:        o.items          || o.function_name || '',
+        amount:       o.total_bill_amount || 0,
+        date:         o.created_at?.split('T')[0] || o.start_date || '',
+        startDate:    o.start_date     || o.dates_of_function?.[0] || '',
+        endDate:      o.end_date       || o.dates_of_function?.at(-1) || '',
+        status: (() => {
+  const s = o.status?.toLowerCase() || ''
+  if (s === 'new lead' || s === 'new_lead') return 'pending'
+  if (s === 'confirmed') return 'confirmed'
+  if (s === 'completed') return 'completed'
+  if (s === 'cancelled') return 'cancelled'
+  if (s === 'draft') return 'draft'
+  return 'pending'
+})(),
+        days: (() => {
+  if (o.days && o.days.length > 0) return o.days
+  const localOrder = orders.value.find(lo =>
+    (lo.phone?.replace(/\s+/g, '') === (o.phone || o.phone_number)?.replace(/\s+/g, '')) &&
+    lo.functionType === (o.function_type || o.function_name) &&
+    lo.startDate === o.start_date
+  )
+  return localOrder?.days || []
+})(),
+        guests:       o.guests || 0,
+      }))
+    }
+  } catch (e) {
+    console.warn('Backend unavailable, using localStorage orders')
+  } finally {
+    loading.value = false
+  }
 })
 
+// ── Use backend orders if available, else localStorage ─────
+const allOrders = computed(() =>
+  backendLoaded.value ? backendOrders.value : orders.value
+)
+
+// ── Stats ──────────────────────────────────────────────────
+const completedRevenue = computed(() =>
+  allOrders.value.filter(o => o.status === 'completed').reduce((sum, o) => sum + (o.amount || 0), 0)
+)
+const pendingCount    = computed(() => allOrders.value.filter(o => o.status === 'pending').length)
+const uniqueCustomers = computed(() => new Set(allOrders.value.map(o => o.phone)).size)
+
+// ── Filtered table ─────────────────────────────────────────
+const filteredRequests = computed(() => {
+  if (activeFilter.value === 'All')      return allOrders.value
+  if (activeFilter.value === 'Catering') return allOrders.value.filter(o => o.type === 'Catering')
+  return allOrders.value.filter(o => o.type === 'Snack')
+})
+async function handleStatusUpdate(leadId, newStatus) {
+  // Map frontend status to backend status
+  const statusMap = {
+    'pending':   'New Lead',
+    'confirmed': 'Confirmed',
+    'completed': 'Completed',
+    'cancelled': 'Cancelled',
+    'draft':     'New Lead',
+  }
+  const backendStatus = statusMap[newStatus] || 'New Lead'
+
+  // Update localStorage
+  updateOrderStatus(leadId, newStatus)
+
+  // Update backend if it's a numeric ID (backend order)
+  if (!String(leadId).startsWith('SR')) {
+    try {
+      await authFetch(`${API_BASE}/api/catering/leads/${leadId}/status`, {
+  method: 'PUT',
+  body: JSON.stringify({ status: backendStatus })
+})
+    } catch (e) { console.warn('Status update API unavailable', e) }
+  }
+}
+async function deleteOrder(order) {
+  if (!confirm(`Are you sure you want to delete order #${order.id}? This cannot be undone.`)) return
+  
+  if (!String(order.id).startsWith('SR')) {
+    try {
+      const deleteRes = await authFetch(`${API_BASE}/api/catering/orders/${order.id}`, {
+  method: 'DELETE'
+})
+console.log('Delete status:', deleteRes?.status)
+const deleteData = await deleteRes?.json()
+console.log('Delete response:', deleteData)
+      // Refetch orders from backend to get updated list
+      const res = await authFetch(`${API_BASE}/api/catering/admin/leads`)
+      const data = await res.json()
+      if (res.ok && data.data) {
+        backendOrders.value = data.data
+          .filter(o => o.status?.toLowerCase() !== 'cancelled')
+          .map(o => ({
+            id:           o.id || o.lead_id,
+            customer:     o.customer_name  || o.name || '',
+            phone:        o.phone_number   || o.phone || '',
+            type:         'Catering',
+            functionType: o.function_name  || o.function_type || '',
+            items:        o.items          || o.function_name || '',
+            amount:       o.total_bill_amount || 0,
+            date:         o.created_at?.split('T')[0] || o.start_date || '',
+            startDate:    o.start_date     || o.dates_of_function?.[0] || '',
+            endDate:      o.end_date       || o.dates_of_function?.at(-1) || '',
+            status: (() => {
+              const s = o.status?.toLowerCase() || ''
+              if (s === 'new lead' || s === 'new_lead') return 'pending'
+              if (s === 'confirmed') return 'confirmed'
+              if (s === 'completed') return 'completed'
+              if (s === 'cancelled') return 'cancelled'
+              if (s === 'draft') return 'draft'
+              return 'pending'
+            })(),
+            days:    o.days || [],
+            guests:  o.guests || 0,
+          }))
+      }
+    } catch (e) { console.warn('Delete API unavailable', e) }
+  } else {
+    // localStorage order — just remove locally
+    backendOrders.value = backendOrders.value.filter(o => o.id !== order.id)
+  }
+}
 const handleLogout = () => { logout(); router.push('/login') }
+
+
+
+const viewingOrder = ref(null)
+
+// Build flat id→name lookup
+const allMenuItems = (() => {
+  const map = {}
+  const meals = ['Breakfast', 'Lunch', 'Tiffin', 'Dinner']
+  meals.forEach(meal => {
+    const mealData = menuData.menuData?.[meal]
+    if (!mealData) return
+    Object.values(mealData).forEach(items => {
+      if (Array.isArray(items)) items.forEach(item => { map[item.id] = item.name })
+    })
+  })
+  return map
+})()
+
+function viewOrder(order) { viewingOrder.value = order }
+
+function hasAnyItems(day) {
+  return ['Breakfast', 'Lunch', 'Tiffin', 'Dinner'].some(m => day.selectedItems?.[m]?.length > 0)
+}
 </script>
