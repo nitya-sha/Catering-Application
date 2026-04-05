@@ -195,8 +195,8 @@
                 <div class="bg-emerald-50 border border-emerald-200 rounded-lg p-3 text-center">
                   <p class="text-xs text-emerald-600 mb-0.5">Advance Paid</p>
                   <p class="font-bold text-sm text-emerald-700">
-                    ₹{{ Math.round(order.amount * 0.2).toLocaleString('en-IN') }}
-                  </p>
+  ₹{{ (order.amountPaid || Math.round(order.amount * 0.2)).toLocaleString('en-IN') }}
+</p>
                 </div>
                 <div class="bg-amber-50 border border-amber-200 rounded-lg p-3 text-center">
                   <p class="text-xs text-amber-600 mb-0.5">Remaining</p>
@@ -501,12 +501,14 @@ onMounted(async () => {
         functionType: o.function_name || o.function_type || '',
         startDate:    o.start_date    || o.dates_of_function?.[0] || '',
         endDate:      o.end_date      || o.dates_of_function?.at(-1) || '',
-        amount:       o.total_amount || o.total_bill_amount || 0,
+        amount:      o.total_estimate || o.total_amount || o.total_bill_amount || 0,
+amountPaid:  o.amount_paid || 0,
+paymentMade: o.payment_made || false,
         date:         o.created_at?.split('T')[0] || o.start_date || '',
         status: (() => {
   const s = o.status?.toLowerCase() || ''
   if (s === 'new lead' || s === 'new_lead') return 'pending'
-  if (s === 'estimation submitted') return 'confirmed'
+  if (s === 'estimation submitted') return o.payment_made ? 'confirmed' : 'draft'
   if (s === 'confirmed') return 'confirmed'
   if (s === 'completed') return 'completed'
   if (s === 'cancelled') return 'cancelled'
