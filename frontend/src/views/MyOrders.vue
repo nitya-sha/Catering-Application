@@ -345,6 +345,7 @@
   </div>
 </template>
 
+
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useAuth } from '../composables/useAuth'
@@ -353,7 +354,7 @@ import menuData from '../data/data.json'
 
 const API_BASE = 'http://127.0.0.1:8000'
 
-const { currentUser } = useAuth()
+const { currentUser, authFetch } = useAuth()
 const { updateOrderStatus } = useOrders()
 
 // ── Build flat id→name lookup from new sub-category structure ──
@@ -384,9 +385,7 @@ const loading       = ref(false)
 onMounted(async () => {
   loading.value = true
   try {
-    const res = await fetch(`${API_BASE}/api/catering/my-orders`, {
-      headers: { 'Authorization': `Bearer ${localStorage.getItem('jwt_token')}` }
-    })
+    const res = await authFetch(`${API_BASE}/api/catering/my-orders`)
     const data = await res.json()
     if (res.ok && data.data) {
       // Map backend fields to what the template expects
@@ -493,9 +492,22 @@ function confirmDraftOrder() {
 
 function promptCancel(order) { orderToCancel.value = order }
 
-function confirmCancel() {
+async function confirmCancel() {
   if (!orderToCancel.value) return
-  updateOrderStatus(orderToCancel.value.id, 'cancelled')
+  const order = orderToCancel.value
+
+  // Update localStorage
+  updateOrderStatus(order.id, 'cancelled')
+
+  // Cancel on backend if numeric ID
+  if (!String(order.id).startsWith('SR')) {
+    try {
+      await authFetch(`${API_BASE}/api/catering/my-orders/${order.id}`, {
+  method: 'DELETE'
+})
+    } catch (e) { console.warn('Cancel API unavailable', e) }
+  }
+
   orderToCancel.value = null
 }
 </script>

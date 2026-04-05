@@ -275,7 +275,7 @@ const API_BASE = 'http://127.0.0.1:8000'
 
 const router = useRouter()
 const { orders, updateOrderStatus } = useOrders()
-const { logout } = useAuth()
+const { logout, authFetch } = useAuth()
 
 const activeFilter   = ref('All')
 const activeTab      = ref('orders')
@@ -293,9 +293,7 @@ const actionTabs = [
 onMounted(async () => {
   loading.value = true
   try {
-    const res = await fetch(`${API_BASE}/api/catering/admin/leads`, {
-      headers: { 'Authorization': `Bearer ${localStorage.getItem('jwt_token')}` }
-    })
+    const res = await authFetch(`${API_BASE}/api/catering/admin/leads`)
     const data = await res.json()
     if (res.ok && data.data) {
       backendOrders.value = data.data.map(o => ({
@@ -372,14 +370,10 @@ async function handleStatusUpdate(leadId, newStatus) {
   // Update backend if it's a numeric ID (backend order)
   if (!String(leadId).startsWith('SR')) {
     try {
-      await fetch(`${API_BASE}/api/catering/leads/${leadId}/status`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('jwt_token')}`
-        },
-        body: JSON.stringify({ status: backendStatus })
-      })
+      await authFetch(`${API_BASE}/api/catering/leads/${leadId}/status`, {
+  method: 'PUT',
+  body: JSON.stringify({ status: backendStatus })
+})
     } catch (e) { console.warn('Status update API unavailable', e) }
   }
 }

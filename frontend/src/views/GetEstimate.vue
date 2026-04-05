@@ -412,7 +412,7 @@ import { useAuth } from '../composables/useAuth'
 const route  = useRoute()
 const router = useRouter()
 const { addOrder, orders, updateOrder } = useOrders()
-const { currentUser, isAdmin: isAdminFn, isLoggedIn } = useAuth()
+const { currentUser, isAdmin: isAdminFn, isLoggedIn, authFetch } = useAuth()
 
 const API_BASE = 'http://127.0.0.1:8000'
 
@@ -468,9 +468,7 @@ onMounted(async () => {
 
   // Load function types from backend
   try {
-    const res = await fetch(`${API_BASE}/api/catering/functions`, {
-      headers: { 'Authorization': `Bearer ${localStorage.getItem('jwt_token')}` }
-    })
+    const res = await authFetch(`${API_BASE}/api/catering/functions`)
     const data = await res.json()
     functionsList.value = data.data || []
   } catch {
@@ -488,9 +486,7 @@ onMounted(async () => {
     try {
       if (isAdmin) {
         // Admin: fetch from admin leads
-        const res = await fetch(`${API_BASE}/api/catering/admin/leads`, {
-          headers: { 'Authorization': `Bearer ${localStorage.getItem('jwt_token')}` }
-        })
+        const res = await authFetch(`${API_BASE}/api/catering/admin/leads`)
         const data = await res.json()
         if (res.ok && data.data) {
           const found = data.data.find(o => String(o.id) === String(editId) || String(o.lead_id) === String(editId))
@@ -518,9 +514,7 @@ onMounted(async () => {
         }
       } else {
         // Customer: fetch from my-orders
-        const res = await fetch(`${API_BASE}/api/catering/my-orders`, {
-          headers: { 'Authorization': `Bearer ${localStorage.getItem('jwt_token')}` }
-        })
+        const res = await authFetch(`${API_BASE}/api/catering/my-orders`)
         const data = await res.json()
         if (res.ok && data.data) {
           const found = data.data.find(o => String(o.id) === String(editId) || String(o.lead_id) === String(editId))
@@ -691,12 +685,8 @@ async function nextStep() {
 
     stepLoading.value = true
     try {
-      const res = await fetch(`${API_BASE}/api/catering/inquiry`, {
+      const res = await authFetch(`${API_BASE}/api/catering/inquiry`, {
   method: 'POST',
-  headers: {
-    'Content-Type': 'application/json',
-    'Authorization': `Bearer ${localStorage.getItem('jwt_token')}`
-  },
   body: JSON.stringify({
     phone_number:      form.phone,
     function_id:       form.functionId,
@@ -781,12 +771,8 @@ async function confirmOrder() {
     : 'confirmed'
   if (!editOrderId.value) {
     try {
-      await fetch(`${API_BASE}/api/catering/submit-estimation`, {
+      await authFetch(`${API_BASE}/api/catering/submit-estimation`, {
   method:  'POST',
-  headers: { 
-    'Content-Type': 'application/json',
-    'Authorization': `Bearer ${localStorage.getItem('jwt_token')}`
-  },
   body:    JSON.stringify({
     lead_id: leadId.value, total_bill_amount: grandTotal.value,
     menu_data: { days: days.value }, payment_made: true, amount_paid: advanceAmount.value,
@@ -810,12 +796,8 @@ async function saveDraft() {
 
   if (!editOrderId.value) {
     try {
-      await fetch(`${API_BASE}/api/catering/submit-estimation`, {
+      await authFetch(`${API_BASE}/api/catering/submit-estimation`, {
         method: 'POST',
-        headers: { 
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('jwt_token')}`
-        },
         body: JSON.stringify({
           lead_id: leadId.value, total_bill_amount: grandTotal.value,
           menu_data: { days: days.value }, payment_made: false, amount_paid: 0,

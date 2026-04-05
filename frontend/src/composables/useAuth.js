@@ -25,6 +25,31 @@ export function useAuth() {
     }
   }
 
+  // ── Auth fetch helper — auto logout on 401 ─────────────
+  async function authFetch(url, options = {}) {
+    const token = getToken()
+    const res = await fetch(url, {
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
+        ...(options.headers || {})
+      }
+    })
+
+    // Token expired or invalid — log out and redirect to login
+    if (res.status === 401) {
+      session.value = null
+      localStorage.removeItem(SESSION_KEY)
+      localStorage.removeItem(TOKEN_KEY)
+      localStorage.removeItem('adminAuth')
+      window.location.href = '/login'
+      return null
+    }
+
+    return res
+  }
+
   // ── Login ──────────────────────────────────────────────
   async function login(phone, password) {
     try {
@@ -34,25 +59,29 @@ export function useAuth() {
         body:    JSON.stringify({ phone_number: phone, password }),
       })
       const data = await res.json()
+      console.log('Login response:', data)
+      console.log('res.ok:', res.ok, 'res.status:', res.status)
       if (!res.ok) return { success: false, message: data.detail || 'Login failed.' }
+      
 
       // Try to get name from localStorage (saved during signup)
       const savedUsers = JSON.parse(localStorage.getItem('sricaterers_users') || '[]')
       const savedUser  = savedUsers.find(u => u.phone === phone)
       const adminNames = {
-  '8950474501': 'Nitya Sharma',
-  '9176563575': 'Prasanna',
-  '9027435408': 'Ritwik',
-  '9940148697': 'Vijayakumar',
-}
-const name = savedUser?.name || adminNames[phone] || data.name || ''
+        '8950474501': 'Nitya Sharma',
+        '9176563575': 'Prasanna',
+        '9027435408': 'Ritwik',
+        '9940148697': 'Vijayakumar',
+      }
+      const name = savedUser?.name || adminNames[phone] || data.name || ''
 
       localStorage.setItem(TOKEN_KEY, data.access_token)
       const s = { role: data.role, name, phone, email: '' }
       session.value = s
       localStorage.setItem(SESSION_KEY, JSON.stringify(s))
       return { success: true, role: data.role?.toLowerCase() }
-    } catch {
+    } catch (e) {
+      console.log('Login error:', e)
       return { success: false, message: 'Could not connect to server.' }
     }
   }
@@ -102,5 +131,5 @@ const name = savedUser?.name || adminNames[phone] || data.name || ''
     return session.value?.role?.toLowerCase() === 'admin'
   }
 
-  return { currentUser, login, signup, logout, getToken, authHeaders, isLoggedIn, isAdmin }
+  return { currentUser, login, signup, logout, getToken, authHeaders, authFetch, isLoggedIn, isAdmin }
 }
