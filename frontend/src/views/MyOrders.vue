@@ -599,7 +599,6 @@ function confirmDraftOrder() {
 }
 
 function promptCancel(order) { orderToCancel.value = order }
-
 async function confirmCancel() {
   if (!orderToCancel.value) return
   const order = orderToCancel.value
@@ -611,19 +610,19 @@ async function confirmCancel() {
   if (!String(order.id).startsWith('SR')) {
     try {
       if (order.orderId) {
-  // Has a confirmed order — delete using order_id
-  await authFetch(`${API_BASE}/api/catering/my-orders/${order.orderId}`, {
-    method: 'DELETE'
-  })
-} else {
-  // Just a lead — delete using lead_id
-  await authFetch(`${API_BASE}/api/catering/my-orders/${order.id}`, {
-    method: 'DELETE'
-  })
-}
+        await authFetch(`${API_BASE}/api/catering/my-orders/${order.orderId}`, {
+          method: 'DELETE'
+        })
+      } else {
+        await authFetch(`${API_BASE}/api/catering/my-orders/${order.id}`, {
+          method: 'DELETE'
+        })
+      }
     } catch (e) { console.warn('Cancel API unavailable', e) }
   }
 
+  // Remove from UI immediately
+  backendOrders.value = backendOrders.value.filter(o => o.id !== order.id)
   orderToCancel.value = null
 }
 </script>
