@@ -308,7 +308,6 @@ onMounted(async () => {
     if (res.ok && data.data) {
   backendLoaded.value = true
   backendOrders.value = data.data
-    .filter(o => o.status?.toLowerCase() !== 'cancelled')
     .map(o => ({
         id:           o.id || o.lead_id,
         customer:     o.customer_name  || o.name || '',
@@ -410,7 +409,6 @@ console.log('Delete response:', deleteData)
       const data = await res.json()
       if (res.ok && data.data) {
         backendOrders.value = data.data
-          .filter(o => o.status?.toLowerCase() !== 'cancelled' && o.status?.toLowerCase() !== 'new lead')
           .map(o => ({
             id:           o.id || o.lead_id,
             customer:     o.customer_name  || o.name || '',
