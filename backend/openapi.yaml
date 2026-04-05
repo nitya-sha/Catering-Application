@@ -1,0 +1,636 @@
+openapi: 3.1.0
+info:
+  title: Sri Caterers Command Center API
+  version: 0.1.0
+paths:
+  /api/auth/signup:
+    post:
+      tags:
+      - Authentication
+      summary: Signup
+      description: API Endpoint to register a new user.
+      operationId: signup_api_auth_signup_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignupRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/auth/login:
+    post:
+      tags:
+      - Authentication
+      summary: Login
+      description: API Endpoint to authenticate an existing user.
+      operationId: login_api_auth_login_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/auth/update-profile:
+    put:
+      tags:
+      - Authentication
+      summary: Update Profile
+      description: API Endpoint to update the user's name. Requires valid JWT.
+      operationId: update_profile_api_auth_update_profile_put
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateNameRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /api/auth/change-password:
+    put:
+      tags:
+      - Authentication
+      summary: Change Password
+      description: API Endpoint to securely change a password. Requires valid JWT.
+      operationId: change_password_api_auth_change_password_put
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /api/catering/functions:
+    get:
+      tags:
+      - Catering Configuration
+      summary: Fetch Functions
+      description: API Endpoint to retrieve the list of all available event functions.
+      operationId: fetch_functions_api_catering_functions_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+      security:
+      - HTTPBearer: []
+  /api/catering/inquiry:
+    post:
+      tags:
+      - Catering Configuration
+      summary: Submit Inquiry
+      description: "API Endpoint to check multi-date availability, generate a lead,\
+        \ \nand fetch the pre-configured menu for the requested function."
+      operationId: submit_inquiry_api_catering_inquiry_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InquiryRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /api/catering/submit-estimation:
+    post:
+      tags:
+      - Catering Configuration
+      summary: Submit Estimation
+      description: "API Endpoint to convert a Lead into an Order, save the Version\
+        \ 1 menu \n(including headcount, dates, address), and log payments."
+      operationId: submit_estimation_api_catering_submit_estimation_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EstimationRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /api/catering/admin/leads:
+    get:
+      tags:
+      - Catering Configuration
+      summary: Fetch Admin Dashboard Leads
+      description: 'API Endpoint for the Admin Dashboard.
+
+        LOCKED: Only users with a valid Admin token can access this.'
+      operationId: fetch_admin_dashboard_leads_api_catering_admin_leads_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+      security:
+      - HTTPBearer: []
+  /api/catering/my-orders:
+    get:
+      tags:
+      - Catering Configuration
+      summary: Fetch User Orders
+      description: 'API Endpoint for the Customer''s "My Orders" page.
+
+        Automatically identifies the user via their JWT token.'
+      operationId: fetch_user_orders_api_catering_my_orders_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+      security:
+      - HTTPBearer: []
+  /api/catering/leads/{lead_id}/status:
+    put:
+      tags:
+      - Catering Configuration
+      summary: Update Status
+      description: 'API Endpoint for Admins to update the pipeline status of an order.
+
+        LOCKED: Only users with a valid Admin token can access this.'
+      operationId: update_status_api_catering_leads__lead_id__status_put
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: lead_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Lead Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateStatusRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/catering/leads/{lead_id}/menu:
+    put:
+      tags:
+      - Catering Configuration
+      summary: Update Menu
+      description: 'API Endpoint for Admins to edit a customer''s menu and update
+        the total cost.
+
+        This creates a new version history record in the database.
+
+        LOCKED: Only users with a valid Admin token can access this.'
+      operationId: update_menu_api_catering_leads__lead_id__menu_put
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: lead_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Lead Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateMenuRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/catering/orders/{order_id}:
+    delete:
+      tags:
+      - Catering Configuration
+      summary: Delete Order
+      description: 'API Endpoint for Admins to delete a confirmed order.
+
+        This will wipe the order and menu versions, and mark the lead as Cancelled.
+
+        LOCKED: Only users with a valid Admin token can access this.'
+      operationId: delete_order_api_catering_orders__order_id__delete
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: order_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Order Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/catering/my-orders/{order_id}:
+    delete:
+      tags:
+      - Catering Configuration
+      summary: Cancel My Order
+      description: 'API Endpoint for a Customer to cancel their own active order.
+
+        LOCKED: Users can only delete orders associated with their own secure token.'
+      operationId: cancel_my_order_api_catering_my_orders__order_id__delete
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: order_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Order Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/catering/catalog:
+    post:
+      tags:
+      - Catering Configuration
+      summary: Create Item
+      description: Adds a new item to the Sri Caterers catalog. Admin only.
+      operationId: create_item_api_catering_catalog_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewItemRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /api/catering/catalog/{item_id}:
+    patch:
+      tags:
+      - Catering Configuration
+      summary: Update Item
+      description: "Updates item details like availability or price. \nOnly sends\
+        \ the fields that need to change. Admin only."
+      operationId: update_item_api_catering_catalog__item_id__patch
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Item Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateItemRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /:
+    get:
+      summary: Home
+      operationId: home__get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+components:
+  schemas:
+    ChangePasswordRequest:
+      properties:
+        current_password:
+          type: string
+          title: Current Password
+        new_password:
+          type: string
+          title: New Password
+      type: object
+      required:
+      - current_password
+      - new_password
+      title: ChangePasswordRequest
+    EstimationRequest:
+      properties:
+        lead_id:
+          type: integer
+          title: Lead Id
+        total_bill_amount:
+          type: number
+          title: Total Bill Amount
+        menu_data:
+          type: object
+          title: Menu Data
+        payment_made:
+          type: boolean
+          title: Payment Made
+        amount_paid:
+          type: number
+          title: Amount Paid
+          default: 0.0
+      type: object
+      required:
+      - lead_id
+      - total_bill_amount
+      - menu_data
+      - payment_made
+      title: EstimationRequest
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    InquiryRequest:
+      properties:
+        phone_number:
+          type: string
+          title: Phone Number
+        function_id:
+          type: integer
+          title: Function Id
+        dates_of_function:
+          items:
+            type: string
+          type: array
+          title: Dates Of Function
+      type: object
+      required:
+      - phone_number
+      - function_id
+      - dates_of_function
+      title: InquiryRequest
+    LeadStatus:
+      type: string
+      enum:
+      - New Lead
+      - Lost
+      - Confirmed
+      - Cancelled
+      - Completed
+      title: LeadStatus
+    LoginRequest:
+      properties:
+        phone_number:
+          type: string
+          title: Phone Number
+        password:
+          type: string
+          title: Password
+      type: object
+      required:
+      - phone_number
+      - password
+      title: LoginRequest
+    NewItemRequest:
+      properties:
+        item_name:
+          type: string
+          title: Item Name
+        course_category:
+          type: string
+          title: Course Category
+        sub_category:
+          type: string
+          title: Sub Category
+          default: ''
+        price:
+          type: number
+          title: Price
+          default: 0.0
+        is_mandatory:
+          type: boolean
+          title: Is Mandatory
+          default: false
+        is_available:
+          type: boolean
+          title: Is Available
+          default: true
+      type: object
+      required:
+      - item_name
+      - course_category
+      title: NewItemRequest
+    SignupRequest:
+      properties:
+        name:
+          type: string
+          title: Name
+        phone_number:
+          type: string
+          title: Phone Number
+        password:
+          type: string
+          title: Password
+      type: object
+      required:
+      - name
+      - phone_number
+      - password
+      title: SignupRequest
+    UpdateItemRequest:
+      properties:
+        item_name:
+          type: string
+          title: Item Name
+        course_category:
+          type: string
+          title: Course Category
+        sub_category:
+          type: string
+          title: Sub Category
+        price:
+          type: number
+          title: Price
+        is_mandatory:
+          type: boolean
+          title: Is Mandatory
+        is_available:
+          type: boolean
+          title: Is Available
+      type: object
+      title: UpdateItemRequest
+    UpdateMenuRequest:
+      properties:
+        total_bill_amount:
+          type: number
+          title: Total Bill Amount
+        menu_data:
+          type: object
+          title: Menu Data
+      type: object
+      required:
+      - total_bill_amount
+      - menu_data
+      title: UpdateMenuRequest
+    UpdateNameRequest:
+      properties:
+        new_name:
+          type: string
+          title: New Name
+      type: object
+      required:
+      - new_name
+      title: UpdateNameRequest
+    UpdateStatusRequest:
+      properties:
+        status:
+          $ref: '#/components/schemas/LeadStatus'
+      type: object
+      required:
+      - status
+      title: UpdateStatusRequest
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError
+  securitySchemes:
+    HTTPBearer:
+      type: http
+      scheme: bearer
