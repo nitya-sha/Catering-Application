@@ -811,6 +811,8 @@ async function confirmOrder() {
     : 'confirmed'
   if (!editOrderId.value) {
     try {
+      console.log('grandTotal at submission:', grandTotal.value)
+console.log('advanceAmount:', advanceAmount.value)
       await authFetch(`${API_BASE}/api/catering/submit-estimation`, {
   method:  'POST',
   body:    JSON.stringify({
@@ -826,13 +828,18 @@ editOrderId.value ? updateOrder(localId, payload) : addOrder(payload)
 // If admin is saving an existing backend order, update menu on backend too
 if (isAdmin && editOrderId.value && !String(editOrderId.value).startsWith('SR')) {
   try {
-    await authFetch(`${API_BASE}/api/catering/leads/${editOrderId.value}/menu`, {
-      method: 'PUT',
-      body: JSON.stringify({
-        total_bill_amount: grandTotal.value,
-        menu_data: { days: days.value }
-      })
-    })
+    const menuPayload = {
+  total_bill_amount: grandTotal.value,
+  menu_data: { days: days.value }
+}
+console.log('Sending menu update:', JSON.stringify(menuPayload))
+const menuRes = await authFetch(`${API_BASE}/api/catering/leads/${editOrderId.value}/menu`, {
+  method: 'PUT',
+  body: JSON.stringify(menuPayload)
+})
+console.log('Menu update response status:', menuRes?.status)
+const menuData = await menuRes?.json()
+console.log('Menu update response:', menuData)
   } catch (e) { console.warn('Menu update API unavailable', e) }
 }
 
