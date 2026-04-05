@@ -41,8 +41,18 @@
               {{ currentUser?.email }}
             </span>
           </div>
+          <button @click="showChangePassword = true"
+            class="flex items-center gap-1.5 text-xs text-[#7a1c2e] font-medium hover:underline mt-2">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
+            </svg>
+            Change Password
+          </button>
         </div>
       </div>
+
+      <!-- Tabs -->
 
       <!-- Tabs -->
       <div class="flex gap-1 mb-6 bg-white border border-[#e8ddd0] rounded-xl p-1 shadow-sm w-fit">
@@ -342,12 +352,59 @@
       </div>
 
     </div>
+    <!-- Change Password Popup -->
+    <div v-if="showChangePassword" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center px-4">
+      <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6">
+        <div class="flex items-center justify-between mb-5">
+          <h3 class="text-lg font-bold text-[#1a1a1a]" style="font-family: 'Georgia', serif;">Change Password</h3>
+          <button @click="showChangePassword = false; passwordError = ''; passwordSuccess = false"
+            class="w-8 h-8 flex items-center justify-center rounded-full hover:bg-[#f5f0e8]">
+            <svg class="w-5 h-5 text-[#777]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+        <div v-if="passwordSuccess"
+          class="mb-4 px-4 py-3 bg-green-50 border border-green-200 rounded-lg text-green-700 text-sm">
+          Password changed successfully!
+        </div>
+        <div v-if="passwordError"
+          class="mb-4 px-4 py-3 bg-red-50 border border-red-200 rounded-lg text-red-600 text-sm">
+          {{ passwordError }}
+        </div>
+        <div class="space-y-4">
+          <div>
+            <label class="block text-sm font-medium text-[#444] mb-1.5">Current Password</label>
+            <input v-model="passwordForm.current" type="password" placeholder="Enter current password"
+              class="w-full px-4 py-3 rounded-lg border border-[#ddd] bg-[#fafafa] text-sm
+                     focus:outline-none focus:border-[#7a1c2e]" />
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-[#444] mb-1.5">New Password</label>
+            <input v-model="passwordForm.newPass" type="password" placeholder="Min. 6 characters"
+              class="w-full px-4 py-3 rounded-lg border border-[#ddd] bg-[#fafafa] text-sm
+                     focus:outline-none focus:border-[#7a1c2e]" />
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-[#444] mb-1.5">Confirm New Password</label>
+            <input v-model="passwordForm.confirm" type="password" placeholder="Re-enter new password"
+              class="w-full px-4 py-3 rounded-lg border border-[#ddd] bg-[#fafafa] text-sm
+                     focus:outline-none focus:border-[#7a1c2e]" />
+          </div>
+          <button @click="handleChangePassword" :disabled="passwordLoading"
+            class="w-full py-3 bg-gradient-to-r from-[#7a1c2e] to-[#a52840] text-white font-semibold
+                   rounded-lg hover:shadow-md transition-all duration-200 text-sm disabled:opacity-60">
+            {{ passwordLoading ? 'Changing...' : 'Change Password' }}
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, reactive } from 'vue'
 import { useAuth } from '../composables/useAuth'
 import { useOrders } from '../composables/useOrders'
 import menuData from '../data/data.json'
@@ -380,6 +437,52 @@ const selectedDraft = ref(null)
 const orderToCancel = ref(null)
 const backendOrders = ref([])
 const loading       = ref(false)
+// ── Change password state ──
+const showChangePassword = ref(false)
+const passwordForm = reactive({ current: '', newPass: '', confirm: '' })
+const passwordError = ref('')
+const passwordSuccess = ref(false)
+const passwordLoading = ref(false)
+
+async function handleChangePassword() {
+  passwordError.value = ''
+  passwordSuccess.value = false
+  if (!passwordForm.current || !passwordForm.newPass || !passwordForm.confirm) {
+    passwordError.value = 'Please fill in all fields.'
+    return
+  }
+  if (passwordForm.newPass.length < 6) {
+    passwordError.value = 'New password must be at least 6 characters.'
+    return
+  }
+  if (passwordForm.newPass !== passwordForm.confirm) {
+    passwordError.value = 'New passwords do not match.'
+    return
+  }
+  passwordLoading.value = true
+  try {
+    const res = await authFetch(`${API_BASE}/api/auth/change-password`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        current_password: passwordForm.current,
+        new_password: passwordForm.newPass,
+      })
+    })
+    if (res && res.ok) {
+      passwordSuccess.value = true
+      passwordForm.current = ''
+      passwordForm.newPass = ''
+      passwordForm.confirm = ''
+    } else {
+      const data = await res.json()
+      passwordError.value = data.detail || 'Failed to change password.'
+    }
+  } catch (e) {
+    passwordError.value = 'Could not connect to server.'
+  } finally {
+    passwordLoading.value = false
+  }
+}
 
 // ── Fetch orders from backend ──
 onMounted(async () => {
