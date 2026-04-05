@@ -175,6 +175,15 @@
                         </svg>
                         Edit
                       </RouterLink>
+                      <!-- Delete button — only for catering orders -->
+                      <button v-if="req.type === 'Catering'" @click="deleteOrder(req)"
+                        class="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-red-500
+                               border border-red-200 rounded-lg hover:bg-red-50 transition-colors whitespace-nowrap">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                        </svg>
+                        Delete
+                      </button>
                     </div>
                   </td>
                 </tr>
@@ -281,6 +290,7 @@ const activeFilter   = ref('All')
 const activeTab      = ref('orders')
 const backendOrders  = ref([])
 const loading        = ref(false)
+const backendLoaded  = ref(false)
 
 const actionTabs = [
   { key: 'orders',    label: '📋 Orders'    },
@@ -296,7 +306,10 @@ onMounted(async () => {
     const res = await authFetch(`${API_BASE}/api/catering/admin/leads`)
     const data = await res.json()
     if (res.ok && data.data) {
-      backendOrders.value = data.data.map(o => ({
+  backendLoaded.value = true
+  backendOrders.value = data.data
+    .filter(o => o.status?.toLowerCase() !== 'cancelled')
+    .map(o => ({
         id:           o.id || o.lead_id,
         customer:     o.customer_name  || o.name || '',
         phone:        o.phone_number   || o.phone || '',
@@ -337,7 +350,7 @@ onMounted(async () => {
 
 // ── Use backend orders if available, else localStorage ─────
 const allOrders = computed(() =>
-  backendOrders.value.length > 0 ? backendOrders.value : orders.value
+  backendLoaded.value ? backendOrders.value : orders.value
 )
 
 // ── Stats ──────────────────────────────────────────────────
@@ -375,6 +388,53 @@ async function handleStatusUpdate(leadId, newStatus) {
   body: JSON.stringify({ status: backendStatus })
 })
     } catch (e) { console.warn('Status update API unavailable', e) }
+  }
+}
+async function deleteOrder(order) {
+  if (!confirm(`Are you sure you want to delete order #${order.id}? This cannot be undone.`)) return
+  
+  if (!String(order.id).startsWith('SR')) {
+    try {
+      const deleteRes = await authFetch(`${API_BASE}/api/catering/orders/${order.id}`, {
+  method: 'DELETE'
+})
+console.log('Delete status:', deleteRes?.status)
+const deleteData = await deleteRes?.json()
+console.log('Delete response:', deleteData)
+      // Refetch orders from backend to get updated list
+      const res = await authFetch(`${API_BASE}/api/catering/admin/leads`)
+      const data = await res.json()
+      if (res.ok && data.data) {
+        backendOrders.value = data.data
+          .filter(o => o.status?.toLowerCase() !== 'cancelled')
+          .map(o => ({
+            id:           o.id || o.lead_id,
+            customer:     o.customer_name  || o.name || '',
+            phone:        o.phone_number   || o.phone || '',
+            type:         'Catering',
+            functionType: o.function_name  || o.function_type || '',
+            items:        o.items          || o.function_name || '',
+            amount:       o.total_bill_amount || 0,
+            date:         o.created_at?.split('T')[0] || o.start_date || '',
+            startDate:    o.start_date     || o.dates_of_function?.[0] || '',
+            endDate:      o.end_date       || o.dates_of_function?.at(-1) || '',
+            status: (() => {
+              const s = o.status?.toLowerCase() || ''
+              if (s === 'new lead' || s === 'new_lead') return 'pending'
+              if (s === 'confirmed') return 'confirmed'
+              if (s === 'completed') return 'completed'
+              if (s === 'cancelled') return 'cancelled'
+              if (s === 'draft') return 'draft'
+              return 'pending'
+            })(),
+            days:    o.days || [],
+            guests:  o.guests || 0,
+          }))
+      }
+    } catch (e) { console.warn('Delete API unavailable', e) }
+  } else {
+    // localStorage order — just remove locally
+    backendOrders.value = backendOrders.value.filter(o => o.id !== order.id)
   }
 }
 const handleLogout = () => { logout(); router.push('/login') }
