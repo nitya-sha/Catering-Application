@@ -1,94 +1,203 @@
 {
   "menuData": {
     "Breakfast": {
-      "mainItems": [
-        { "id": "b1", "name": "Idli", "pricePerPlate": 20 },
-        { "id": "b2", "name": "Dosa", "pricePerPlate": 25 },
-        { "id": "b3", "name": "Vada", "pricePerPlate": 20 },
-        { "id": "b4", "name": "Puri", "pricePerPlate": 22 },
-        { "id": "b5", "name": "Upma", "pricePerPlate": 18 },
-        { "id": "b6", "name": "Pongal", "pricePerPlate": 20 },
-        { "id": "b7", "name": "Uthappam", "pricePerPlate": 25 },
-        { "id": "b8", "name": "Poha", "pricePerPlate": 15 },
-        { "id": "b9", "name": "Kesari", "pricePerPlate": 18 },
-        { "id": "b10", "name": "Bonda", "pricePerPlate": 20 }
+      "Sweet": [
+        { "id": "br_sw1", "name": "Kasi Halwa", "price": 0 },
+        { "id": "br_sw2", "name": "Rava Kesari", "price": 0 }
       ],
-      "accompaniments": [
-        { "id": "ba1", "name": "Coconut Chutney", "pricePerPlate": 5 },
-        { "id": "ba2", "name": "Sambar", "pricePerPlate": 8 },
-        { "id": "ba3", "name": "Molagai Podi", "pricePerPlate": 5 }
+      "Main": [
+        { "id": "br_m1", "name": "Idly", "price": 0 },
+        { "id": "br_m2", "name": "Dosa", "price": 0 },
+        { "id": "br_m3", "name": "Poori", "price": 0 },
+        { "id": "br_m4", "name": "Pongal", "price": 0 },
+        { "id": "br_m5", "name": "Idiyappam", "price": 0 },
+        { "id": "br_m6", "name": "Vadacurry", "price": 0 }
+      ],
+      "Vadai": [
+        { "id": "br_v1", "name": "Masala Vada", "price": 0 },
+        { "id": "br_v2", "name": "Medhu Vada", "price": 0 }
       ]
     },
     "Lunch": {
-      "mainItems": [
-        { "id": "l1", "name": "Veg Thali", "pricePerPlate": 120 },
-        { "id": "l2", "name": "Non-Veg Thali", "pricePerPlate": 180 },
-        { "id": "l3", "name": "Biryani", "pricePerPlate": 150 },
-        { "id": "l4", "name": "Pulao", "pricePerPlate": 100 },
-        { "id": "l5", "name": "Curd Rice", "pricePerPlate": 40 },
-        { "id": "l6", "name": "Rasam Rice", "pricePerPlate": 35 }
+      "Mandatory Items": [
+        { "id": "lu_ma1", "name": "Rice", "price": 0 },
+        { "id": "lu_ma2", "name": "Ghee", "price": 0 },
+        { "id": "lu_ma3", "name": "Paruppu", "price": 0 },
+        { "id": "lu_ma4", "name": "Vethalai Paaku", "price": 0 },
+        { "id": "lu_ma5", "name": "Vazhai Pazham Sakkara", "price": 0 }
       ],
-      "accompaniments": [
-        { "id": "la1", "name": "Papad", "pricePerPlate": 5 },
-        { "id": "la2", "name": "Pickle", "pricePerPlate": 5 },
-        { "id": "la3", "name": "Buttermilk", "pricePerPlate": 10 },
-        { "id": "la4", "name": "Raita", "pricePerPlate": 12 }
+      "Sambar": [
+        { "id": "lu_sa1", "name": "Paruppu Sambar", "price": 0 },
+        { "id": "lu_sa2", "name": "Mor Kuzhambu", "price": 0 },
+        { "id": "lu_sa3", "name": "Vatha Kuzhambu", "price": 0 },
+        { "id": "lu_sa4", "name": "Poosanikkai Sambar", "price": 0 }
+      ],
+      "Vegetables": [
+        { "id": "lu_ve1", "name": "Beans Paruppu Oosali", "price": 0 },
+        { "id": "lu_ve2", "name": "Urulai Kizhangu", "price": 0 },
+        { "id": "lu_ve3", "name": "Vazhakkai", "price": 0 },
+        { "id": "lu_ve4", "name": "National Poriyal (Cabbage, Carrot, Beans Mixed)", "price": 0 },
+        { "id": "lu_ve5", "name": "Kathirikkai", "price": 0 },
+        { "id": "lu_ve6", "name": "Others", "price": 0 }
+      ],
+      "Kootu / Aviyal": [
+        { "id": "lu_ko1", "name": "Poricha Kootu", "price": 0 },
+        { "id": "lu_ko2", "name": "Pulippu Kootu", "price": 0 },
+        { "id": "lu_ko3", "name": "Aviyal", "price": 0 }
+      ],
+      "Vadai": [
+        { "id": "lu_va1", "name": "Thayir Vada", "price": 0 },
+        { "id": "lu_va2", "name": "Aamai Vada", "price": 0 },
+        { "id": "lu_va3", "name": "Ulundha Vada", "price": 0 }
+      ],
+      "Rasam": [
+        { "id": "lu_ra1", "name": "Pineapple Rasam", "price": 0 },
+        { "id": "lu_ra2", "name": "Puli Rasam", "price": 0 }
+      ],
+      "Sweet": [
+        { "id": "lu_sw1", "name": "Badusha", "price": 0 },
+        { "id": "lu_sw2", "name": "Mysore Pak", "price": 0 },
+        { "id": "lu_sw3", "name": "Jaangiri", "price": 0 }
+      ],
+      "Kaaram": [
+        { "id": "lu_ka1", "name": "Boondhi", "price": 0 },
+        { "id": "lu_ka2", "name": "Karasev", "price": 0 },
+        { "id": "lu_ka3", "name": "Buttersev", "price": 0 },
+        { "id": "lu_ka4", "name": "Mixture", "price": 0 }
+      ],
+      "Payasam": [
+        { "id": "lu_pa1", "name": "Akaaaravadisal", "price": 0 },
+        { "id": "lu_pa2", "name": "Paal Payasam", "price": 0 },
+        { "id": "lu_pa3", "name": "Vethalai Payasam", "price": 0 },
+        { "id": "lu_pa4", "name": "Ilaaneer Payasam", "price": 0 }
+      ],
+      "Oorgai": [
+        { "id": "lu_oo1", "name": "Mango", "price": 0 },
+        { "id": "lu_oo2", "name": "Lemon", "price": 0 },
+        { "id": "lu_oo3", "name": "Narthangai", "price": 0 },
+        { "id": "lu_oo4", "name": "Aavakkai", "price": 0 }
+      ],
+      "Main": [
+        { "id": "lu_m1", "name": "Appalam", "price": 0 },
+        { "id": "lu_m2", "name": "Chips", "price": 0 },
+        { "id": "lu_m3", "name": "Puliyodharai", "price": 0 },
+        { "id": "lu_m4", "name": "Curd Rice / Curd", "price": 0 },
+        { "id": "lu_m5", "name": "Sambar Saadham", "price": 0 },
+        { "id": "lu_m6", "name": "Lemon Saadham", "price": 0 },
+        { "id": "lu_m7", "name": "Thengai Saadham", "price": 0 },
+        { "id": "lu_m8", "name": "Sarkara Pongal", "price": 0 }
       ]
     },
     "Tiffin": {
-      "mainItems": [
-        { "id": "t1", "name": "Samosa", "pricePerPlate": 15 },
-        { "id": "t2", "name": "Kachori", "pricePerPlate": 15 },
-        { "id": "t3", "name": "Bread Pakoda", "pricePerPlate": 18 },
-        { "id": "t4", "name": "Aloo Tikki", "pricePerPlate": 20 },
-        { "id": "t5", "name": "Dhokla", "pricePerPlate": 18 }
+      "Sweet": [
+        { "id": "ti_sw1", "name": "Pineapple Kesari", "price": 0 },
+        { "id": "ti_sw2", "name": "Rava Kesari", "price": 0 },
+        { "id": "ti_sw3", "name": "Ashoka Halwa", "price": 0 }
       ],
-      "accompaniments": [
-        { "id": "ta1", "name": "Green Chutney", "pricePerPlate": 5 },
-        { "id": "ta2", "name": "Tamarind Chutney", "pricePerPlate": 5 }
+      "Main": [
+        { "id": "ti_m1", "name": "Kichdy", "price": 0 },
+        { "id": "ti_m2", "name": "Sevai", "price": 0 },
+        { "id": "ti_m3", "name": "Bonda", "price": 0 },
+        { "id": "ti_m4", "name": "Bajji", "price": 0 }
       ]
     },
     "Dinner": {
-      "mainItems": [
-        { "id": "d1", "name": "Paneer Butter Masala", "pricePerPlate": 80 },
-        { "id": "d2", "name": "Dal Makhani", "pricePerPlate": 60 },
-        { "id": "d3", "name": "Chicken Curry", "pricePerPlate": 120 },
-        { "id": "d4", "name": "Mutton Curry", "pricePerPlate": 160 },
-        { "id": "d5", "name": "Naan / Roti", "pricePerPlate": 15 },
-        { "id": "d6", "name": "Jeera Rice", "pricePerPlate": 40 },
-        { "id": "d7", "name": "Gulab Jamun", "pricePerPlate": 25 },
-        { "id": "d8", "name": "Kheer", "pricePerPlate": 30 }
+      "Starters": [
+        { "id": "di_st1", "name": "Gobi 65", "price": 0 },
+        { "id": "di_st2", "name": "Mushroom 65", "price": 0 },
+        { "id": "di_st3", "name": "Panner 65", "price": 0 },
+        { "id": "di_st4", "name": "Veg Cutlet", "price": 0 },
+        { "id": "di_st5", "name": "Paneer Cutlet", "price": 0 },
+        { "id": "di_st6", "name": "Spring Roll", "price": 0 },
+        { "id": "di_st7", "name": "Babycorn Fry", "price": 0 }
       ],
-      "accompaniments": [
-        { "id": "da1", "name": "Salad", "pricePerPlate": 10 },
-        { "id": "da2", "name": "Papad", "pricePerPlate": 5 },
-        { "id": "da3", "name": "Pickle", "pricePerPlate": 5 }
+      "Soups": [
+        { "id": "di_so1", "name": "Vegetable Soup", "price": 0 },
+        { "id": "di_so2", "name": "Mushroom Soup", "price": 0 },
+        { "id": "di_so3", "name": "Sweet Corn Soup", "price": 0 },
+        { "id": "di_so4", "name": "Tomato Soup", "price": 0 }
+      ],
+      "Sweet": [
+        { "id": "di_sw1", "name": "Gulab Jamun", "price": 0 },
+        { "id": "di_sw2", "name": "Badusha", "price": 0 },
+        { "id": "di_sw3", "name": "Rasamalai", "price": 0 },
+        { "id": "di_sw4", "name": "Basundi", "price": 0 },
+        { "id": "di_sw5", "name": "Carrot Halwa", "price": 0 },
+        { "id": "di_sw6", "name": "Poli", "price": 0 }
+      ],
+      "Main Course": [
+        { "id": "di_mc1", "name": "Chapati & Gravy", "price": 0 },
+        { "id": "di_mc2", "name": "Naan & Gravy", "price": 0 },
+        { "id": "di_mc3", "name": "Parotta & Veg Saalna", "price": 0 },
+        { "id": "di_mc4", "name": "Fried Rice & Sauce", "price": 0 },
+        { "id": "di_mc5", "name": "Noodles & Sauce", "price": 0 },
+        { "id": "di_mc6", "name": "Biriyani & Raitha", "price": 0 },
+        { "id": "di_mc7", "name": "Pulao & Raitha", "price": 0 },
+        { "id": "di_mc8", "name": "Kuzhi Paniyaaram with Chutney & Sambar", "price": 0 },
+        { "id": "di_mc9", "name": "Adai Aviyal", "price": 0 },
+        { "id": "di_mc10", "name": "Idiyappam with White Kuruma", "price": 0 },
+        { "id": "di_mc11", "name": "Thayir Saadham & Mango Pickle", "price": 0 },
+        { "id": "di_mc12", "name": "Sambar Saadham", "price": 0 },
+        { "id": "di_mc13", "name": "Rasam Saadham", "price": 0 }
+      ],
+      "Gravy": [
+        { "id": "di_gr1", "name": "Paneer Butter Masala", "price": 0 },
+        { "id": "di_gr2", "name": "Mixed Veg Curry", "price": 0 },
+        { "id": "di_gr3", "name": "Manchurian (Gobi, Mushroom, Paneer)", "price": 0 },
+        { "id": "di_gr4", "name": "Dal", "price": 0 }
+      ],
+      "Sides": [
+        { "id": "di_si1", "name": "Urulai Kizhangu Kaara Curry", "price": 0 },
+        { "id": "di_si2", "name": "National Poriyal (Cabbage, Carrot, Beans Mixed)", "price": 0 },
+        { "id": "di_si3", "name": "Appalam / Fryums", "price": 0 },
+        { "id": "di_si4", "name": "Chips", "price": 0 }
+      ],
+      "Desserts": [
+        { "id": "di_de1", "name": "Badam Milk", "price": 0 }
       ]
     }
   },
   "addOnStalls": [
-    { "id": "s1", "name": "Ice Cream Stall", "price": 5000 },
-    { "id": "s2", "name": "Beeda Stall", "price": 3000 },
-    { "id": "s3", "name": "Chaat Stall", "price": 4000 },
-    { "id": "s4", "name": "Tea/Coffee Stall", "price": 2500 }
+    { "id": "st1", "name": "Ice Cream Stall", "price": 0 },
+    { "id": "st2", "name": "Beeda Stall", "price": 0 },
+    { "id": "st3", "name": "Chaat Stall", "price": 0 },
+    { "id": "st4", "name": "Tea / Coffee Stall", "price": 0 },
+    { "id": "st5", "name": "Juice Stall", "price": 0 }
+  ],
+  "seerBakshanam": [
+    { "id": "sb1", "name": "7 Round Kai Murukku", "price": 0 },
+    { "id": "sb2", "name": "Mullu Muruku", "price": 0 },
+    { "id": "sb3", "name": "Adhirasam", "price": 0 },
+    { "id": "sb4", "name": "Laddu", "price": 0 },
+    { "id": "sb5", "name": "Mysore Pak", "price": 0 },
+    { "id": "sb6", "name": "Thirattip Paal", "price": 0 },
+    { "id": "sb7", "name": "Ompudi", "price": 0 }
+  ],
+  "paruppu Thengai Koodu": [
+    { "id": "pk1", "name": "Manoharam", "price": 0 },
+    { "id": "pk2", "name": "Laddu", "price": 0 },
+    { "id": "pk3", "name": "Verkadalai", "price": 0 },
+    { "id": "pk4", "name": "Mundiri", "price": 0 }
   ],
   "outsourcedServices": [
-    { "id": "o1", "name": "Flower Decoration", "note": "Quoted separately" },
-    { "id": "o2", "name": "DJ / Music", "note": "Quoted separately" },
-    { "id": "o3", "name": "Priest Arrangement", "note": "Quoted separately" }
+    { "id": "os1", "name": "Flowers", "note": "Quoted separately" },
+    { "id": "os2", "name": "Kaasi Yaatra Things", "note": "Quoted separately" },
+    { "id": "os3", "name": "Vaathiyar", "note": "Quoted separately" },
+    { "id": "os4", "name": "DJ", "note": "Quoted separately" },
+    { "id": "os5", "name": "Music", "note": "Quoted separately" },
+    { "id": "os6", "name": "Nadaswaram", "note": "Quoted separately" }
   ],
   "functionTypes": [
     "Wedding",
-    "Ayush Homam",
-    "Upanayanam",
-    "Gruhapravesam",
+    "School Annual Days",
     "Corporate Programs",
-    "Birthday Party",
-    "Engagement",
-    "Reception",
-    "Seemantham",
-    "Sashtiapthapoorthi",
-    "Others"
+    "Poonal / Upanayanam - Sacred Thread Wearing Ceremony",
+    "Poochootal - Baby Shower 1",
+    "Seemandham -  Baby Shower 2",
+    "Sashtayabidapoorthy - 60th Birthday",
+    "Saadhabishegam -  80th birthday",
+    "Ayush Homam - 1st Birthday",
+    "Engagement"
   ],
   "orders": [
     {
@@ -125,7 +234,7 @@
       "phone": "+91 77665 54433",
       "type": "Catering",
       "functionType": "Corporate Programs",
-      "items": "Non-Veg Thali × 200, Buttermilk × 200",
+      "items": "Lunch Thali × 200",
       "guests": 200,
       "startDate": "2026-03-08",
       "endDate": "2026-03-08",
@@ -139,7 +248,7 @@
       "phone": "+91 66554 43322",
       "type": "Snack",
       "functionType": null,
-      "items": "Laddu 5kg, Kaju Katli 2kg",
+      "items": "Laddu 5kg, Mysore Pak 2kg",
       "guests": null,
       "startDate": "2026-02-18",
       "endDate": "2026-02-18",
@@ -153,7 +262,7 @@
       "phone": "+91 55443 32211",
       "type": "Catering",
       "functionType": "Engagement",
-      "items": "Veg Thali × 150, Puri × 150",
+      "items": "Lunch × 150, Dinner × 150",
       "guests": 150,
       "startDate": "2026-03-20",
       "endDate": "2026-03-21",

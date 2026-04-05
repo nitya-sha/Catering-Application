@@ -37,240 +37,110 @@
       <!-- Step Card -->
       <div class="bg-white rounded-2xl shadow-sm border border-[#e8ddd0] p-8">
 
-        <!-- STEP 1: Phone + OTP flow -->
+        <!-- STEP 1: Function Type + Date Range (merged) -->
         <div v-if="currentStep === 1">
+          <h2 class="text-xl font-bold text-[#1a1a1a] mb-6" style="font-family: 'Georgia', serif;">Select Function & Dates</h2>
+          <div class="space-y-5">
 
-          <!-- Sub-step A: Enter Phone -->
-          <div v-if="otpSubStep === 'phone'">
-            <h2 class="text-xl font-bold text-[#1a1a1a] mb-2" style="font-family: 'Georgia', serif;">Enter Your Phone Number</h2>
-            <p class="text-sm text-[#888] mb-6">We'll send you a one-time password (OTP) to verify your number.</p>
-            <div class="space-y-4">
-              <div>
-                <label class="block text-sm font-medium text-[#444] mb-1.5">Phone Number</label>
-                <input v-model="form.phone" type="tel" placeholder="e.g. +91 98765 43210"
-                  class="w-full px-4 py-3 rounded-lg border border-[#ddd] bg-[#fafafa] text-sm text-[#333]
-                         focus:outline-none focus:border-[#7a1c2e] focus:ring-2 focus:ring-[#7a1c2e]/10 transition-all" />
-              </div>
-              <p class="text-xs text-[#aaa]">
-                By continuing, you agree to our
-                <a href="#" class="text-[#7a1c2e] underline">Terms &amp; Conditions</a>.
-              </p>
-              <p v-if="stepError" class="text-red-500 text-sm">{{ stepError }}</p>
-              <button @click="sendOtp" :disabled="otpLoading"
-                class="w-full py-3 bg-gradient-to-r from-[#7a1c2e] to-[#a52840] text-white font-semibold
-                       rounded-lg hover:shadow-md transition-all duration-200 text-sm disabled:opacity-60 flex items-center justify-center gap-2">
-                <svg v-if="otpLoading" class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
-                  <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                  <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"></path>
-                </svg>
-                {{ otpLoading ? 'Sending OTP...' : 'Send OTP' }}
-              </button>
-            </div>
-          </div>
-
-          <!-- Sub-step B: Verify OTP -->
-          <div v-if="otpSubStep === 'verify'">
-            <h2 class="text-xl font-bold text-[#1a1a1a] mb-2" style="font-family: 'Georgia', serif;">Verify OTP</h2>
-            <p class="text-sm text-[#888] mb-1">OTP sent to <strong class="text-[#333]">{{ form.phone }}</strong></p>
-            <p class="text-xs text-[#aaa] mb-6">
-              (Demo: use <strong class="text-[#7a1c2e]">123456</strong> as OTP)
-            </p>
-            <div class="space-y-4">
-              <div class="flex gap-3 justify-center mb-2">
-                <input
-                  v-for="(_, i) in otpDigits" :key="i"
-                  :ref="el => otpRefs[i] = el"
-                  v-model="otpDigits[i]"
-                  @input="onOtpInput(i)"
-                  @keydown.backspace="onOtpBackspace(i)"
-                  type="text" inputmode="numeric" maxlength="1"
-                  :class="[
-                    'w-12 h-12 text-center text-xl font-bold rounded-lg border-2 transition-all duration-150 focus:outline-none',
-                    otpError ? 'border-red-400 bg-red-50' : 'border-[#ddd] bg-[#fafafa] focus:border-[#7a1c2e] focus:ring-2 focus:ring-[#7a1c2e]/10'
-                  ]" />
-              </div>
-              <p v-if="stepError" class="text-red-500 text-sm text-center">{{ stepError }}</p>
-              <button @click="verifyOtp" :disabled="otpLoading"
-                class="w-full py-3 bg-gradient-to-r from-[#7a1c2e] to-[#a52840] text-white font-semibold
-                       rounded-lg hover:shadow-md transition-all duration-200 text-sm disabled:opacity-60 flex items-center justify-center gap-2">
-                <svg v-if="otpLoading" class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
-                  <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                  <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"></path>
-                </svg>
-                {{ otpLoading ? 'Verifying...' : 'Verify OTP' }}
-              </button>
-              <button @click="otpSubStep = 'phone'; stepError = ''; otpDigits.fill('')"
-                class="w-full py-2 text-sm text-[#888] hover:text-[#555] transition-colors">
-                ← Change number
-              </button>
-              <p class="text-center text-xs text-[#aaa]">
-                Didn't receive?
-                <button v-if="resendTimer === 0" @click="sendOtp" class="text-[#7a1c2e] underline">Resend OTP</button>
-                <span v-else class="text-[#999]">Resend in {{ resendTimer }}s</span>
-              </p>
-            </div>
-          </div>
-
-          <!-- Sub-step C: New user — collect name -->
-          <div v-if="otpSubStep === 'newuser'">
-            <div class="flex items-center gap-3 mb-5">
-              <div class="w-10 h-10 rounded-full bg-green-100 flex items-center justify-center flex-shrink-0">
-                <svg class="w-5 h-5 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7" />
-                </svg>
-              </div>
-              <div>
-                <p class="text-sm font-semibold text-[#333]">Phone verified!</p>
-                <p class="text-xs text-[#888]">Looks like you're new here. Tell us your name to continue.</p>
-              </div>
-            </div>
-            <div class="space-y-4">
-              <div>
-                <label class="block text-sm font-medium text-[#444] mb-1.5">Full Name</label>
-                <input v-model="form.name" type="text" placeholder="e.g. Ravi Kumar"
-                  class="w-full px-4 py-3 rounded-lg border border-[#ddd] bg-[#fafafa] text-sm text-[#333]
-                         focus:outline-none focus:border-[#7a1c2e] focus:ring-2 focus:ring-[#7a1c2e]/10 transition-all" />
-              </div>
-              <p v-if="stepError" class="text-red-500 text-sm">{{ stepError }}</p>
-              <button @click="completeNewUser"
-                class="w-full py-3 bg-gradient-to-r from-[#7a1c2e] to-[#a52840] text-white font-semibold
-                       rounded-lg hover:shadow-md transition-all duration-200 text-sm">
-                Continue
-              </button>
-            </div>
-          </div>
-
-        </div>
-
-        <!-- STEP 2: Function Type -->
-        <div v-if="currentStep === 2">
-          <h2 class="text-xl font-bold text-[#1a1a1a] mb-6" style="font-family: 'Georgia', serif;">Select Function Type</h2>
-          <div class="space-y-4">
-            <div class="relative">
-              <select v-model="form.functionType"
-                class="w-full px-4 py-3 rounded-lg border border-[#ddd] bg-[#fafafa] text-sm text-[#333]
-                       focus:outline-none focus:border-[#7a1c2e] appearance-none cursor-pointer">
-                <option value="" disabled>Choose function type</option>
-                <option v-for="fn in functionsList" :key="fn.id"
-                  :value="fn.function_name"
-                  @click="form.functionId = fn.id">
-                  {{ fn.function_name }}
-                </option>
-              </select>
-              <svg class="w-4 h-4 text-[#aaa] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-              </svg>
-            </div>
-            <p v-if="stepError" class="text-red-500 text-sm">{{ stepError }}</p>
-            <button @click="nextStep"
-              class="w-full py-3 bg-gradient-to-r from-[#7a1c2e] to-[#a52840] text-white font-semibold
-                     rounded-lg hover:shadow-md transition-all duration-200 text-sm">
-              Continue
-            </button>
-          </div>
-        </div>
-
-        <!-- STEP 3: Date Range -->
-        <div v-if="currentStep === 3">
-          <h2 class="text-xl font-bold text-[#1a1a1a] mb-6" style="font-family: 'Georgia', serif;">Select Date Range</h2>
-          <div class="space-y-4">
+            <!-- Function Type -->
             <div>
-              <label class="block text-sm font-medium text-[#444] mb-1.5">Start Date</label>
+              <label class="block text-sm font-medium text-[#444] mb-1.5">Function Type</label>
               <div class="relative">
-                <svg class="w-4 h-4 text-[#aaa] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                <select v-model="form.functionType" @change="onFunctionChange"
+                  class="w-full px-4 py-3 rounded-lg border border-[#ddd] bg-[#fafafa] text-sm text-[#333]
+                         focus:outline-none focus:border-[#7a1c2e] appearance-none cursor-pointer">
+                  <option value="" disabled>Choose function type</option>
+                  <option v-for="fn in functionsList" :key="fn.id" :value="fn.function_name">
+                    {{ fn.function_name }}
+                  </option>
+                </select>
+                <svg class="w-4 h-4 text-[#aaa] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
                   fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                    d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
                 </svg>
-                <input v-model="form.startDate" type="date"
-                  class="w-full pl-10 pr-4 py-3 rounded-lg border border-[#ddd] bg-[#fafafa] text-sm text-[#333]
-                         focus:outline-none focus:border-[#7a1c2e]" />
               </div>
             </div>
-            <div>
-              <label class="block text-sm font-medium text-[#444] mb-1.5">End Date</label>
-              <div class="relative">
-                <svg class="w-4 h-4 text-[#aaa] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                  fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                    d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                </svg>
-                <input v-model="form.endDate" type="date"
-                  class="w-full pl-10 pr-4 py-3 rounded-lg border border-[#ddd] bg-[#fafafa] text-sm text-[#333]
-                         focus:outline-none focus:border-[#7a1c2e]" />
+
+            <!-- Date Range -->
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-sm font-medium text-[#444] mb-1.5">Start Date</label>
+                <div class="relative">
+                  <svg class="w-4 h-4 text-[#aaa] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                    fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                      d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                  </svg>
+                  <input v-model="form.startDate" type="date"
+                    class="w-full pl-10 pr-3 py-3 rounded-lg border border-[#ddd] bg-[#fafafa] text-sm text-[#333]
+                           focus:outline-none focus:border-[#7a1c2e]" />
+                </div>
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-[#444] mb-1.5">End Date</label>
+                <div class="relative">
+                  <svg class="w-4 h-4 text-[#aaa] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                    fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                      d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                  </svg>
+                  <input v-model="form.endDate" type="date"
+                    class="w-full pl-10 pr-3 py-3 rounded-lg border border-[#ddd] bg-[#fafafa] text-sm text-[#333]
+                           focus:outline-none focus:border-[#7a1c2e]" />
+                </div>
               </div>
             </div>
+
+            <!-- Auto-calculated days -->
             <div v-if="form.startDate && form.endDate"
               class="bg-[#f9f5f0] border border-[#e8ddd0] rounded-lg px-4 py-3 flex items-center justify-between">
               <span class="text-sm text-[#555]">Number of Days</span>
               <span class="text-sm font-bold text-[#7a1c2e]">{{ calculatedDays }} day{{ calculatedDays !== 1 ? 's' : '' }}</span>
             </div>
+
             <p v-if="stepError" class="text-red-500 text-sm">{{ stepError }}</p>
-            <button @click="nextStep"
+            <button @click="nextStep" :disabled="stepLoading"
               class="w-full py-3 bg-gradient-to-r from-[#7a1c2e] to-[#a52840] text-white font-semibold
-                     rounded-lg hover:shadow-md transition-all duration-200 text-sm">
-              Check Availability
+                     rounded-lg hover:shadow-md transition-all duration-200 text-sm disabled:opacity-60
+                     flex items-center justify-center gap-2">
+              <svg v-if="stepLoading" class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"></path>
+              </svg>
+              {{ stepLoading ? 'Checking availability...' : 'Check Availability' }}
             </button>
           </div>
         </div>
 
-        <!-- STEP 4: Availability -->
-<div v-if="currentStep === 4" class="text-center py-4">
+        <!-- STEP 2: Availability (only shown when NOT available) -->
+        <div v-if="currentStep === 2" class="text-center py-4">
+          <div v-if="inquiryWarning">
+            <div class="w-16 h-16 rounded-full bg-amber-100 flex items-center justify-center mx-auto mb-5">
+              <svg class="w-8 h-8 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"
+                  d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+              </svg>
+            </div>
+            <h2 class="text-2xl font-bold text-[#1a1a1a] mb-3" style="font-family: 'Georgia', serif;">Unavailable for Online Booking</h2>
+            <p class="text-[#777] text-sm mb-6">{{ inquiryWarning }}</p>
+            <a href="tel:+919876543210"
+              class="inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-[#7a1c2e] to-[#a52840]
+                     text-white font-semibold rounded-lg hover:shadow-md transition-all duration-200 text-sm mb-3">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                  d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
+              </svg>
+              Call Sri Caterers
+            </a>
+            <br/>
+            <button @click="currentStep = 1" class="text-sm text-[#888] hover:text-[#555] transition-colors mt-2">
+              ← Try different dates
+            </button>
+          </div>
+        </div>
 
-  <!-- Not Available — within 15 days or warning from backend -->
-  <div v-if="inquiryWarning">
-    <div class="w-16 h-16 rounded-full bg-amber-100 flex items-center justify-center mx-auto mb-5">
-      <svg class="w-8 h-8 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"
-          d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
-      </svg>
-    </div>
-    <h2 class="text-2xl font-bold text-[#1a1a1a] mb-3" style="font-family: 'Georgia', serif;">
-      Unavailable for Online Booking
-    </h2>
-    <p class="text-[#777] text-sm mb-6">{{ inquiryWarning }}</p>
-    <a href="tel:+919876543210"
-      class="inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-[#7a1c2e] to-[#a52840]
-             text-white font-semibold rounded-lg hover:shadow-md transition-all duration-200 text-sm mb-3">
-      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-          d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
-      </svg>
-      Call Sri Caterers
-    </a>
-    <br/>
-    <button @click="currentStep = 3"
-      class="text-sm text-[#888] hover:text-[#555] transition-colors mt-2">
-      ← Try different dates
-    </button>
-  </div>
-
-  <!-- Available -->
-  <div v-else>
-    <div class="w-16 h-16 rounded-full bg-[#fdf3dc] flex items-center justify-center mx-auto mb-5">
-      <svg class="w-8 h-8 text-[#c47a1e]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7" />
-      </svg>
-    </div>
-    <h2 class="text-2xl font-bold text-[#1a1a1a] mb-2" style="font-family: 'Georgia', serif;">We're Available!</h2>
-    <p class="text-[#777] text-sm mb-2">
-      Great news — we can serve your <strong class="text-[#1a1a1a]">{{ form.functionType }}</strong> on your selected date(s).
-    </p>
-    <p class="text-[#777] text-sm mb-8">
-      You have <strong class="text-[#1a1a1a]">{{ calculatedDays }} day{{ calculatedDays !== 1 ? 's' : '' }}</strong> to plan.
-    </p>
-    <button @click="nextStep"
-      class="px-8 py-3 bg-gradient-to-r from-[#7a1c2e] to-[#a52840] text-white font-semibold
-             rounded-lg hover:shadow-md transition-all duration-200 text-sm">
-      Customize Your Menu
-    </button>
-  </div>
-
-</div>
-
-        <!-- STEP 5: Customize Menu — Day-wise -->
-        <div v-if="currentStep === 5">
+        <!-- STEP 3: Customize Menu -->
+        <div v-if="currentStep === 3">
           <div class="flex items-start justify-between mb-6">
             <h2 class="text-xl font-bold text-[#1a1a1a]" style="font-family: 'Georgia', serif;">Customize Your Menu</h2>
             <div class="text-right">
@@ -296,14 +166,12 @@
               <div>
                 <label class="block text-xs font-medium text-[#444] mb-1">Day Name <span class="text-[#aaa]">(optional)</span></label>
                 <input v-model="days[activeDay].name" type="text" placeholder="e.g. Haldi, Sangeet"
-                  class="w-full px-3 py-2 rounded-lg border border-[#ddd] bg-white text-sm text-[#333]
-                         focus:outline-none focus:border-[#7a1c2e]" />
+                  class="w-full px-3 py-2 rounded-lg border border-[#ddd] bg-white text-sm focus:outline-none focus:border-[#7a1c2e]" />
               </div>
               <div>
                 <label class="block text-xs font-medium text-[#444] mb-1">Guests for this day</label>
                 <input v-model.number="days[activeDay].guests" type="number" placeholder="e.g. 100" min="1"
-                  class="w-full px-3 py-2 rounded-lg border border-[#ddd] bg-white text-sm text-[#333]
-                         focus:outline-none focus:border-[#7a1c2e]" />
+                  class="w-full px-3 py-2 rounded-lg border border-[#ddd] bg-white text-sm focus:outline-none focus:border-[#7a1c2e]" />
               </div>
             </div>
           </div>
@@ -317,41 +185,18 @@
             </button>
           </div>
 
-          <!-- Main Items -->
-          <div class="mb-5">
-            <h3 class="text-sm font-semibold text-[#444] uppercase tracking-wide mb-3">Main Items</h3>
+          <!-- Sub-category sections (replaces old Main Items + Accompaniments) -->
+          <div v-for="(items, subCategory) in currentMealData" :key="subCategory" class="mb-5">
+            <h3 class="text-sm font-semibold text-[#444] uppercase tracking-wide mb-3">{{ subCategory }}</h3>
             <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
-              <label v-for="item in currentMealData.mainItems" :key="item.id"
+              <label v-for="item in items" :key="item.id"
                 :class="isDayMealSelected(item.id) ? 'border-[#7a1c2e] bg-[#fdf8f5]' : 'border-[#e0d8d0] bg-white'"
-                class="flex items-center gap-2 px-3 py-2.5 rounded-lg border cursor-pointer
-                       hover:border-[#7a1c2e]/50 transition-all duration-150">
+                class="flex items-center gap-2 px-3 py-2.5 rounded-lg border cursor-pointer hover:border-[#7a1c2e]/50 transition-all">
                 <input type="checkbox" :value="item.id" v-model="days[activeDay].selectedItems[activeMeal]"
                   class="accent-[#7a1c2e] w-4 h-4 flex-shrink-0" />
                 <span class="text-[#333] text-xs">{{ item.name }}</span>
               </label>
             </div>
-          </div>
-
-          <!-- Accompaniments -->
-          <div class="mb-5">
-            <h3 class="text-sm font-semibold text-[#444] uppercase tracking-wide mb-3">Accompaniments</h3>
-            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
-              <label v-for="item in currentMealData.accompaniments" :key="item.id"
-                :class="isDayMealSelected(item.id) ? 'border-[#7a1c2e] bg-[#fdf8f5]' : 'border-[#e0d8d0] bg-white'"
-                class="flex items-center gap-2 px-3 py-2.5 rounded-lg border cursor-pointer
-                       hover:border-[#7a1c2e]/50 transition-all duration-150">
-                <input type="checkbox" :value="item.id" v-model="days[activeDay].selectedItems[activeMeal]"
-                  class="accent-[#7a1c2e] w-4 h-4 flex-shrink-0" />
-                <span class="text-[#333] text-xs">{{ item.name }}</span>
-              </label>
-            </div>
-          </div>
-
-          <!-- Day Cost Breakdown -->
-          <div v-if="dayMealSubtotal > 0" class="bg-[#f9f5f0] border border-[#e8ddd0] rounded-lg p-4 mb-5">
-            <p class="text-sm font-semibold text-[#333] mb-1">{{ activeMeal }} — {{ days[activeDay].name || `Day ${activeDay + 1}` }}</p>
-            <p class="text-xs text-[#777]">Per plate: ₹{{ dayPerPlate }} × {{ days[activeDay].guests || 0 }} guests</p>
-            <p class="text-sm font-bold text-[#7a1c2e] mt-1">Subtotal: ₹{{ dayMealSubtotal.toLocaleString('en-IN') }}</p>
           </div>
 
           <!-- Add-on Stalls -->
@@ -360,13 +205,14 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <label v-for="stall in menuData.addOnStalls" :key="stall.id"
                 :class="selectedStalls.includes(stall.id) ? 'border-[#7a1c2e] bg-[#fdf8f5]' : 'border-[#e0d8d0] bg-white'"
-                class="flex items-center justify-between px-3 py-2.5 rounded-lg border cursor-pointer
-                       hover:border-[#7a1c2e]/50 transition-all duration-150">
+                class="flex items-center justify-between px-3 py-2.5 rounded-lg border cursor-pointer hover:border-[#7a1c2e]/50 transition-all">
                 <div class="flex items-center gap-2">
                   <input type="checkbox" :value="stall.id" v-model="selectedStalls" class="accent-[#7a1c2e] w-4 h-4" />
                   <span class="text-xs text-[#333]">{{ stall.name }}</span>
                 </div>
-                <span class="text-xs font-semibold text-[#7a1c2e]">₹{{ stall.price.toLocaleString('en-IN') }}</span>
+                <span class="text-xs font-semibold text-[#7a1c2e]">
+                  {{ stall.price > 0 ? '₹' + stall.price.toLocaleString('en-IN') : 'Included' }}
+                </span>
               </label>
             </div>
           </div>
@@ -396,8 +242,7 @@
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <label v-for="svc in menuData.outsourcedServices" :key="svc.id"
                 :class="selectedServices.includes(svc.id) ? 'border-[#7a1c2e] bg-[#fdf8f5]' : 'border-[#e0d8d0] bg-white'"
-                class="flex items-start gap-2 px-3 py-2.5 rounded-lg border cursor-pointer
-                       hover:border-[#7a1c2e]/50 transition-all duration-150">
+                class="flex items-start gap-2 px-3 py-2.5 rounded-lg border cursor-pointer hover:border-[#7a1c2e]/50 transition-all">
                 <input type="checkbox" :value="svc.id" v-model="selectedServices" class="accent-[#7a1c2e] w-4 h-4 mt-0.5" />
                 <div>
                   <p class="text-xs font-medium text-[#333]">{{ svc.name }}</p>
@@ -410,12 +255,12 @@
           <button @click="goToReview"
             class="w-full py-3.5 bg-gradient-to-r from-[#7a1c2e] to-[#a52840] text-white font-semibold
                    rounded-lg hover:shadow-lg transition-all duration-200 text-sm tracking-wide">
-            Review &amp; Confirm — ₹{{ grandTotal.toLocaleString('en-IN') }}
+            Review &amp; Confirm
           </button>
         </div>
 
-        <!-- STEP 6: Review & Confirmation -->
-        <div v-if="currentStep === 6 && !orderPlaced">
+        <!-- STEP 4: Review & Confirmation -->
+        <div v-if="currentStep === 4 && !orderPlaced">
           <h2 class="text-xl font-bold text-[#1a1a1a] mb-1" style="font-family: 'Georgia', serif;">Review Your Order</h2>
           <p class="text-sm text-[#888] mb-6">Please review your details before confirming.</p>
 
@@ -454,8 +299,7 @@
             </div>
           </div>
 
-          <!-- Hide advance section when admin is editing -->
-          <div v-if="!(isAdmin && editOrderId)"
+          <div v-if="!(isAdmin && editOrderId) && !editOrderId"
             class="bg-[#7a1c2e]/5 border border-[#7a1c2e]/20 rounded-xl p-5 mb-6">
             <p class="text-sm font-semibold text-[#7a1c2e] mb-1">Advance Payment (20%)</p>
             <p class="text-2xl font-bold text-[#7a1c2e]" style="font-family: 'Georgia', serif;">
@@ -465,7 +309,6 @@
           </div>
 
           <div class="space-y-3">
-            <!-- Admin editing → Save Changes only -->
             <button v-if="isAdmin && editOrderId" @click="confirmOrder"
               class="w-full py-3.5 bg-gradient-to-r from-[#7a1c2e] to-[#a52840] text-white font-semibold
                      rounded-lg hover:shadow-lg transition-all duration-200 text-sm flex items-center justify-center gap-2">
@@ -474,27 +317,32 @@
               </svg>
               Save Changes
             </button>
-
-            <!-- Customer → original two buttons -->
-            <template v-else>
-              <button @click="confirmOrder"
-                class="w-full py-3.5 bg-gradient-to-r from-[#7a1c2e] to-[#a52840] text-white font-semibold
-                       rounded-lg hover:shadow-lg transition-all duration-200 text-sm flex items-center justify-center gap-2">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
-                </svg>
-                Confirm &amp; Pay Advance ₹{{ advanceAmount.toLocaleString('en-IN') }}
-              </button>
-              <button @click="saveDraft"
-                class="w-full py-3 border-2 border-[#ddd] text-[#555] font-semibold rounded-lg
-                       hover:bg-[#f9f5f0] transition-all duration-200 text-sm">
-                Save as Draft — Decide Later
-              </button>
-            </template>
+            <template v-else-if="editOrderId">
+  <button @click="saveDraft"
+    class="w-full py-3 border-2 border-[#ddd] text-[#555] font-semibold rounded-lg
+           hover:bg-[#f9f5f0] transition-all duration-200 text-sm">
+    Save Changes
+  </button>
+</template>
+<template v-else>
+  <button @click="confirmOrder"
+    class="w-full py-3.5 bg-gradient-to-r from-[#7a1c2e] to-[#a52840] text-white font-semibold
+           rounded-lg hover:shadow-lg transition-all duration-200 text-sm flex items-center justify-center gap-2">
+    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+    </svg>
+    Confirm &amp; Pay Advance ₹{{ advanceAmount.toLocaleString('en-IN') }}
+  </button>
+  <button @click="saveDraft"
+    class="w-full py-3 border-2 border-[#ddd] text-[#555] font-semibold rounded-lg
+           hover:bg-[#f9f5f0] transition-all duration-200 text-sm">
+    Save as Draft — Decide Later
+  </button>
+</template>
           </div>
         </div>
 
-        <!-- ORDER PLACED / DRAFT SAVED / ADMIN SAVED -->
+        <!-- ORDER PLACED / DRAFT SAVED -->
         <div v-if="orderPlaced" class="text-center py-6">
           <div class="w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-5 text-3xl"
             :class="isAdmin && editOrderId ? 'bg-blue-50' : isDraft ? 'bg-[#f5f0e8]' : 'bg-[#fdf3dc]'">
@@ -504,19 +352,17 @@
             {{ isAdmin && editOrderId ? 'Changes Saved!' : isDraft ? 'Draft Saved!' : 'Order Confirmed!' }}
           </h2>
           <p class="text-[#777] text-sm mb-1">
-            {{ isAdmin && editOrderId
-              ? 'The order has been updated successfully.'
-              : isDraft ? 'Your estimate has been saved as a draft.'
-              : 'Your order has been placed successfully.' }}
+            {{ isAdmin && editOrderId ? 'The order has been updated successfully.'
+               : isDraft ? 'Your estimate has been saved as a draft.'
+               : 'Your order has been placed successfully.' }}
           </p>
           <p v-if="!isDraft && !(isAdmin && editOrderId)" class="text-[#777] text-sm mb-1">
             Advance paid: <strong class="text-[#7a1c2e]">₹{{ advanceAmount.toLocaleString('en-IN') }}</strong>
           </p>
           <p class="text-[#999] text-sm mb-8">
-            {{ isAdmin && editOrderId
-              ? 'The customer will see the updated menu in their orders.'
-              : isDraft ? 'You can complete your order anytime from My Orders.'
-              : `Our team will contact you at ${form.phone} shortly.` }}
+            {{ isAdmin && editOrderId ? 'The customer will see the updated menu in their orders.'
+               : isDraft ? 'You can complete your order anytime from My Orders.'
+               : `Our team will contact you at ${form.phone} shortly.` }}
           </p>
           <div class="flex flex-col sm:flex-row gap-3 justify-center">
             <RouterLink :to="isAdmin ? '/admin/dashboard' : '/my-orders'"
@@ -533,38 +379,59 @@
       </div>
     </div>
   </div>
-</template>
 
+  <!-- ── FUNCTION REMARKS POPUP ── -->
+  <div v-if="remarksPopup.show" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center px-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6">
+      <div class="flex items-start justify-between mb-4">
+        <h3 class="text-lg font-bold text-[#1a1a1a]" style="font-family: 'Georgia', serif;">
+          {{ remarksPopup.functionName }}
+        </h3>
+        <button @click="remarksPopup.show = false" class="text-[#aaa] hover:text-[#555] ml-3 flex-shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <p class="text-sm text-[#666] leading-relaxed mb-6 whitespace-pre-line">{{ remarksPopup.remarks }}</p>
+      <button @click="remarksPopup.show = false"
+        class="w-full py-2.5 bg-gradient-to-r from-[#7a1c2e] to-[#a52840] text-white font-semibold
+               rounded-lg text-sm hover:shadow-md transition-all">
+        Got it, select my dates
+      </button>
+    </div>
+  </div>
+</template>
 <script setup>
 import { ref, computed, reactive, watch, onMounted, nextTick } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import menuData from '../data/data.json'
 import { useOrders } from '../composables/useOrders'
+import { useAuth } from '../composables/useAuth'
 
-const route = useRoute()
+const route  = useRoute()
+const router = useRouter()
 const { addOrder, orders, updateOrder } = useOrders()
+const { currentUser, isAdmin: isAdminFn, isLoggedIn, authFetch } = useAuth()
 
-const API_BASE  = 'http://127.0.0.1:8000'
-const USERS_KEY = 'sricaterers_users'
+const API_BASE = 'http://127.0.0.1:8000'
 
 const isAdmin = (() => {
-  if (localStorage.getItem('adminAuth')) return true
-  try { return JSON.parse(localStorage.getItem('sricaterers_session') || '{}').role === 'admin' }
+  try { return JSON.parse(localStorage.getItem('sricaterers_session') || '{}').role?.toLowerCase() === 'admin' }
   catch { return false }
 })()
 
 const steps = [
-  { key: 'contact',      label: 'Contact'      },
-  { key: 'function',     label: 'Function'     },
-  { key: 'dates',        label: 'Dates & Days' },
-  { key: 'availability', label: 'Availability' },
-  { key: 'customize',    label: 'Customize'    },
-  { key: 'confirm',      label: 'Confirm'      },
+  { key: 'function',     label: 'Function & Date' },
+  { key: 'availability', label: 'Availability'    },
+  { key: 'customize',    label: 'Customize'       },
+  { key: 'confirm',      label: 'Confirm'         },
 ]
 
 const meals        = ['Breakfast', 'Lunch', 'Tiffin', 'Dinner']
 const currentStep  = ref(1)
 const stepError    = ref('')
+const stepLoading  = ref(false)
 const orderPlaced  = ref(false)
 const isDraft      = ref(false)
 const activeMeal   = ref('Breakfast')
@@ -575,17 +442,12 @@ const selectedServices = ref([])
 const editOrderId  = ref(null)
 
 // ── API state ──────────────────────────────────────────────
-const functionsList = ref([])   // from GET /api/catering/functions
-const leadId        = ref(null) // from POST /api/catering/inquiry
+const functionsList  = ref([])
+const leadId         = ref(null)
 const inquiryWarning = ref(null)
-// ── OTP state ──────────────────────────────────────────────
-const otpSubStep  = ref('phone')
-const otpLoading  = ref(false)
-const otpError    = ref(false)
-const otpDigits   = ref(['', '', '', '', '', ''])
-const otpRefs     = ref([])
-const resendTimer = ref(0)
-let resendInterval = null
+
+// ── Remarks popup ──────────────────────────────────────────
+const remarksPopup = reactive({ show: false, functionName: '', remarks: '' })
 
 const form = reactive({
   name: '', phone: '', functionType: '', functionId: null, startDate: '', endDate: '',
@@ -593,29 +455,88 @@ const form = reactive({
 
 // ── On mount ───────────────────────────────────────────────
 onMounted(async () => {
-  // 1. Load function types from backend
+  // Redirect to login if not logged in
+  if (!isLoggedIn()) {
+    router.push('/login')
+    return
+  }
+
+  // Pre-fill name and phone from session
+  const session = JSON.parse(localStorage.getItem('sricaterers_session') || '{}')
+  form.name  = session.name  || ''
+  form.phone = session.phone || ''
+
+  // Load function types from backend
   try {
-    const res  = await fetch(`${API_BASE}/api/catering/functions`)
+    const res = await authFetch(`${API_BASE}/api/catering/functions`)
     const data = await res.json()
     functionsList.value = data.data || []
   } catch {
-    // Fallback to data.json if backend unreachable
-    functionsList.value = (menuData.functionTypes || []).map((name, i) => ({
-      id: i + 1, function_name: name
-    }))
+    functionsList.value = (menuData.functionTypes || []).map((name, i) => ({ id: i + 1, function_name: name }))
   }
 
-  // 2. Edit mode — prefill form if ?edit=orderId in URL
+  // Edit mode
   const editId = route.query.edit
   if (!editId) return
 
-  const order = orders.value.find(o => o.id === editId)
-  if (!order) return
+  let order = orders.value.find(o => String(o.id) === String(editId))
 
-  const sessionRaw = localStorage.getItem('sricaterers_session')
-  const session    = sessionRaw ? JSON.parse(sessionRaw) : {}
-  const adminEdit  = session.role === 'admin' || !!localStorage.getItem('adminAuth')
-  if (!adminEdit && order.status !== 'pending' && order.status !== 'draft') return
+  // If not in localStorage, fetch from backend
+  if (!order) {
+    try {
+      if (isAdmin) {
+        // Admin: fetch from admin leads
+        const res = await authFetch(`${API_BASE}/api/catering/admin/leads`)
+        const data = await res.json()
+        if (res.ok && data.data) {
+          const found = data.data.find(o => String(o.id) === String(editId) || String(o.lead_id) === String(editId))
+          if (found) {
+            order = {
+              id:           found.id || found.lead_id,
+              customer:     found.customer_name  || '',
+              phone:        found.phone          || found.phone_number || '',
+              functionType: found.function_type  || found.function_name || '',
+              startDate:    found.start_date     || found.dates_of_function?.[0] || '',
+              endDate:      found.end_date       || found.dates_of_function?.at(-1) || '',
+              days:         found.days           || [],
+              guests:       found.guests         || 0,
+              status: (() => {
+                const s = found.status?.toLowerCase() || ''
+                if (s === 'new lead' || s === 'new_lead') return 'pending'
+                if (s === 'confirmed') return 'confirmed'
+                if (s === 'completed') return 'completed'
+                if (s === 'cancelled') return 'cancelled'
+                if (s === 'draft') return 'draft'
+                return 'pending'
+              })(),
+            }
+          }
+        }
+      } else {
+        // Customer: fetch from my-orders
+        const res = await authFetch(`${API_BASE}/api/catering/my-orders`)
+        const data = await res.json()
+        if (res.ok && data.data) {
+          const found = data.data.find(o => String(o.id) === String(editId) || String(o.lead_id) === String(editId))
+          if (found) {
+            order = {
+              id:           found.id || found.lead_id,
+              customer:     found.customer_name || '',
+              phone:        found.phone         || found.phone_number || '',
+              functionType: found.function_type || found.function_name || '',
+              startDate:    found.start_date    || '',
+              endDate:      found.end_date      || '',
+              days:         found.days          || [],
+              guests:       found.guests        || 0,
+              status:       found.status?.toLowerCase() || 'pending',
+            }
+          }
+        }
+      }
+    } catch (e) { console.warn('Could not fetch order from backend', e) }
+  }
+
+  if (!order) return
 
   editOrderId.value = editId
   isRestoring.value = true
@@ -625,6 +546,17 @@ onMounted(async () => {
   form.functionType = order.functionType || ''
   form.startDate    = order.startDate    || ''
   form.endDate      = order.endDate      || ''
+
+  // Try to get days from localStorage if backend doesn't have them
+  if (!order.days || order.days.length === 0) {
+    const localOrder = orders.value.find(o =>
+      String(o.id) === String(editId) ||
+      (o.phone?.replace(/\s+/g, '') === order.phone?.replace(/\s+/g, '') &&
+       o.functionType === order.functionType &&
+       o.startDate === order.startDate)
+    )
+    if (localOrder?.days) order.days = localOrder.days
+  }
 
   if (order.days && order.days.length > 0) {
     days.value = order.days.map(d => ({
@@ -637,108 +569,25 @@ onMounted(async () => {
         Dinner:    [...(d.selectedItems?.Dinner    || [])],
       },
     }))
+  } else {
+    days.value = [{ name: '', guests: order.guests || null, selectedItems: { Breakfast: [], Lunch: [], Tiffin: [], Dinner: [] } }]
   }
 
   await nextTick()
   isRestoring.value = false
-  currentStep.value = 5
+  currentStep.value = 3
 })
-
-// ── OTP — real backend calls ───────────────────────────────
-function startResendTimer() {
-  resendTimer.value = 30
-  clearInterval(resendInterval)
-  resendInterval = setInterval(() => {
-    resendTimer.value--
-    if (resendTimer.value <= 0) clearInterval(resendInterval)
-  }, 1000)
-}
-
-async function sendOtp() {
-  stepError.value = ''
-  if (!form.phone.trim()) { stepError.value = 'Please enter your phone number.'; return }
-  otpLoading.value = true
-  otpDigits.value  = ['', '', '', '', '', '']
-  otpError.value   = false
-  try {
-    const res = await fetch(`${API_BASE}/api/auth/login`, {
-      method:  'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body:    JSON.stringify({ phone_number: form.phone }),
-    })
-    if (!res.ok) throw new Error('Failed')
-    otpSubStep.value = 'verify'
-    startResendTimer()
-    setTimeout(() => otpRefs.value[0]?.focus(), 100)
-  } catch {
-    stepError.value = 'Could not send OTP. Please try again.'
-  } finally {
-    otpLoading.value = false
-  }
-}
-
-function onOtpInput(i) {
-  otpError.value  = false
-  stepError.value = ''
-  if (otpDigits.value[i] && i < 5) setTimeout(() => otpRefs.value[i + 1]?.focus(), 10)
-  if (otpDigits.value.every(d => d !== '')) verifyOtp()
-}
-
-function onOtpBackspace(i) {
-  if (!otpDigits.value[i] && i > 0) {
-    otpDigits.value[i - 1] = ''
-    setTimeout(() => otpRefs.value[i - 1]?.focus(), 10)
-  }
-}
-
-async function verifyOtp() {
-  const entered = otpDigits.value.join('')
-  if (entered.length < 6) { stepError.value = 'Please enter the 6-digit OTP.'; return }
-  otpLoading.value = true
-  stepError.value  = ''
-  try {
-    const res = await fetch(`${API_BASE}/api/auth/verify-otp`, {
-      method:  'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body:    JSON.stringify({ phone_number: form.phone, otp: entered }),
-    })
-    if (!res.ok) {
-      otpError.value  = true
-      stepError.value = 'Incorrect OTP. Please try again.'
-      otpDigits.value = ['', '', '', '', '', '']
-      setTimeout(() => otpRefs.value[0]?.focus(), 100)
-      return
+// ── Function selection — show remarks popup ────────────────
+function onFunctionChange() {
+  const match = functionsList.value.find(f => f.function_name === form.functionType)
+  if (match) {
+    form.functionId = match.id
+    if (match.remarks) {
+      remarksPopup.functionName = match.function_name
+      remarksPopup.remarks      = match.remarks
+      remarksPopup.show         = true
     }
-    // Check if existing user in localStorage
-    const users      = JSON.parse(localStorage.getItem(USERS_KEY) || '[]')
-    const cleanPhone = form.phone.replace(/\s+/g, '')
-    const existing   = users.find(u => u.phone.replace(/\s+/g, '') === cleanPhone)
-    if (existing) {
-      form.name = existing.name
-      currentStep.value = 2
-    } else {
-      otpSubStep.value = 'newuser'
-    }
-  } catch {
-    stepError.value = 'Verification failed. Please try again.'
-  } finally {
-    otpLoading.value = false
   }
-}
-
-async function completeNewUser() {
-  if (!form.name.trim()) { stepError.value = 'Please enter your full name.'; return }
-  try {
-    await fetch(`${API_BASE}/api/auth/update-profile`, {
-      method:  'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body:    JSON.stringify({ phone_number: form.phone, name: form.name }),
-    })
-  } catch { /* continue even if fails */ }
-  const users = JSON.parse(localStorage.getItem(USERS_KEY) || '[]')
-  users.push({ name: form.name, phone: form.phone })
-  localStorage.setItem(USERS_KEY, JSON.stringify(users))
-  currentStep.value = 2
 }
 
 // ── Days ───────────────────────────────────────────────────
@@ -765,13 +614,16 @@ watch(calculatedDays, (n) => {
 })
 
 // ── Menu helpers ───────────────────────────────────────────
-const currentMealData = computed(() => menuData.menuData[activeMeal.value])
+const currentMealData = computed(() => menuData.menuData?.[activeMeal.value] || {})
 
 const allMealItems = computed(() => {
   const all = {}
   meals.forEach(meal => {
-    const data = menuData.menuData[meal]
-    ;[...data.mainItems, ...data.accompaniments].forEach(item => { all[item.id] = item })
+    const mealData = menuData.menuData?.[meal]
+    if (!mealData) return
+    Object.values(mealData).forEach(items => {
+      if (Array.isArray(items)) items.forEach(item => { all[item.id] = item })
+    })
   })
   return all
 })
@@ -785,7 +637,7 @@ const dayPerPlate = computed(() => {
   if (!day) return 0
   return (day.selectedItems[activeMeal.value] || [])
     .map(id => allMealItems.value[id]).filter(Boolean)
-    .reduce((sum, item) => sum + item.pricePerPlate, 0)
+    .reduce((sum, item) => sum + (item.price || 0), 0)
 })
 
 const dayMealSubtotal = computed(() =>
@@ -798,7 +650,7 @@ function dayTotal(dayIndex) {
   return meals.reduce((sum, meal) => {
     const pp = (day.selectedItems[meal] || [])
       .map(id => allMealItems.value[id]).filter(Boolean)
-      .reduce((s, item) => s + item.pricePerPlate, 0)
+      .reduce((s, item) => s + (item.price || 0), 0)
     return sum + pp * (day.guests || 0)
   }, 0)
 }
@@ -827,43 +679,53 @@ function getDateRange() {
 
 async function nextStep() {
   stepError.value = ''
-  if (currentStep.value === 2) {
+  if (currentStep.value === 1) {
     if (!form.functionType) { stepError.value = 'Please select a function type.'; return }
-    // Store functionId from selected function
-    const match = functionsList.value.find(f => f.function_name === form.functionType)
-    if (match) form.functionId = match.id
-  }
-  if (currentStep.value === 3) {
-    if (!form.startDate || !form.endDate) {
-      stepError.value = 'Please fill in both start and end dates.'; return
-    }
-    // Call inquiry API to check availability and get lead_id
+    if (!form.startDate || !form.endDate) { stepError.value = 'Please select both start and end dates.'; return }
+
+    stepLoading.value = true
     try {
-      const res  = await fetch(`${API_BASE}/api/catering/inquiry`, {
-        method:  'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify({
-          phone_number:      form.phone,
-          function_id:       form.functionId,
-          dates_of_function: getDateRange(),
-        }),
-      })
+      const res = await authFetch(`${API_BASE}/api/catering/inquiry`, {
+  method: 'POST',
+  body: JSON.stringify({
+    phone_number:      form.phone,
+    function_id:       form.functionId,
+    dates_of_function: getDateRange(),
+  }),
+})
       const data = await res.json()
 if (data.status === 'warning') {
   inquiryWarning.value = data.message
   leadId.value = null
+  // Only go to availability step to show the "not available" message
+  currentStep.value++
+  return
 } else {
   inquiryWarning.value = null
   leadId.value = data.lead_id ?? data.data?.lead_id ?? null
+  // Skip availability step, go directly to customize
+  goToCustomize()
+  return
 }
     } catch {
       console.warn('Inquiry API unavailable, continuing offline')
+      inquiryWarning.value = null
+    } finally {
+      stepLoading.value = false
     }
   }
   currentStep.value++
 }
 
-function goToReview() { currentStep.value = 6 }
+function goToReview() { currentStep.value = 4 }
+
+function goToCustomize() {
+  if (days.value.length === 0) {
+    const count = Math.min(calculatedDays.value, 10)
+    for (let i = 0; i < count; i++) days.value.push(createDay())
+  }
+  currentStep.value = 3
+}
 
 // ── Payload builder ────────────────────────────────────────
 function buildItemsSummary() {
@@ -884,10 +746,7 @@ function buildPayload(status) {
     phone:        form.phone,
     functionType: form.functionType,
     items:        buildItemsSummary(),
-    days:         days.value.map(d => ({
-      name: d.name, guests: d.guests,
-      selectedItems: { ...d.selectedItems },
-    })),
+    days:         days.value.map(d => ({ name: d.name, guests: d.guests, selectedItems: { ...d.selectedItems } })),
     guests:       days.value.reduce((sum, d) => sum + (d.guests || 0), 0),
     startDate:    form.startDate,
     endDate:      form.endDate,
@@ -899,47 +758,55 @@ function buildPayload(status) {
 
 // ── Save actions ───────────────────────────────────────────
 async function confirmOrder() {
+  // Find order in localStorage by backend ID or by phone+function match
+  const localOrder = orders.value.find(o => 
+    String(o.id) === String(editOrderId.value) ||
+    (o.phone?.replace(/\s+/g, '') === form.phone?.replace(/\s+/g, '') &&
+     o.functionType === form.functionType &&
+     o.startDate === form.startDate)
+  )
+  const localId = localOrder?.id || editOrderId.value
   const status = (isAdmin && editOrderId.value)
-    ? orders.value.find(o => o.id === editOrderId.value)?.status || 'confirmed'
+    ? localOrder?.status || 'confirmed'
     : 'confirmed'
   if (!editOrderId.value) {
     try {
-      await fetch(`${API_BASE}/api/catering/submit-estimation`, {
-        method:  'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify({
-          lead_id:           leadId.value,
-          total_bill_amount: grandTotal.value,
-          menu_data:         { days: days.value },
-          payment_made:      true,
-          amount_paid:       advanceAmount.value,
-        }),
-      })
-    } catch { console.warn('Submit API unavailable, saving locally') }
+      await authFetch(`${API_BASE}/api/catering/submit-estimation`, {
+  method:  'POST',
+  body:    JSON.stringify({
+    lead_id: leadId.value, total_bill_amount: grandTotal.value,
+    menu_data: { days: days.value }, payment_made: true, amount_paid: advanceAmount.value,
+  }),
+})
+    } catch { console.warn('Submit API unavailable') }
   }
   const payload = buildPayload(status)
-  editOrderId.value ? updateOrder(editOrderId.value, payload) : addOrder(payload)
+  editOrderId.value ? updateOrder(localId, payload) : addOrder(payload)
   isDraft.value = false; orderPlaced.value = true
 }
 
 async function saveDraft() {
+  const localOrder = orders.value.find(o => 
+    String(o.id) === String(editOrderId.value) ||
+    (o.phone?.replace(/\s+/g, '') === form.phone?.replace(/\s+/g, '') &&
+     o.functionType === form.functionType &&
+     o.startDate === form.startDate)
+  )
+  const localId = localOrder?.id || editOrderId.value
+
   if (!editOrderId.value) {
     try {
-      await fetch(`${API_BASE}/api/catering/submit-estimation`, {
-        method:  'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify({
-          lead_id:           leadId.value,
-          total_bill_amount: grandTotal.value,
-          menu_data:         { days: days.value },
-          payment_made:      false,
-          amount_paid:       0,
+      await authFetch(`${API_BASE}/api/catering/submit-estimation`, {
+        method: 'POST',
+        body: JSON.stringify({
+          lead_id: leadId.value, total_bill_amount: grandTotal.value,
+          menu_data: { days: days.value }, payment_made: false, amount_paid: 0,
         }),
       })
-    } catch { console.warn('Submit API unavailable, saving locally') }
+    } catch { console.warn('Submit API unavailable') }
   }
   const payload = buildPayload('draft')
-  editOrderId.value ? updateOrder(editOrderId.value, payload) : addOrder(payload)
+  editOrderId.value ? updateOrder(localId, payload) : addOrder(payload)
   isDraft.value = true; orderPlaced.value = true
 }
 
@@ -947,10 +814,11 @@ function resetForm() {
   Object.assign(form, { name: '', phone: '', functionType: '', functionId: null, startDate: '', endDate: '' })
   days.value = []; selectedStalls.value = []; selectedServices.value = []
   seerCount.value = ''; activeDay.value = 0; activeMeal.value = 'Breakfast'
-  currentStep.value = 1; otpSubStep.value = 'phone'
-  otpDigits.value = ['', '', '', '', '', '']; otpError.value = false
-  orderPlaced.value = false; isDraft.value = false
-  editOrderId.value = null; leadId.value = null
-  inquiryWarning.value = null
+  currentStep.value = 1; orderPlaced.value = false; isDraft.value = false
+  editOrderId.value = null; leadId.value = null; inquiryWarning.value = null
+  // Re-fill from session
+  const session = JSON.parse(localStorage.getItem('sricaterers_session') || '{}')
+  form.name  = session.name  || ''
+  form.phone = session.phone || ''
 }
 </script>
