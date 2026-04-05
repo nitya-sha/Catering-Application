@@ -2,9 +2,7 @@ from fastapi import FastAPI
 from routers import auth, catering  # Added the catering router here
 from fastapi.middleware.cors import CORSMiddleware  # <-- Import this
 
-# Initialize the application
 app = FastAPI(title="Sri Caterers Command Center API")
-
 
 # ==========================================
 # CORS CONFIGURATION (Open the gates for testing)
@@ -19,8 +17,12 @@ app.add_middleware(
 
 # Register our routers
 app.include_router(auth.router)
-app.include_router(catering.router)  # Plugged the new URLs into the app
+app.include_router(catering.router)
 
 @app.get("/")
 def home():
     return {"message": "Welcome to the Sri Caterers API"}
+
+import uvicorn
+if __name__ == "__main__":
+    uvicorn.run("main:app", host="127.0.0.1", port=8000, reload=True)
