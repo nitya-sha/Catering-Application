@@ -222,7 +222,10 @@
 
           <!-- Add-on Stalls -->
           <div class="mb-5">
-            <h3 class="text-sm font-semibold text-[#444] uppercase tracking-wide mb-3">Add-on Stalls</h3>
+            <h3 class="text-sm font-semibold text-[#444] uppercase tracking-wide mb-3">
+  Add-on Stalls 
+  <span class="text-[#aaa] font-normal normal-case">(Quoted separately — not included in estimate)</span>
+</h3>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <label v-for="stall in menuData.addOnStalls" :key="stall.id"
                 :class="selectedStalls.includes(stall.id) ? 'border-[#7a1c2e] bg-[#fdf8f5]' : 'border-[#e0d8d0] bg-white'"
@@ -319,6 +322,20 @@
               <span class="font-bold text-[#1a1a1a]">₹{{ grandTotal.toLocaleString('en-IN') }}</span>
             </div>
           </div>
+          <template v-if="selectedStalls.length > 0 || selectedServices.length > 0">
+  <div class="h-px bg-[#e8ddd0]"></div>
+  <p class="text-xs font-semibold text-[#888] uppercase tracking-wide">
+    Additional Services <span class="normal-case font-normal">(Quoted Separately)</span>
+  </p>
+  <div v-for="stallId in selectedStalls" :key="stallId" class="flex justify-between text-sm">
+    <span class="text-[#777]">{{ menuData.addOnStalls.find(s => s.id === stallId)?.name }}</span>
+    <span class="text-xs text-[#aaa] self-center">Price on request</span>
+  </div>
+  <div v-for="svcId in selectedServices" :key="svcId" class="flex justify-between text-sm">
+    <span class="text-[#777]">{{ menuData.outsourcedServices.find(s => s.id === svcId)?.name }}</span>
+    <span class="text-xs text-[#aaa] self-center">Price on request</span>
+  </div>
+</template>
 
           <div v-if="!(isAdmin && editOrderId) && !editOrderId"
             class="bg-[#7a1c2e]/5 border border-[#7a1c2e]/20 rounded-xl p-5 mb-6">
@@ -695,15 +712,9 @@ function dayTotal(dayIndex) {
   }, 0)
 }
 
-const grandTotal = computed(() => {
-  let total = days.value.reduce((sum, _, i) => sum + dayTotal(i), 0)
-  selectedStalls.value.forEach(id => {
-    const stall = menuData.addOnStalls.find(s => s.id === id)
-    if (stall) total += stall.price
-  })
-  return total
-})
-
+const grandTotal = computed(() =>
+  days.value.reduce((sum, _, i) => sum + dayTotal(i), 0)
+)
 const advanceAmount   = computed(() => Math.round(grandTotal.value * 0.2))
 const remainingAmount = computed(() => grandTotal.value - advanceAmount.value)
 
