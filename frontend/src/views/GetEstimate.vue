@@ -781,8 +781,22 @@ async function confirmOrder() {
     } catch { console.warn('Submit API unavailable') }
   }
   const payload = buildPayload(status)
-  editOrderId.value ? updateOrder(localId, payload) : addOrder(payload)
-  isDraft.value = false; orderPlaced.value = true
+editOrderId.value ? updateOrder(localId, payload) : addOrder(payload)
+
+// If admin is saving an existing backend order, update menu on backend too
+if (isAdmin && editOrderId.value && !String(editOrderId.value).startsWith('SR')) {
+  try {
+    await authFetch(`${API_BASE}/api/catering/leads/${editOrderId.value}/menu`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        total_bill_amount: grandTotal.value,
+        menu_data: { days: days.value }
+      })
+    })
+  } catch (e) { console.warn('Menu update API unavailable', e) }
+}
+
+isDraft.value = false; orderPlaced.value = true
 }
 
 async function saveDraft() {
