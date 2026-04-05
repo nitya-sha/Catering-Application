@@ -83,8 +83,10 @@ def fetch_functions():
 @router.post("/inquiry", dependencies=[Depends(verify_token)])
 def submit_inquiry(request: InquiryRequest):
     """
-    API Endpoint to check multi-date availability, generate a lead, 
-    and fetch the pre-configured menu for the requested function.
+    API Endpoint to check multi-date availability, generate a lead, and fetch the pre-configured menu. 
+    Fulfills User Story 1 (Online Catering Cost Estimation) by returning the data required for instant frontend 
+    cost calculation, and Partially fulfills User Story 13 (Walk-in Order Confirmation) by allowing staff to 
+    digitally initiate an order for an in-person customer.
     """
     result = process_function_inquiry(
         phone_number=request.phone_number,
@@ -110,8 +112,9 @@ def submit_inquiry(request: InquiryRequest):
 @router.post("/submit-estimation", dependencies=[Depends(verify_token)])
 def submit_estimation(request: EstimationRequest):
     """
-    API Endpoint to convert a Lead into an Order, save the Version 1 menu 
-    (including headcount, dates, address), and log payments.
+    API Endpoint to convert a Lead into an official Order. Fulfills User Story 1 (Online Catering Cost Estimation) by 
+    permanently recording the finalized budget and menu. Fulfills User Story 5 (Menu Change Version Control) by establishing 
+    'Version 1' of the menu history, and Partially fulfills User Story 13 for confirming physical walk-in bookings.
     """
     # INTERCEPTOR: Inline Validation -> 400 Bad Request
     if request.payment_made and request.amount_paid <= 0:
@@ -140,8 +143,10 @@ def submit_estimation(request: EstimationRequest):
 @router.get("/admin/leads", dependencies=[Depends(require_admin)])
 def fetch_admin_dashboard_leads():
     """
-    API Endpoint for the Admin Dashboard.
-    LOCKED: Only users with a valid Admin token can access this.
+    API Endpoint to retrieve all inquiries and orders for the Admin Dashboard. 
+    Fulfills User Story 4 (Centralized Lead Tracking) by providing a single digital source of truth for 
+    all customer follow-ups, and Fulfills User Story 6 (Event Load Visibility) by exposing start and end dates 
+    to help planners organize kitchen logistics and manpower.
     """
     result = get_all_admin_leads()
     
@@ -171,8 +176,10 @@ def fetch_user_orders(current_user: dict = Depends(verify_token)):
 @router.put("/leads/{lead_id}/status", dependencies=[Depends(require_admin)])
 def update_status(lead_id: int, request: UpdateStatusRequest):
     """
-    API Endpoint for Admins to update the pipeline status of an order.
-    LOCKED: Only users with a valid Admin token can access this.
+    API Endpoint for Admins to manually update the pipeline status of a specific order. 
+    Fulfills User Story 4 (Centralized Lead Tracking) by allowing the team to accurately 
+    track the lifecycle of an enquiry (e.g., from 'New Lead' to 'Confirmed' or 'Lost') so no 
+    potential customer is missed.
     """
     status_string = request.status.value
     result = update_lead_status(lead_id, status_string)
@@ -189,9 +196,9 @@ def update_status(lead_id: int, request: UpdateStatusRequest):
 @router.put("/leads/{lead_id}/menu", dependencies=[Depends(require_admin)])
 def update_menu(lead_id: int, request: UpdateMenuRequest):
     """
-    API Endpoint for Admins to edit a customer's menu and update the total cost.
-    This creates a new version history record in the database.
-    LOCKED: Only users with a valid Admin token can access this.
+    API Endpoint for Admins to edit a customer's menu and dynamically update the total bill. 
+    Fulfills User Story 5 (Menu Change Version Control) by automatically incrementing the version number (Version 2, 3, etc.) 
+    instead of overwriting data, avoiding confusion and last-minute preparation errors.
     """
     # INTERCEPTOR: Inline Validation -> 400 Bad Request
     if request.total_bill_amount < 0:
