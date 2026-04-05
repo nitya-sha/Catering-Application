@@ -316,14 +316,17 @@ onMounted(async () => {
         type:         'Catering',
         functionType: o.function_name  || o.function_type || '',
         items:        o.items          || o.function_name || '',
-        amount:       o.total_amount || 0,
+        amount:      o.total_estimate || o.total_amount || o.total_bill_amount || 0,
+amountPaid:  o.amount_paid || 0,
+paymentMade: o.payment_made || false,
         date:         o.created_at?.split('T')[0] || o.start_date || '',
         startDate:    o.start_date     || o.dates_of_function?.[0] || '',
         endDate:      o.end_date       || o.dates_of_function?.at(-1) || '',
         status: (() => {
   const s = o.status?.toLowerCase() || ''
   if (s === 'new lead' || s === 'new_lead') return 'pending'
-  if (s === 'confirmed') return 'confirmed'
+if (s === 'estimation submitted') return o.payment_made ? 'confirmed' : 'draft'
+if (s === 'confirmed') return 'confirmed'
   if (s === 'completed') return 'completed'
   if (s === 'cancelled') return 'cancelled'
   if (s === 'draft') return 'draft'
@@ -415,14 +418,17 @@ console.log('Delete response:', deleteData)
             type:         'Catering',
             functionType: o.function_name  || o.function_type || '',
             items:        o.items          || o.function_name || '',
-            amount:       o.total_bill_amount || 0,
+            amount:      o.total_estimate || o.total_amount || o.total_bill_amount || 0,
+amountPaid:  o.amount_paid || 0,
+paymentMade: o.payment_made || false,
             date:         o.created_at?.split('T')[0] || o.start_date || '',
             startDate:    o.start_date     || o.dates_of_function?.[0] || '',
             endDate:      o.end_date       || o.dates_of_function?.at(-1) || '',
             status: (() => {
               const s = o.status?.toLowerCase() || ''
               if (s === 'new lead' || s === 'new_lead') return 'pending'
-              if (s === 'confirmed') return 'confirmed'
+if (s === 'estimation submitted') return o.payment_made ? 'confirmed' : 'draft'
+if (s === 'confirmed') return 'confirmed'
               if (s === 'completed') return 'completed'
               if (s === 'cancelled') return 'cancelled'
               if (s === 'draft') return 'draft'
