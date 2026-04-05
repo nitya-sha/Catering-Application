@@ -198,6 +198,27 @@
               </label>
             </div>
           </div>
+            <!-- Meal Price Breakdown -->
+          <div class="bg-[#f9f5f0] border border-[#e8ddd0] rounded-lg p-4 mb-5">
+            <p class="text-xs font-semibold text-[#555] uppercase tracking-wide mb-3">Price Breakdown — {{ days[activeDay].name || `Day ${activeDay + 1}` }}</p>
+            <div class="space-y-2">
+              <div v-for="meal in meals" :key="meal" class="flex items-center justify-between text-xs">
+                <div class="flex items-center gap-2">
+                  <span :class="activeMeal === meal ? 'text-[#7a1c2e] font-semibold' : 'text-[#777]'">{{ meal }}</span>
+                  <span class="text-[#aaa]">({{ (days[activeDay].selectedItems[meal] || []).length }} items)</span>
+                </div>
+                <span :class="activeMeal === meal ? 'text-[#7a1c2e] font-bold' : 'text-[#555]'">
+                  ₹{{ calcMealPrice(meal, days[activeDay].selectedItems[meal] || []) }}/head
+                  × {{ days[activeDay].guests || 0 }}
+                  = ₹{{ (calcMealPrice(meal, days[activeDay].selectedItems[meal] || []) * (days[activeDay].guests || 0)).toLocaleString('en-IN') }}
+                </span>
+              </div>
+            </div>
+            <div class="border-t border-[#e8ddd0] mt-3 pt-3 flex justify-between">
+              <span class="text-sm font-semibold text-[#333]">Day Total</span>
+              <span class="text-sm font-bold text-[#7a1c2e]">₹{{ dayTotal(activeDay).toLocaleString('en-IN') }}</span>
+            </div>
+          </div>
 
           <!-- Add-on Stalls -->
           <div class="mb-5">
@@ -632,12 +653,33 @@ function isDayMealSelected(id) {
   return days.value[activeDay.value]?.selectedItems[activeMeal.value]?.includes(id) || false
 }
 
+function calcMealPrice(meal, selectedIds) {
+  const count = selectedIds.length
+  if (count === 0) return 0
+
+  if (meal === 'Breakfast') {
+    if (count <= 5) return 200
+    const hasPongal = selectedIds.some(id => allMealItems.value[id]?.name === 'Pongal')
+    let price = 200
+    if (hasPongal) {
+      price += 50
+      const otherExtras = count - 5 - 1
+      if (otherExtras > 0) price += otherExtras * 30
+    } else {
+      price += (count - 5) * 30
+    }
+    return price
+  }
+  if (meal === 'Lunch')   return count <= 19 ? 400 : 400 + (count - 19) * 25
+  if (meal === 'Tiffin')  return count <= 4  ? 125 : 125 + (count - 4)  * 20
+  if (meal === 'Dinner')  return count <= 19 ? 550 : 550 + (count - 19) * 30
+  return 0
+}
+
 const dayPerPlate = computed(() => {
   const day = days.value[activeDay.value]
   if (!day) return 0
-  return (day.selectedItems[activeMeal.value] || [])
-    .map(id => allMealItems.value[id]).filter(Boolean)
-    .reduce((sum, item) => sum + (item.price || 0), 0)
+  return calcMealPrice(activeMeal.value, day.selectedItems[activeMeal.value] || [])
 })
 
 const dayMealSubtotal = computed(() =>
@@ -648,9 +690,7 @@ function dayTotal(dayIndex) {
   const day = days.value[dayIndex]
   if (!day) return 0
   return meals.reduce((sum, meal) => {
-    const pp = (day.selectedItems[meal] || [])
-      .map(id => allMealItems.value[id]).filter(Boolean)
-      .reduce((s, item) => s + (item.price || 0), 0)
+    const pp = calcMealPrice(meal, day.selectedItems[meal] || [])
     return sum + pp * (day.guests || 0)
   }, 0)
 }
