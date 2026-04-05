@@ -1,9 +1,8 @@
 from pydantic import BaseModel
+from fastapi import APIRouter, Depends, HTTPException, status
 from services.auth_service import create_new_user, authenticate_user, update_user_name, change_user_password
-from services.auth_service import update_user_profile
-from security import create_access_token
-from fastapi import APIRouter, Depends
-from security import require_admin, verify_token
+from security import create_access_token, verify_token
+
 # Create a router to group all auth-related endpoints together
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
 
@@ -29,14 +28,20 @@ def signup(request: SignupRequest):
     # Call the service layer to create the user
     result = create_new_user(request.name, request.phone_number, request.password)
     
+    # INTERCEPTOR: If user already exists, throw a 400 Bad Request
+    if result["status"] == "error":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, 
+            detail=result["message"]
+        )
+    
     # If successful, immediately log them in by generating a token
-    if result["status"] == "success":
-        token_data = {
-            "phone_number": request.phone_number,
-            "role": result["role"]
-        }
-        result["access_token"] = create_access_token(token_data)
-        result["token_type"] = "bearer"
+    token_data = {
+        "phone_number": request.phone_number,
+        "role": result["role"]
+    }
+    result["access_token"] = create_access_token(token_data)
+    result["token_type"] = "bearer"
         
     return result
 
@@ -46,47 +51,82 @@ def login(request: LoginRequest):
     # Call the service layer to check credentials
     result = authenticate_user(request.phone_number, request.password)
     
+    # INTERCEPTOR: If bad credentials or user not found, throw 401 Unauthorized
+    if result["status"] == "error":
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, 
+            detail=result["message"]
+        )
+    
     # If credentials are correct, generate the token
-    if result["status"] == "success":
-        token_data = {
-            "phone_number": request.phone_number,
-            "role": result["role"]
-        }
-        result["access_token"] = create_access_token(token_data)
-        result["token_type"] = "bearer"
+    token_data = {
+        "phone_number": request.phone_number,
+        "role": result["role"]
+    }
+    result["access_token"] = create_access_token(token_data)
+    result["token_type"] = "bearer"
         
     return result
 
 @router.put("/update-profile")
 def update_profile(request: UpdateNameRequest, current_user: dict = Depends(verify_token)):
     """API Endpoint to update the user's name. Requires valid JWT."""
-    
     # We extract the phone number directly from the verified token
     phone_number = current_user.get("phone_number")
     
+    # INTERCEPTOR: Inline validation error -> 400 Bad Request
     if not request.new_name.strip():
-        return {"status": "error", "message": "Name cannot be empty."}
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, 
+            detail="Name cannot be empty."
+        )
         
     result = update_user_name(phone_number, request.new_name)
+    
+    # INTERCEPTOR: Catch any service-level errors just in case
+    if result["status"] == "error":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=result["message"]
+        )
+        
     return result
 
 @router.put("/change-password")
 def change_password(request: ChangePasswordRequest, current_user: dict = Depends(verify_token)):
     """API Endpoint to securely change a password. Requires valid JWT."""
-    
     phone_number = current_user.get("phone_number")
     
-    # Basic validation
+    # INTERCEPTOR: Inline validation errors -> 400 Bad Request
     if request.current_password == request.new_password:
-        return {"status": "error", "message": "New password must be different from the old one."}
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, 
+            detail="New password must be different from the old one."
+        )
         
     if len(request.new_password) < 6:
-        return {"status": "error", "message": "New password must be at least 6 characters long."}
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, 
+            detail="New password must be at least 6 characters long."
+        )
 
     result = change_user_password(
         phone_number=phone_number, 
         current_password=request.current_password, 
         new_password=request.new_password
     )
+    
+    # INTERCEPTOR: Catch incorrect password or missing user
+    if result["status"] == "error":
+        if "incorrect" in result["message"].lower():
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED, 
+                detail=result["message"]
+            )
+        else:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND, 
+                detail=result["message"]
+            )
+            
     return result
-

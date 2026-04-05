@@ -163,7 +163,7 @@ def submit_catering_estimation(
 ) -> dict:
     """
     Creates the official Catering Order, saves the Version 1 Menu, 
-    and logs the initial payment if applicable.
+    and logs the initial payment if applicable. Updates lead to 'Confirmed' if paid.
     """
     conn = get_db_connection()
     cur = conn.cursor()
@@ -198,19 +198,20 @@ def submit_catering_estimation(
             VALUES (?, 1, ?, ?)
         """, (order_id, menu_json_string, current_timestamp))
         
-        # 4. Handle Payment Details (if payment was made)
+        # 4 & 5. Handle Payment Details AND Status Update
         if payment_made and amount_paid > 0:
+            # Log the payment
             cur.execute("""
                 INSERT INTO PAYMENTS (order_type, reference_order_id, amount_paid, payment_type, payment_date)
                 VALUES ('Catering', ?, ?, 'Gateway Payment', ?)
             """, (order_id, amount_paid, current_timestamp))
             
-        # 5. Update the Sales Lead Status (Optional but highly recommended)
-        cur.execute("""
-            UPDATE SALES_LEADS 
-            SET status = 'Estimation Submitted' 
-            WHERE id = ?
-        """, (lead_id,))
+            # Update the Sales Lead Status to Confirmed ONLY if payment is made
+            cur.execute("""
+                UPDATE SALES_LEADS 
+                SET status = 'Confirmed' 
+                WHERE id = ?
+            """, (lead_id,))
 
         # Commit all these changes as a single transaction
         conn.commit()
@@ -234,12 +235,12 @@ def submit_catering_estimation(
 def get_all_admin_leads() -> dict:
     """
     Fetches all leads/orders for the Admin Dashboard, including customer details, 
-    dates, billing amounts, and the saved menu data.
+    dates, billing amounts, the LATEST saved menu data, and aggregated payment details.
     """
     conn = get_db_connection()
     cur = conn.cursor()
     
-    # Use LEFT JOINs so we get ALL leads, even if they don't have an order/menu yet
+    # Notice how we replaced the hardcoded version_number = 1 with a dynamic max-version subquery
     query = """
         SELECT 
             sl.id AS lead_id,
@@ -250,12 +251,29 @@ def get_all_admin_leads() -> dict:
             sl.status,
             co.id AS order_id,
             co.total_bill_amount,
-            mv.menu_json
+            mv.menu_json,
+            COALESCE(p.total_paid, 0) AS total_paid_amount
         FROM SALES_LEADS sl
         JOIN USERS u ON sl.user_id = u.id
         JOIN CATERING_FUNCTIONS cf ON sl.function_id = cf.id
         LEFT JOIN CATERING_ORDERS co ON sl.id = co.lead_id
-        LEFT JOIN MENU_VERSIONS mv ON co.id = mv.order_id AND mv.version_number = 1
+        
+        -- 1. Find the latest version number for each order
+        LEFT JOIN (
+            SELECT order_id, MAX(version_number) as max_version
+            FROM MENU_VERSIONS
+            GROUP BY order_id
+        ) latest_mv ON co.id = latest_mv.order_id
+        
+        -- 2. Join the actual menu data matching that latest version
+        LEFT JOIN MENU_VERSIONS mv ON co.id = mv.order_id AND mv.version_number = latest_mv.max_version
+        
+        LEFT JOIN (
+            SELECT reference_order_id, SUM(amount_paid) as total_paid
+            FROM PAYMENTS
+            WHERE order_type = 'Catering'
+            GROUP BY reference_order_id
+        ) p ON co.id = p.reference_order_id
         ORDER BY sl.id DESC
     """
     cur.execute(query)
@@ -264,7 +282,7 @@ def get_all_admin_leads() -> dict:
     admin_dashboard_data = []
     
     for row in rows:
-        # 1. Parse the Event Details to extract start and end dates
+        # 1. Parse Event Details
         start_date = None
         end_date = None
         event_details_str = row["event_details"]
@@ -272,17 +290,15 @@ def get_all_admin_leads() -> dict:
         if event_details_str:
             try:
                 events = json.loads(event_details_str)
-                # Extract all dates from the JSON array
                 dates = [event["event_date"] for event in events if "event_date" in event]
                 if dates:
-                    # Sort them to easily grab the first and last day
                     dates.sort()
                     start_date = dates[0]
                     end_date = dates[-1]
             except json.JSONDecodeError:
-                pass # Failsafe in case of bad JSON data
+                pass 
 
-        # 2. Parse the Menu JSON if it exists
+        # 2. Parse Menu JSON
         menu_data = None
         if row["menu_json"]:
             try:
@@ -290,18 +306,25 @@ def get_all_admin_leads() -> dict:
             except json.JSONDecodeError:
                 pass
 
-        # 3. Construct the clean dictionary for the frontend
+        # 3. Calculate Financials safely
+        total_estimate = row["total_bill_amount"] if row["total_bill_amount"] is not None else 0.0
+        amount_paid = row["total_paid_amount"]
+        payment_made = amount_paid > 0
+
+        # 4. Construct Payload
         admin_dashboard_data.append({
-            "id": row["lead_id"], # We use lead_id as the primary unique identifier
-            "order_id": row["order_id"], # Will be null if estimation isn't submitted yet
+            "id": row["lead_id"], 
+            "order_id": row["order_id"], 
             "customer_name": row["customer_name"],
             "phone": row["phone_number"],
             "function_type": row["function_name"],
             "start_date": start_date,
             "end_date": end_date,
-            "total_amount": row["total_bill_amount"],
             "status": row["status"],
-            "menu_data": menu_data
+            "menu_data": menu_data,
+            "total_estimate": total_estimate,
+            "amount_paid": amount_paid,
+            "payment_made": payment_made
         })
         
     conn.close()
@@ -311,14 +334,15 @@ def get_all_admin_leads() -> dict:
         "data": admin_dashboard_data
     }
 
+
 def get_user_leads(phone_number: str) -> dict:
     """
-    Fetches all leads/orders strictly for the logged-in user based on their phone number.
+    Fetches all leads/orders strictly for the logged-in user, including financials 
+    and the LATEST menu data.
     """
     conn = get_db_connection()
     cur = conn.cursor()
     
-    # Notice the added WHERE u.phone_number = ? clause
     query = """
         SELECT 
             sl.id AS lead_id,
@@ -329,12 +353,29 @@ def get_user_leads(phone_number: str) -> dict:
             sl.status,
             co.id AS order_id,
             co.total_bill_amount,
-            mv.menu_json
+            mv.menu_json,
+            COALESCE(p.total_paid, 0) AS total_paid_amount
         FROM SALES_LEADS sl
         JOIN USERS u ON sl.user_id = u.id
         JOIN CATERING_FUNCTIONS cf ON sl.function_id = cf.id
         LEFT JOIN CATERING_ORDERS co ON sl.id = co.lead_id
-        LEFT JOIN MENU_VERSIONS mv ON co.id = mv.order_id AND mv.version_number = 1
+        
+        -- 1. Find the latest version number for each order
+        LEFT JOIN (
+            SELECT order_id, MAX(version_number) as max_version
+            FROM MENU_VERSIONS
+            GROUP BY order_id
+        ) latest_mv ON co.id = latest_mv.order_id
+        
+        -- 2. Join the actual menu data matching that latest version
+        LEFT JOIN MENU_VERSIONS mv ON co.id = mv.order_id AND mv.version_number = latest_mv.max_version
+        
+        LEFT JOIN (
+            SELECT reference_order_id, SUM(amount_paid) as total_paid
+            FROM PAYMENTS
+            WHERE order_type = 'Catering'
+            GROUP BY reference_order_id
+        ) p ON co.id = p.reference_order_id
         WHERE u.phone_number = ?
         ORDER BY sl.id DESC
     """
@@ -344,7 +385,7 @@ def get_user_leads(phone_number: str) -> dict:
     user_orders_data = []
     
     for row in rows:
-        # 1. Parse the Event Details to extract start and end dates
+        # 1. Parse Event Details
         start_date = None
         end_date = None
         event_details_str = row["event_details"]
@@ -360,7 +401,7 @@ def get_user_leads(phone_number: str) -> dict:
             except json.JSONDecodeError:
                 pass
 
-        # 2. Parse the Menu JSON if it exists
+        # 2. Parse Menu JSON
         menu_data = None
         if row["menu_json"]:
             try:
@@ -368,7 +409,12 @@ def get_user_leads(phone_number: str) -> dict:
             except json.JSONDecodeError:
                 pass
 
-        # 3. Construct the clean dictionary
+        # 3. Calculate Financials safely
+        total_estimate = row["total_bill_amount"] if row["total_bill_amount"] is not None else 0.0
+        amount_paid = row["total_paid_amount"]
+        payment_made = amount_paid > 0
+
+        # 4. Construct Payload
         user_orders_data.append({
             "id": row["lead_id"],
             "order_id": row["order_id"],
@@ -377,9 +423,11 @@ def get_user_leads(phone_number: str) -> dict:
             "function_type": row["function_name"],
             "start_date": start_date,
             "end_date": end_date,
-            "total_amount": row["total_bill_amount"],
             "status": row["status"],
-            "menu_data": menu_data
+            "menu_data": menu_data,
+            "total_estimate": total_estimate,
+            "amount_paid": amount_paid,
+            "payment_made": payment_made
         })
         
     conn.close()
