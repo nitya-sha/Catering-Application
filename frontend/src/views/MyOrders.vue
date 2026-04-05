@@ -491,8 +491,9 @@ onMounted(async () => {
     const res = await authFetch(`${API_BASE}/api/catering/my-orders`)
     const data = await res.json()
     if (res.ok && data.data) {
-      // Map backend fields to what the template expects
-      backendOrders.value = data.data.map(o => ({
+  backendOrders.value = data.data
+    .filter(o => o.order_id !== null)
+    .map(o => ({
         id:           o.id || o.lead_id,
         customer:     o.customer_name || currentUser.value?.name || '',
         phone:        o.phone_number  || currentUser.value?.phone || '',
@@ -500,18 +501,20 @@ onMounted(async () => {
         functionType: o.function_name || o.function_type || '',
         startDate:    o.start_date    || o.dates_of_function?.[0] || '',
         endDate:      o.end_date      || o.dates_of_function?.at(-1) || '',
-        amount:       o.total_bill_amount || 0,
+        amount:       o.total_amount || o.total_bill_amount || 0,
         date:         o.created_at?.split('T')[0] || o.start_date || '',
         status: (() => {
   const s = o.status?.toLowerCase() || ''
   if (s === 'new lead' || s === 'new_lead') return 'pending'
+  if (s === 'estimation submitted') return 'confirmed'
   if (s === 'confirmed') return 'confirmed'
   if (s === 'completed') return 'completed'
   if (s === 'cancelled') return 'cancelled'
   if (s === 'draft') return 'draft'
   return 'pending'
 })(),
-        days:         o.days || [],
+        days:         o.menu_data?.days || o.days || [],
+        orderId:      o.order_id || null,
         items:        o.items || '',
         guests:       o.guests || 0,
       }))
@@ -605,9 +608,17 @@ async function confirmCancel() {
   // Cancel on backend if numeric ID
   if (!String(order.id).startsWith('SR')) {
     try {
-      await authFetch(`${API_BASE}/api/catering/my-orders/${order.id}`, {
-  method: 'DELETE'
-})
+      if (order.orderId) {
+  // Has a confirmed order — delete using order_id
+  await authFetch(`${API_BASE}/api/catering/my-orders/${order.orderId}`, {
+    method: 'DELETE'
+  })
+} else {
+  // Just a lead — delete using lead_id
+  await authFetch(`${API_BASE}/api/catering/my-orders/${order.id}`, {
+    method: 'DELETE'
+  })
+}
     } catch (e) { console.warn('Cancel API unavailable', e) }
   }
 

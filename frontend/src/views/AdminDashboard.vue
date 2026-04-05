@@ -176,7 +176,7 @@
                         Edit
                       </RouterLink>
                       <!-- Delete button — only for catering orders -->
-                      <button v-if="req.type === 'Catering'" @click="deleteOrder(req)"
+                      <button v-if="req.type === 'Catering' && req.orderId" @click="deleteOrder(req)"
                         class="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-red-500
                                border border-red-200 rounded-lg hover:bg-red-50 transition-colors whitespace-nowrap">
                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -316,7 +316,7 @@ onMounted(async () => {
         type:         'Catering',
         functionType: o.function_name  || o.function_type || '',
         items:        o.items          || o.function_name || '',
-        amount:       o.total_bill_amount || 0,
+        amount:       o.total_amount || 0,
         date:         o.created_at?.split('T')[0] || o.start_date || '',
         startDate:    o.start_date     || o.dates_of_function?.[0] || '',
         endDate:      o.end_date       || o.dates_of_function?.at(-1) || '',
@@ -329,8 +329,9 @@ onMounted(async () => {
   if (s === 'draft') return 'draft'
   return 'pending'
 })(),
-        days: (() => {
-  if (o.days && o.days.length > 0) return o.days
+        orderId: o.order_id || null,
+days: (() => {
+  if (o.menu_data?.days?.length > 0) return o.menu_data.days
   const localOrder = orders.value.find(lo =>
     (lo.phone?.replace(/\s+/g, '') === (o.phone || o.phone_number)?.replace(/\s+/g, '')) &&
     lo.functionType === (o.function_type || o.function_name) &&
@@ -395,7 +396,7 @@ async function deleteOrder(order) {
   
   if (!String(order.id).startsWith('SR')) {
     try {
-      const deleteRes = await authFetch(`${API_BASE}/api/catering/orders/${order.id}`, {
+      const deleteRes = await authFetch(`${API_BASE}/api/catering/orders/${order.orderId}`, {
   method: 'DELETE'
 })
 console.log('Delete status:', deleteRes?.status)
@@ -406,7 +407,7 @@ console.log('Delete response:', deleteData)
       const data = await res.json()
       if (res.ok && data.data) {
         backendOrders.value = data.data
-          .filter(o => o.status?.toLowerCase() !== 'cancelled')
+          .filter(o => o.status?.toLowerCase() !== 'cancelled' && o.status?.toLowerCase() !== 'new lead')
           .map(o => ({
             id:           o.id || o.lead_id,
             customer:     o.customer_name  || o.name || '',
