@@ -21,11 +21,12 @@
       </button>
     </div>
 
-    <!-- Main Items Section -->
-    <div class="bg-white rounded-xl border border-[#e8ddd0] shadow-sm mb-4">
+    <!-- Sub-category sections -->
+    <div v-for="(items, subCategory) in currentMealData" :key="subCategory"
+      class="bg-white rounded-xl border border-[#e8ddd0] shadow-sm mb-4">
       <div class="px-6 py-4 border-b border-[#f0e8de] flex items-center justify-between">
-        <h3 class="font-semibold text-[#1a1a1a]">Main Items</h3>
-        <button @click="openAddModal('mainItems')"
+        <h3 class="font-semibold text-[#1a1a1a]">{{ subCategory }}</h3>
+        <button @click="openAddModal(subCategory)"
           class="flex items-center gap-1.5 px-3 py-1.5 bg-[#7a1c2e] text-white text-xs font-semibold rounded-lg hover:bg-[#8f2035] transition-colors">
           + Add Item
         </button>
@@ -40,62 +41,18 @@
             </tr>
           </thead>
           <tbody class="divide-y divide-[#f5ede4]">
-            <tr v-for="item in currentMealData.mainItems" :key="item.id" class="hover:bg-[#fdf9f5] transition-colors">
+            <tr v-for="item in items" :key="item.id" class="hover:bg-[#fdf9f5] transition-colors">
               <td class="px-6 py-3 font-medium text-[#333]">{{ item.name }}</td>
               <td class="px-6 py-3">
                 <div class="flex items-center gap-1">
                   <span class="text-[#555]">₹</span>
-                  <input type="number" :value="item.pricePerPlate" min="0"
-                    @change="updatePrice('mainItems', item.id, $event.target.value)"
+                  <input type="number" :value="item.price" min="0"
+                    @change="updatePrice(item, $event.target.value)"
                     class="w-24 px-2 py-1 rounded-lg border border-[#ddd] text-sm text-[#333] focus:outline-none focus:border-[#7a1c2e]" />
                 </div>
               </td>
               <td class="px-6 py-3">
-                <button @click="confirmDelete('mainItems', item.id, item.name)"
-                  class="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-red-500 border border-red-200 rounded-lg hover:bg-red-50 transition-colors">
-                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-                  </svg>
-                  Remove
-                </button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-
-    <!-- Accompaniments Section -->
-    <div class="bg-white rounded-xl border border-[#e8ddd0] shadow-sm mb-6">
-      <div class="px-6 py-4 border-b border-[#f0e8de] flex items-center justify-between">
-        <h3 class="font-semibold text-[#1a1a1a]">Accompaniments</h3>
-        <button @click="openAddModal('accompaniments')"
-          class="flex items-center gap-1.5 px-3 py-1.5 bg-[#7a1c2e] text-white text-xs font-semibold rounded-lg hover:bg-[#8f2035] transition-colors">
-          + Add Item
-        </button>
-      </div>
-      <div class="overflow-x-auto">
-        <table class="w-full text-sm">
-          <thead>
-            <tr class="bg-[#faf6f0] border-b border-[#f0e8de]">
-              <th class="text-left px-6 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Item Name</th>
-              <th class="text-left px-6 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Price per Plate</th>
-              <th class="text-left px-6 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Actions</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-[#f5ede4]">
-            <tr v-for="item in currentMealData.accompaniments" :key="item.id" class="hover:bg-[#fdf9f5] transition-colors">
-              <td class="px-6 py-3 font-medium text-[#333]">{{ item.name }}</td>
-              <td class="px-6 py-3">
-                <div class="flex items-center gap-1">
-                  <span class="text-[#555]">₹</span>
-                  <input type="number" :value="item.pricePerPlate" min="0"
-                    @change="updatePrice('accompaniments', item.id, $event.target.value)"
-                    class="w-24 px-2 py-1 rounded-lg border border-[#ddd] text-sm text-[#333] focus:outline-none focus:border-[#7a1c2e]" />
-                </div>
-              </td>
-              <td class="px-6 py-3">
-                <button @click="confirmDelete('accompaniments', item.id, item.name)"
+                <button @click="confirmDelete(item, subCategory)"
                   class="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-red-500 border border-red-200 rounded-lg hover:bg-red-50 transition-colors">
                   <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
@@ -113,9 +70,9 @@
     <div v-if="addModal.show" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center px-4">
       <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6">
         <h3 class="text-lg font-bold text-[#1a1a1a] mb-1" style="font-family: 'Georgia', serif;">
-          Add {{ addModal.section === 'mainItems' ? 'Main Item' : 'Accompaniment' }}
+          Add Item to {{ addModal.subCategory || activeMeal }}
         </h3>
-        <p class="text-xs text-[#888] mb-5">Adding to {{ activeMeal }}</p>
+        <p class="text-xs text-[#888] mb-5">Adding to {{ activeMeal }} → {{ addModal.subCategory }}</p>
         <div class="space-y-4">
           <div>
             <label class="block text-xs font-semibold text-[#555] uppercase tracking-wide mb-1.5">Item Name</label>
@@ -130,11 +87,12 @@
                      focus:outline-none focus:border-[#7a1c2e]" />
           </div>
           <p v-if="addModal.error" class="text-red-500 text-xs">{{ addModal.error }}</p>
+          <p v-if="addModal.success" class="text-green-600 text-xs">Item added successfully!</p>
         </div>
         <div class="flex gap-3 mt-6">
-          <button @click="saveNewItem"
-            class="flex-1 py-2.5 bg-gradient-to-r from-[#7a1c2e] to-[#a52840] text-white font-semibold rounded-lg text-sm hover:shadow-md transition-all">
-            Add Item
+          <button @click="saveNewItem" :disabled="addModal.loading"
+            class="flex-1 py-2.5 bg-gradient-to-r from-[#7a1c2e] to-[#a52840] text-white font-semibold rounded-lg text-sm hover:shadow-md transition-all disabled:opacity-60">
+            {{ addModal.loading ? 'Adding...' : 'Add Item' }}
           </button>
           <button @click="addModal.show = false"
             class="px-4 py-2.5 border border-[#ddd] text-[#555] rounded-lg text-sm hover:bg-[#f9f5f0] transition-colors">
@@ -155,12 +113,13 @@
         </div>
         <h3 class="text-lg font-bold text-[#1a1a1a] mb-1" style="font-family: 'Georgia', serif;">Remove Item?</h3>
         <p class="text-sm text-[#888] mb-6">
-          Are you sure you want to remove <strong class="text-[#333]">{{ deleteModal.name }}</strong> from {{ activeMeal }}?
+          Are you sure you want to remove <strong class="text-[#333]">{{ deleteModal.name }}</strong>?
+          This will mark it as unavailable in the backend.
         </p>
         <div class="flex gap-3">
-          <button @click="deleteItem"
-            class="flex-1 py-2.5 bg-red-500 text-white font-semibold rounded-lg text-sm hover:bg-red-600 transition-colors">
-            Yes, Remove
+          <button @click="deleteItem" :disabled="deleteModal.loading"
+            class="flex-1 py-2.5 bg-red-500 text-white font-semibold rounded-lg text-sm hover:bg-red-600 transition-colors disabled:opacity-60">
+            {{ deleteModal.loading ? 'Removing...' : 'Yes, Remove' }}
           </button>
           <button @click="deleteModal.show = false"
             class="flex-1 py-2.5 border border-[#ddd] text-[#555] rounded-lg text-sm hover:bg-[#f9f5f0] transition-colors">
@@ -175,52 +134,129 @@
 
 <script setup>
 import { ref, computed, reactive } from 'vue'
-import { useMenu } from '../composables/useMenu'
+import { useAuth } from '../composables/useAuth'
+import menuData from '../data/data.json'
 
 defineEmits(['back'])
 
-const { menuData, updateItemPrice, addMenuItem, removeMenuItem } = useMenu()
+const API_BASE = 'http://127.0.0.1:8000'
+const { authFetch } = useAuth()
 
-const meals     = ['Breakfast', 'Lunch', 'Tiffin', 'Dinner']
+const meals      = ['Breakfast', 'Lunch', 'Tiffin', 'Dinner']
 const activeMeal = ref('Breakfast')
 
-const currentMealData = computed(() => menuData.value[activeMeal.value] || { mainItems: [], accompaniments: [] })
+// Local copy of menu data so changes reflect immediately
+const localMenu = reactive(JSON.parse(JSON.stringify(menuData.menuData)))
+
+const currentMealData = computed(() => localMenu[activeMeal.value] || {})
 
 // ── Add modal ──────────────────────────────────────────────
-const addModal = reactive({ show: false, section: 'mainItems', name: '', price: 0, error: '' })
+const addModal = reactive({
+  show: false, subCategory: '', name: '', price: 0,
+  error: '', success: false, loading: false
+})
 
-function openAddModal(section) {
-  addModal.section = section
-  addModal.name    = ''
-  addModal.price   = 0
-  addModal.error   = ''
-  addModal.show    = true
+function openAddModal(subCategory) {
+  addModal.subCategory = subCategory
+  addModal.name        = ''
+  addModal.price       = 0
+  addModal.error       = ''
+  addModal.success     = false
+  addModal.show        = true
 }
 
-function saveNewItem() {
+async function saveNewItem() {
   if (!addModal.name.trim()) { addModal.error = 'Please enter an item name.'; return }
   if (addModal.price < 0)    { addModal.error = 'Price cannot be negative.'; return }
-  addMenuItem(activeMeal.value, addModal.section, addModal.name.trim(), addModal.price)
-  addModal.show = false
+
+  addModal.loading = true
+  addModal.error   = ''
+  try {
+    const res = await authFetch(`${API_BASE}/api/catering/catalog`, {
+      method: 'POST',
+      body: JSON.stringify({
+        item_name:       addModal.name.trim(),
+        course_category: activeMeal.value,
+        sub_category:    addModal.subCategory,
+        price:           addModal.price,
+        is_mandatory:    false,
+        is_available:    true,
+      })
+    })
+    if (res && res.ok) {
+      // Add to local menu immediately
+      const newItem = {
+        id:    `local_${Date.now()}`,
+        name:  addModal.name.trim(),
+        price: addModal.price,
+      }
+      if (!localMenu[activeMeal.value]) localMenu[activeMeal.value] = {}
+      if (!localMenu[activeMeal.value][addModal.subCategory]) {
+        localMenu[activeMeal.value][addModal.subCategory] = []
+      }
+      localMenu[activeMeal.value][addModal.subCategory].push(newItem)
+      addModal.success = true
+      setTimeout(() => { addModal.show = false }, 1000)
+    } else {
+      addModal.error = 'Failed to add item. Please try again.'
+    }
+  } catch (e) {
+    addModal.error = 'Could not connect to server.'
+  } finally {
+    addModal.loading = false
+  }
 }
 
 // ── Delete modal ───────────────────────────────────────────
-const deleteModal = reactive({ show: false, section: '', id: '', name: '' })
+const deleteModal = reactive({
+  show: false, item: null, subCategory: '', name: '', loading: false
+})
 
-function confirmDelete(section, id, name) {
-  deleteModal.section = section
-  deleteModal.id      = id
-  deleteModal.name    = name
-  deleteModal.show    = true
+function confirmDelete(item, subCategory) {
+  deleteModal.item        = item
+  deleteModal.subCategory = subCategory
+  deleteModal.name        = item.name
+  deleteModal.show        = true
 }
 
-function deleteItem() {
-  removeMenuItem(activeMeal.value, deleteModal.section, deleteModal.id)
-  deleteModal.show = false
+async function deleteItem() {
+  if (!deleteModal.item) return
+  deleteModal.loading = true
+  try {
+    // Mark as unavailable via PATCH
+    const res = await authFetch(`${API_BASE}/api/catering/catalog/${deleteModal.item.id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ is_available: false })
+    })
+    if (res && res.ok) {
+      // Remove from local menu
+      const items = localMenu[activeMeal.value]?.[deleteModal.subCategory]
+      if (items) {
+        const idx = items.findIndex(i => i.id === deleteModal.item.id)
+        if (idx !== -1) items.splice(idx, 1)
+      }
+    }
+  } catch (e) {
+    console.warn('Remove item API unavailable', e)
+  } finally {
+    deleteModal.loading = false
+    deleteModal.show    = false
+  }
 }
 
 // ── Price update ───────────────────────────────────────────
-function updatePrice(section, id, value) {
-  updateItemPrice(activeMeal.value, section, id, parseFloat(value) || 0)
+async function updatePrice(item, value) {
+  const price = parseFloat(value) || 0
+  // Update locally immediately
+  item.price = price
+  // Update on backend
+  try {
+    await authFetch(`${API_BASE}/api/catering/catalog/${item.id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ price })
+    })
+  } catch (e) {
+    console.warn('Price update API unavailable', e)
+  }
 }
 </script>
