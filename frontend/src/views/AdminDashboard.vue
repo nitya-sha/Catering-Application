@@ -2,7 +2,7 @@
   <div class="min-h-screen bg-[#f5f0e8]">
     <div class="max-w-7xl mx-auto px-6 py-8">
 
-      <AnalyticsPanel v-if="activeTab === 'analytics'" @back="activeTab = 'orders'" />
+      <AnalyticsPanel v-if="activeTab === 'analytics'" :orders="allOrders" @back="activeTab = 'orders'" />
       <InvoicePanel   v-else-if="activeTab === 'invoice'" @back="activeTab = 'orders'" />
       <MenuPanel      v-else-if="activeTab === 'menu'" @back="activeTab = 'orders'" />
 

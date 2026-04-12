@@ -814,6 +814,20 @@ function buildPayload(status) {
     status,
   }
 }
+function buildMenuData() {
+  return {
+    days: days.value.map(day => ({
+      name:   day.name,
+      guests: day.guests,
+      selectedItems: Object.fromEntries(
+        Object.entries(day.selectedItems).map(([meal, ids]) => [
+          meal,
+          ids.map(id => allMealItems.value[id]?.name || id)
+        ])
+      )
+    }))
+  }
+}
 
 // ── Save actions ───────────────────────────────────────────
 async function confirmOrder() {
@@ -836,7 +850,7 @@ console.log('advanceAmount:', advanceAmount.value)
   method:  'POST',
   body:    JSON.stringify({
     lead_id: leadId.value, total_bill_amount: grandTotal.value,
-    menu_data: { days: days.value }, payment_made: true, amount_paid: advanceAmount.value,
+    menu_data: buildMenuData(), payment_made: true, amount_paid: advanceAmount.value,
   }),
 })
 const submitData = await submitRes?.json()
@@ -851,7 +865,7 @@ if (isAdmin && editOrderId.value && !String(editOrderId.value).startsWith('SR'))
   try {
     const menuPayload = {
   total_bill_amount: grandTotal.value,
-  menu_data: { days: days.value }
+  menu_data: buildMenuData()
 }
 console.log('Sending menu update:', JSON.stringify(menuPayload))
 const menuRes = await authFetch(`${API_BASE}/api/catering/leads/${editOrderId.value}/menu`, {
@@ -882,7 +896,7 @@ async function saveDraft() {
   method: 'POST',
   body: JSON.stringify({
     lead_id: leadId.value, total_bill_amount: grandTotal.value,
-    menu_data: { days: days.value }, payment_made: false, amount_paid: 0,
+    menu_data: buildMenuData(), payment_made: false, amount_paid: 0,
   }),
 })
 const submitData = await submitRes?.json()
