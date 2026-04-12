@@ -144,9 +144,11 @@ import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useOrders } from '../composables/useOrders'
 import Chart from 'chart.js/auto'
 
-defineEmits(['back'])
-const { orders } = useOrders()
 
+defineEmits(['back'])
+const props = defineProps({ orders: { type: Array, default: () => [] } })
+const { orders: localOrders } = useOrders()
+const orders = computed(() => props.orders.length > 0 ? props.orders : localOrders.value)
 const revenueChartRef = ref(null)
 const enquiryChartRef = ref(null)
 const typeChartRef = ref(null)
