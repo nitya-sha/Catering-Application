@@ -142,6 +142,13 @@
         <!-- STEP 3: Customize Menu -->
         <div v-if="currentStep === 3">
           <div class="flex items-start justify-between mb-6">
+            <button @click="currentStep = 1"
+  class="flex items-center gap-1.5 text-sm text-[#555] hover:text-[#7a1c2e] transition-colors mb-4">
+  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+  </svg>
+  Back
+</button>
             <h2 class="text-xl font-bold text-[#1a1a1a]" style="font-family: 'Georgia', serif;">Customize Your Menu</h2>
             <div class="text-right">
               <p class="text-xs text-[#999]">Estimated Total</p>
@@ -285,6 +292,13 @@
 
         <!-- STEP 4: Review & Confirmation -->
         <div v-if="currentStep === 4 && !orderPlaced">
+          <button @click="currentStep = 3"
+  class="flex items-center gap-1.5 text-sm text-[#555] hover:text-[#7a1c2e] transition-colors mb-4">
+  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+  </svg>
+  Back
+</button>
           <h2 class="text-xl font-bold text-[#1a1a1a] mb-1" style="font-family: 'Georgia', serif;">Review Your Order</h2>
           <p class="text-sm text-[#888] mb-6">Please review your details before confirming.</p>
 
