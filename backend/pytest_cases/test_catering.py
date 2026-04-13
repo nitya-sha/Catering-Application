@@ -55,3 +55,57 @@ def test_add_catalog_item_admin_only(client, admin_headers):
     })
     assert response.status_code == 200
     assert "item_id" in response.json()
+
+#new
+def test_analytics_security_block(client, visitor_headers):
+    """Ensure regular users/visitors cannot access the financial analytics"""
+    response = client.get("/api/catering/analytics", headers=visitor_headers)
+    
+    # Assertions
+    assert response.status_code == 403
+    assert "Admin privileges required" in response.json()["detail"]
+
+#new
+def test_analytics_success(client, admin_headers):
+    """Ensure Admins can successfully fetch the analytics dashboard data"""
+    response = client.get("/api/catering/analytics", headers=admin_headers)
+    
+    # Assertions
+    assert response.status_code == 200
+    data = response.json()
+    
+    # Verify the exact JSON structure the frontend expects
+    assert "monthly_revenue" in data
+    assert "monthly_enquiries" in data
+    assert type(data["monthly_revenue"]) is list
+    assert type(data["monthly_enquiries"]) is list
+
+#new
+def test_fetch_catalog_security_block(client, visitor_headers):
+    """Ensure regular users/visitors cannot access the management catalog"""
+    response = client.get("/api/catering/catalog", headers=visitor_headers)
+    
+    # Assertions
+    assert response.status_code == 403
+    assert "Admin privileges required" in response.json()["detail"]
+
+# new
+def test_fetch_catalog_success(client, admin_headers):
+    """Ensure Admins can successfully fetch the catalog and verify structure"""
+    response = client.get("/api/catering/catalog", headers=admin_headers)
+    
+    # Assertions
+    assert response.status_code == 200
+    data = response.json()
+    
+    assert data["status"] == "success"
+    assert "data" in data
+    assert type(data["data"]) is list
+    
+    # If the database has items (like the one we added in test_add_catalog_item_admin_only), 
+    # let's verify the keys match the exact frontend requirement
+    if len(data["data"]) > 0:
+        first_item = data["data"][0]
+        expected_keys = ["id", "item_name", "course_category", "sub_category", "price", "is_available"]
+        for key in expected_keys:
+            assert key in first_item

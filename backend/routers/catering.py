@@ -16,6 +16,8 @@ from services.catering_service import (
     add_menu_item,
     update_catalog_item
 )
+from services.catering_service import get_analytics_data
+from services.catering_service import get_full_catalog
 
 # Create a router to group all catering-related endpoints together
 router = APIRouter(prefix="/api/catering", tags=["Catering Configuration"])
@@ -301,4 +303,42 @@ def update_item(item_id: int, request: UpdateItemRequest):
          else:
              raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=result["message"])
              
+    return result
+
+@router.get("/analytics", dependencies=[Depends(require_admin)])
+def fetch_analytics():
+    """
+    API Endpoint to fetch monthly revenue and enquiry trends for the Analytics Dashboard.
+    Fulfills User Story 12 (Financial Reporting for Owner).
+    LOCKED: Only users with a valid Admin token can access this.
+    """
+    result = get_analytics_data()
+    
+    # INTERCEPTOR: Catch database errors
+    if result.get("status") == "error":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, 
+            detail=result.get("message")
+        )
+        
+    # Return JUST the data dictionary so it perfectly matches the requested JSON structure
+    return result["data"]
+
+
+@router.get("/catalog", dependencies=[Depends(require_admin)])
+def fetch_catalog():
+    """
+    API Endpoint to fetch the entire dynamic menu catalog.
+    Enables price and availability updates.
+    LOCKED: Only users with a valid Admin token can access this.
+    """
+    result = get_full_catalog()
+    
+    # INTERCEPTOR: Catch database errors
+    if result["status"] == "error":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, 
+            detail=result["message"]
+        )
+        
     return result
