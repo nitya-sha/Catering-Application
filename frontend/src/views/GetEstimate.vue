@@ -480,7 +480,7 @@ const steps = [
   { key: 'confirm',      label: 'Confirm'         },
 ]
 
-const meals        = ['Breakfast', 'Lunch', 'Tiffin', 'Dinner']
+const meals        = ['Breakfast', 'Lunch', 'Evening Tiffin', 'Dinner']
 const currentStep  = ref(1)
 const stepError    = ref('')
 const stepLoading  = ref(false)
@@ -497,6 +497,7 @@ const editOrderId  = ref(null)
 const functionsList  = ref([])
 const leadId         = ref(null)
 const inquiryWarning = ref(null)
+const localCatalog   = ref({})
 
 // ── Remarks popup ──────────────────────────────────────────
 const remarksPopup = reactive({ show: false, functionName: '', remarks: '' })
@@ -526,6 +527,21 @@ onMounted(async () => {
   } catch {
     functionsList.value = (menuData.functionTypes || []).map((name, i) => ({ id: i + 1, function_name: name }))
   }
+try {
+    const catRes = await authFetch(`${API_BASE}/api/catering/catalog`)
+    const catData = await catRes.json()
+    if (catRes.ok && catData.data) {
+      catData.data
+        .filter(item => meals.includes(item.course_category) && item.is_available)
+        .forEach(item => {
+          const cat = item.course_category
+          const sub = item.sub_category || 'Main'
+      if (!localCatalog.value[cat]) localCatalog.value[cat] = {}
+      if (!localCatalog.value[cat][sub]) localCatalog.value[cat][sub] = []
+      localCatalog.value[cat][sub].push({ id: item.id, name: item.item_name, price: item.price })  
+    })
+    }
+  } catch { console.warn('Catalog API unavailable, using data.json') }
 
   // Edit mode
   const editId = route.query.edit
@@ -615,11 +631,11 @@ onMounted(async () => {
       name:   d.name   || '',
       guests: d.guests || null,
       selectedItems: {
-        Breakfast: [...(d.selectedItems?.Breakfast || [])],
-        Lunch:     [...(d.selectedItems?.Lunch     || [])],
-        Tiffin:    [...(d.selectedItems?.Tiffin    || [])],
-        Dinner:    [...(d.selectedItems?.Dinner    || [])],
-      },
+  Breakfast:       [...(d.selectedItems?.Breakfast || [])],
+  Lunch:           [...(d.selectedItems?.Lunch     || [])],
+  'Evening Tiffin': [...(d.selectedItems?.['Evening Tiffin'] || d.selectedItems?.Tiffin || [])],
+  Dinner:          [...(d.selectedItems?.Dinner    || [])],
+},
     }))
   } else {
     days.value = [{ name: '', guests: order.guests || null, selectedItems: { Breakfast: [], Lunch: [], Tiffin: [], Dinner: [] } }]
@@ -653,7 +669,7 @@ const days        = ref([])
 const isRestoring = ref(false)
 
 function createDay() {
-  return { name: '', guests: null, selectedItems: { Breakfast: [], Lunch: [], Tiffin: [], Dinner: [] } }
+  return { name: '', guests: null, selectedItems: { Breakfast: [], Lunch: [], 'Evening Tiffin': [], Dinner: [] } }
 }
 
 watch(calculatedDays, (n) => {
@@ -666,12 +682,16 @@ watch(calculatedDays, (n) => {
 })
 
 // ── Menu helpers ───────────────────────────────────────────
-const currentMealData = computed(() => menuData.menuData?.[activeMeal.value] || {})
-
+const currentMealData = computed(() => 
+  Object.keys(localCatalog.value).length > 0 
+    ? localCatalog.value[activeMeal.value] || {} 
+    : menuData.menuData?.[activeMeal.value] || {}
+)
 const allMealItems = computed(() => {
   const all = {}
+  const source = Object.keys(localCatalog.value).length > 0 ? localCatalog.value : menuData.menuData
   meals.forEach(meal => {
-    const mealData = menuData.menuData?.[meal]
+    const mealData = source[meal]
     if (!mealData) return
     Object.values(mealData).forEach(items => {
       if (Array.isArray(items)) items.forEach(item => { all[item.id] = item })
@@ -702,7 +722,7 @@ function calcMealPrice(meal, selectedIds) {
     return price
   }
   if (meal === 'Lunch')   return count <= 19 ? 400 : 400 + (count - 19) * 25
-  if (meal === 'Tiffin')  return count <= 4  ? 125 : 125 + (count - 4)  * 20
+  if (meal === 'Tiffin' || meal === 'Evening Tiffin') return count <= 4 ? 125 : 125 + (count - 4) * 20
   if (meal === 'Dinner')  return count <= 19 ? 550 : 550 + (count - 19) * 30
   return 0
 }
@@ -792,14 +812,32 @@ if (data.status === 'warning') {
 
 function goToReview() { currentStep.value = 4 }
 
-function goToCustomize() {
+async function goToCustomize() {
   if (days.value.length === 0) {
     const count = Math.min(calculatedDays.value, 10)
     for (let i = 0; i < count; i++) days.value.push(createDay())
   }
+  try {
+    const catRes = await authFetch(`${API_BASE}/api/catering/catalog`)
+    const catData = await catRes.json()
+    if (catData.data) {
+      const newCatalog = {}
+      catData.data
+        .filter(item => meals.includes(item.course_category) && item.is_available)
+        .forEach(item => {
+          const cat = item.course_category
+          const sub = item.sub_category || 'Main'
+          if (!newCatalog[cat]) newCatalog[cat] = {}
+          if (!newCatalog[cat][sub]) newCatalog[cat][sub] = []
+          newCatalog[cat][sub].push({ id: item.id, name: item.item_name, price: item.price })
+        })
+      localCatalog.value = newCatalog
+      console.log('Catalog refreshed:', JSON.stringify(Object.keys(newCatalog)))
+      console.log('Breakfast Main items:', JSON.stringify(newCatalog['Breakfast']?.['Main']?.map(i => i.name)))
+    }
+  } catch { console.warn('Catalog refetch failed') }
   currentStep.value = 3
 }
-
 // ── Payload builder ────────────────────────────────────────
 function buildItemsSummary() {
   return days.value.map((day, i) => {
