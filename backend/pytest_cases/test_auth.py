@@ -38,3 +38,5 @@ def test_login_wrong_password(client):
         "password": "wrongpassword"
     })
     assert response.status_code == 401 # Unauthorized
+
+    
