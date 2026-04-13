@@ -24,7 +24,11 @@ class ChangePasswordRequest(BaseModel):
 
 @router.post("/signup")
 def signup(request: SignupRequest):
-    """API Endpoint to register a new user."""
+    """"API Endpoint to register a new user account. 
+    Partially fulfills User Story 13 (Walk-in Order Confirmation) by allowing admin staff to quickly 
+    register a walk-in customer's details into the digital system before generating their 
+    catering order."""
+    
     # Call the service layer to create the user
     result = create_new_user(request.name, request.phone_number, request.password)
     
