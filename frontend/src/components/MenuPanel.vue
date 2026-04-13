@@ -13,6 +13,8 @@
     </div>
 
     <!-- Meal Category Tabs -->
+    <div v-if="loading" class="text-center py-12 text-[#aaa] text-sm">Loading menu...</div>
+<template v-else>
     <div class="flex gap-1 mb-6 bg-white border border-[#e8ddd0] rounded-xl p-1 shadow-sm overflow-x-auto">
       <button v-for="meal in meals" :key="meal" @click="activeMeal = meal"
         :class="activeMeal === meal ? 'bg-[#7a1c2e] text-white shadow-sm' : 'text-[#888] hover:text-[#555] hover:bg-[#f5f0e8]'"
@@ -128,12 +130,12 @@
         </div>
       </div>
     </div>
-
+</template>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, reactive } from 'vue'
+import { ref, computed, reactive, onMounted} from 'vue'
 import { useAuth } from '../composables/useAuth'
 import menuData from '../data/data.json'
 
@@ -142,11 +144,37 @@ defineEmits(['back'])
 const API_BASE = 'http://127.0.0.1:8000'
 const { authFetch } = useAuth()
 
-const meals      = ['Breakfast', 'Lunch', 'Tiffin', 'Dinner']
+const meals      = ['Breakfast', 'Lunch', 'Evening Tiffin', 'Dinner']
 const activeMeal = ref('Breakfast')
+const localMenu  = reactive({})
+const loading    = ref(true)
 
-// Local copy of menu data so changes reflect immediately
-const localMenu = reactive(JSON.parse(JSON.stringify(menuData.menuData)))
+onMounted(async () => {
+  try {
+    const res = await authFetch(`${API_BASE}/api/catering/catalog`)
+    const data = await res.json()
+    if (res.ok && data.data) {
+      // Build menu structure from catalog
+      data.data
+        .filter(item => meals.includes(item.course_category) && item.is_available)
+        .forEach(item => {
+          const cat = item.course_category
+          const sub = item.sub_category || 'Main'
+          if (!localMenu[cat]) localMenu[cat] = {}
+          if (!localMenu[cat][sub]) localMenu[cat][sub] = []
+          localMenu[cat][sub].push({
+            id:    item.id,
+            name:  item.item_name,
+            price: item.price,
+          })
+        })
+    }
+  } catch (e) {
+    console.warn('Catalog API unavailable', e)
+  } finally {
+    loading.value = false
+  }
+})
 
 const currentMealData = computed(() => localMenu[activeMeal.value] || {})
 
