@@ -32,7 +32,6 @@ export function useOrders() {
       ...order,
       type: order.type || 'Catering',
       date: order.startDate,
-      // Use the passed status (draft/confirmed/pending) or default to pending
       status: order.status || 'pending'
     }
 
@@ -48,5 +47,14 @@ export function useOrders() {
     saveOrders(orders.value)
   }
 
-  return { orders, addOrder, updateOrderStatus }
+  function updateOrder(id, payload) {
+    orders.value = orders.value.map(o =>
+      o.id === id
+        ? { ...o, ...payload, id: o.id, date: o.date }  // preserve original id & date
+        : o
+    )
+    saveOrders(orders.value)
+  }
+
+  return { orders, addOrder, updateOrderStatus, updateOrder }
 }

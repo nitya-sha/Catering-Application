@@ -26,30 +26,18 @@
           </div>
 
           <div class="space-y-4">
-            <!-- Identifier -->
+            <!-- Phone Number -->
             <div>
-              <label class="block text-sm font-medium text-[#444] mb-1.5">
-                Phone Number or Email
-              </label>
-              <div class="relative">
-                <input
-                  v-model="identifier"
-                  type="text"
-                  placeholder="9876543210 or you@email.com"
-                  class="w-full px-4 py-3 rounded-lg border border-[#ddd] bg-[#fafafa] text-sm text-[#333]
-                         focus:outline-none focus:border-[#7a1c2e] focus:ring-2 focus:ring-[#7a1c2e]/10
-                         transition-all duration-200 placeholder-[#bbb]"
-                  @keyup.enter="handleLogin"
-                />
-                <span v-if="identifier.length > 2"
-                  :class="isEmailInput ? 'bg-blue-100 text-blue-600' : 'bg-green-100 text-green-600'"
-                  class="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-semibold px-2 py-0.5 rounded-full">
-                  {{ isEmailInput ? 'Email' : 'Phone' }}
-                </span>
-              </div>
-              <p class="text-[10px] text-[#bbb] mt-1">
-                Use your registered phone number or email address
-              </p>
+              <label class="block text-sm font-medium text-[#444] mb-1.5">Phone Number</label>
+              <input
+                v-model="phone"
+                type="tel"
+                placeholder="e.g. 9876543210"
+                class="w-full px-4 py-3 rounded-lg border border-[#ddd] bg-[#fafafa] text-sm text-[#333]
+                       focus:outline-none focus:border-[#7a1c2e] focus:ring-2 focus:ring-[#7a1c2e]/10
+                       transition-all duration-200 placeholder-[#bbb]"
+                @keyup.enter="handleLogin"
+              />
             </div>
 
             <!-- Password -->
@@ -109,7 +97,7 @@
           </RouterLink>
 
           <p class="text-center text-xs text-[#bbb] mt-5">
-            Admin: admin@vrgroup.in / admin123
+            Demo admin: 8950474501 / 23f3003687
           </p>
         </div>
       </div>
@@ -118,36 +106,33 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuth } from '../composables/useAuth'
 
 const router = useRouter()
 const { login } = useAuth()
 
-const identifier = ref('')
-const password = ref('')
+const phone        = ref('')
+const password     = ref('')
 const showPassword = ref(false)
-const loading = ref(false)
-const error = ref('')
-
-const isEmailInput = computed(() => identifier.value.includes('@'))
+const loading      = ref(false)
+const error        = ref('')
 
 const handleLogin = async () => {
   error.value = ''
-  if (!identifier.value.trim() || !password.value) {
+  if (!phone.value.trim() || !password.value) {
     error.value = 'Please fill in all fields.'
     return
   }
   loading.value = true
-  await new Promise(r => setTimeout(r, 600))
-  const result = login(identifier.value.trim(), password.value)
+  const result = await login(phone.value.trim(), password.value)
   loading.value = false
 
   if (result.success) {
     router.push(result.role === 'admin' ? '/admin/dashboard' : '/my-orders')
   } else {
-    error.value = result.message
+    error.value = result.message || 'Invalid phone number or password.'
   }
 }
 </script>
