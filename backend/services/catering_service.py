@@ -701,3 +701,118 @@ def update_catalog_item(item_id: int, updates: dict) -> dict:
         conn.close()
         
     return {"status": "success", "message": "Catalog item updated successfully."}
+
+
+def get_analytics_data() -> dict:
+    """
+    Fetches aggregated monthly revenue and monthly enquiries for the admin dashboard.
+    """
+    conn = get_db_connection()
+    cur = conn.cursor()
+    
+    monthly_revenue = []
+    monthly_enquiries = []
+    
+    try:
+        # --- 1. Calculate Monthly Revenue ---
+        # We group by the year-month of the payment_date in the PAYMENTS table
+        cur.execute("""
+            SELECT strftime('%Y-%m', payment_date) AS month_val, SUM(amount_paid) AS total_amount
+            FROM PAYMENTS
+            WHERE order_type = 'Catering' AND payment_date IS NOT NULL
+            GROUP BY month_val
+            ORDER BY month_val ASC
+        """)
+        revenue_rows = cur.fetchall()
+        
+        for row in revenue_rows:
+            if row["month_val"]:
+                # Convert '2026-01' to 'Jan 2026'
+                dt = datetime.strptime(row["month_val"], "%Y-%m")
+                monthly_revenue.append({
+                    "month": dt.strftime("%b %Y"),
+                    "amount": float(row["total_amount"])
+                })
+
+        # --- 2. Calculate Monthly Enquiries ---
+        # We group by the year-month of the created_at timestamp in the SALES_LEADS table
+        cur.execute("""
+            SELECT strftime('%Y-%m', created_at) AS month_val, COUNT(id) AS lead_count
+            FROM SALES_LEADS
+            WHERE created_at IS NOT NULL
+            GROUP BY month_val
+            ORDER BY month_val ASC
+        """)
+        enquiry_rows = cur.fetchall()
+        
+        for row in enquiry_rows:
+            if row["month_val"]:
+                # Convert '2026-01' to 'Jan 2026'
+                dt = datetime.strptime(row["month_val"], "%Y-%m")
+                monthly_enquiries.append({
+                    "month": dt.strftime("%b %Y"),
+                    "count": int(row["lead_count"])
+                })
+                
+        conn.close()
+        
+    except Exception as e:
+        if conn:
+            conn.close()
+        return {
+            "status": "error",
+            "message": f"Could not fetch analytics data: {str(e)}"
+        }
+
+    # Return exactly the structure the frontend requested
+    return {
+        "status": "success",
+        "data": {
+            "monthly_revenue": monthly_revenue,
+            "monthly_enquiries": monthly_enquiries
+        }
+    }
+
+def get_full_catalog() -> dict:
+    """
+    Fetches the complete menu catalog for the Admin Menu Management tab.
+    Replaces the static frontend data.json file.
+    """
+    conn = get_db_connection()
+    cur = conn.cursor()
+    
+    try:
+        cur.execute("""
+            SELECT id, item_name, course_category, sub_category, price, is_available 
+            FROM CATERING_MENU_CATALOG 
+            ORDER BY course_category, sub_category, item_name
+        """)
+        rows = cur.fetchall()
+        
+        catalog_data = []
+        for row in rows:
+            catalog_data.append({
+                "id": row["id"],
+                "item_name": row["item_name"],
+                "course_category": row["course_category"],
+                # Safely handle null sub-categories by defaulting to empty string
+                "sub_category": row["sub_category"] if row["sub_category"] else "",
+                "price": float(row["price"] or 0.0),
+                # SQLite stores booleans as 1 or 0; this converts them to True/False for JSON
+                "is_available": bool(row["is_available"])
+            })
+            
+    except Exception as e:
+        conn.close()
+        return {
+            "status": "error",
+            "message": f"Could not fetch the catalog: {str(e)}"
+        }
+        
+    conn.close()
+    
+    return {
+        "status": "success",
+        "data": catalog_data
+    }
+
