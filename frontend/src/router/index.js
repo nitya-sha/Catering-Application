@@ -5,7 +5,7 @@ import Register from '../views/Register.vue'
 import AdminDashboard from '../views/AdminDashboard.vue'
 import GetEstimate from '../views/GetEstimate.vue'
 import Menu from '../views/Menu.vue'
-import Snacks from '../views/Snacks.vue' 
+import Snacks from '../views/Snacks.vue'
 
 const routes = [
   { path: '/', component: Home },
@@ -13,7 +13,7 @@ const routes = [
   { path: '/register', component: Register },
   { path: '/estimate', component: GetEstimate },
   { path: '/menu', component: Menu },
-  { path: '/customize-menu', redirect: '/menu' }, // keep old route working
+  { path: '/customize-menu', redirect: '/menu' },
   { path: '/snacks', component: Snacks },
   {
     path: '/admin/dashboard',
@@ -22,7 +22,8 @@ const routes = [
       const session = localStorage.getItem('sricaterers_session')
       if (!session) return '/login'
       const user = JSON.parse(session)
-      if (user.role !== 'admin') return '/'
+      // Fix: case-insensitive role check
+      if (user.role?.toLowerCase() !== 'admin') return '/'
     }
   },
   {

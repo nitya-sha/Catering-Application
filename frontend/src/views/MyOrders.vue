@@ -41,16 +41,30 @@
               {{ currentUser?.email }}
             </span>
           </div>
+          <button @click="showChangePassword = true"
+            class="flex items-center gap-1.5 text-xs text-[#7a1c2e] font-medium hover:underline mt-2">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
+            </svg>
+            Change Password
+          </button>
         </div>
       </div>
 
       <!-- Tabs -->
-      <div class="flex gap-2 mb-6">
+
+      <!-- Tabs -->
+      <div class="flex gap-1 mb-6 bg-white border border-[#e8ddd0] rounded-xl p-1 shadow-sm w-fit">
         <button v-for="tab in tabs" :key="tab.key" @click="activeTab = tab.key"
-          :class="activeTab === tab.key ? 'bg-white border-[#ddd] text-[#1a1a1a] font-semibold shadow-sm' : 'text-[#888] hover:text-[#555]'"
-          class="px-5 py-2 rounded-lg border border-transparent text-sm transition-all duration-150">
+          :class="activeTab === tab.key
+            ? 'bg-[#7a1c2e] text-white shadow-sm'
+            : 'text-[#888] hover:text-[#555] hover:bg-[#f5f0e8]'"
+          class="px-5 py-2 rounded-lg text-sm font-medium transition-all duration-150">
           {{ tab.label }}
-          <span v-if="tab.count > 0" class="ml-1.5 text-xs bg-[#7a1c2e]/10 text-[#7a1c2e] px-1.5 py-0.5 rounded-full font-semibold">
+          <span v-if="tab.count > 0"
+            :class="activeTab === tab.key ? 'bg-white/20 text-white' : 'bg-[#7a1c2e]/10 text-[#7a1c2e]'"
+            class="ml-1.5 text-xs px-1.5 py-0.5 rounded-full font-semibold">
             {{ tab.count }}
           </span>
         </button>
@@ -73,71 +87,161 @@
 
         <div v-else class="space-y-4">
           <div v-for="order in myEstimates" :key="order.id"
-            class="bg-white rounded-xl border border-[#e8ddd0] p-5 shadow-sm hover:shadow-md transition-shadow">
+            class="bg-white rounded-xl border border-[#e8ddd0] shadow-sm hover:shadow-md transition-shadow overflow-hidden">
 
-            <!-- Draft banner -->
-            <div v-if="order.status === 'draft'"
-              class="bg-amber-50 border border-amber-200 rounded-lg px-4 py-2.5 mb-4 flex items-center justify-between">
-              <div class="flex items-center gap-2">
-                <span class="text-amber-600 text-sm">📋</span>
-                <p class="text-amber-700 text-xs font-medium">Saved as draft. Complete your order to confirm it.</p>
+            <!-- Card Header -->
+            <div class="p-5 pb-4">
+              <!-- Status bar at top -->
+              <div :class="{
+                'bg-amber-50 border-amber-200':   order.status === 'draft' || order.status === 'pending',
+                'bg-blue-50 border-blue-200':     order.status === 'confirmed',
+                'bg-emerald-50 border-emerald-200': order.status === 'completed',
+                'bg-red-50 border-red-200':       order.status === 'cancelled',
+              }" class="border-b px-5 py-2.5 flex items-center justify-between -mx-0 rounded-t-xl">
+                <div class="flex items-center gap-2">
+                  <span :class="statusClass(order.status)"
+                    class="px-2.5 py-0.5 rounded-full text-xs font-semibold capitalize">
+                    {{ order.status }}
+                  </span>
+                  <span class="text-xs text-[#aaa]">Ref: {{ order.id }} · {{ order.date }}</span>
+                </div>
+                <p class="font-bold text-[#7a1c2e] text-lg" style="font-family: 'Georgia', serif;">
+                  ₹{{ order.amount.toLocaleString('en-IN') }}
+                </p>
               </div>
-              <button @click="completeOrder(order)"
-                class="px-3 py-1.5 bg-[#7a1c2e] text-white text-xs font-semibold rounded-lg hover:bg-[#8f2035] transition-colors flex-shrink-0 ml-3">
-                Complete Order
-              </button>
-            </div>
 
-            <div class="flex items-start justify-between mb-2">
-              <div class="flex items-center gap-2 flex-wrap">
-                <h3 class="font-bold text-[#1a1a1a]" style="font-family: 'Georgia', serif;">
+              <div class="pt-4">
+                <!-- Draft action banner -->
+                <div v-if="order.status === 'draft'"
+                  class="bg-amber-50 border border-amber-200 rounded-lg px-4 py-2.5 mb-4 flex items-center justify-between">
+                  <div class="flex items-center gap-2">
+                    <span class="text-amber-600">📋</span>
+                    <p class="text-amber-700 text-xs font-medium">Saved as draft. Complete to confirm.</p>
+                  </div>
+                  <button @click="completeOrder(order)"
+                    class="px-3 py-1.5 bg-[#7a1c2e] text-white text-xs font-semibold rounded-lg hover:bg-[#8f2035] transition-colors ml-3 flex-shrink-0">
+                    Complete Order
+                  </button>
+                </div>
+
+                <!-- Title + date -->
+                <h3 class="font-bold text-[#1a1a1a] text-xl mb-1" style="font-family: 'Georgia', serif;">
                   {{ order.functionType || order.type }}
                 </h3>
-                <span :class="{
-                  'bg-gray-100 text-gray-600': order.status === 'draft',
-                  'bg-amber-100 text-amber-700': order.status === 'pending',
-                  'bg-blue-100 text-blue-700': order.status === 'confirmed',
-                  'bg-emerald-100 text-emerald-700': order.status === 'completed',
-                  'bg-red-100 text-red-700': order.status === 'cancelled',
-                }" class="px-2.5 py-0.5 rounded-full text-xs font-semibold capitalize">
-                  {{ order.status }}
+                <div v-if="order.startDate" class="flex items-center gap-1.5 text-sm text-[#777] mb-4">
+                  <svg class="w-3.5 h-3.5 text-[#7a1c2e]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                      d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                  </svg>
+                  {{ order.startDate }}
+                  <span v-if="order.endDate && order.endDate !== order.startDate"> → {{ order.endDate }}</span>
+                  <span v-if="order.numberOfDays" class="ml-1 px-2 py-0.5 bg-[#7a1c2e]/8 text-[#7a1c2e] text-xs rounded-full font-medium">
+                    {{ order.numberOfDays }} day{{ order.numberOfDays !== 1 ? 's' : '' }}
+                  </span>
+                </div>
+              </div>
+
+              <!-- ── DAY-WISE BREAKDOWN ── -->
+              <div v-if="order.days && order.days.length > 0" class="mb-4">
+                <p class="text-xs font-semibold uppercase tracking-wider text-[#bbb] mb-2">Day-wise Plan</p>
+                <div class="space-y-2">
+                  <div v-for="(day, idx) in order.days" :key="idx"
+                    class="rounded-xl border border-[#ede5da] overflow-hidden">
+                    <!-- Day header -->
+                    <div class="bg-[#f9f5f0] px-3 py-2 flex items-center justify-between">
+                      <div class="flex items-center gap-2">
+                        <span class="w-5 h-5 rounded-full bg-[#7a1c2e] text-white text-[10px] font-bold flex items-center justify-center flex-shrink-0">
+                          {{ idx + 1 }}
+                        </span>
+                        <span class="font-semibold text-sm text-[#1a1a1a]">{{ day.name || 'Day ' + (idx + 1) }}</span>
+                      </div>
+                      <!-- Per-day guest count -->
+                      <span class="flex items-center gap-1 text-xs font-medium text-[#7a1c2e] bg-[#7a1c2e]/8 px-2 py-0.5 rounded-full">
+                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+                        </svg>
+                        {{ day.guests || 0 }} guests
+                      </span>
+                    </div>
+                    <!-- Meals -->
+                    <div class="px-3 py-2.5 bg-white flex flex-wrap gap-1.5">
+                      <template v-for="(mealItems, mealName) in dayMeals(day)" :key="mealName">
+                        <span class="px-2 py-1 bg-[#faf7f3] border border-[#e8ddd0] text-[#555] text-xs rounded-lg">
+                          <span class="font-semibold text-[#7a1c2e]">{{ mealName }}:</span> {{ mealItems }}
+                        </span>
+                      </template>
+                      <span v-if="!hasMeals(day)" class="text-xs text-[#ccc] italic py-1">No meals selected</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Fallback tags for old orders without day data -->
+              <div v-else class="flex flex-wrap gap-2 mb-4">
+                <span v-for="tag in itemTags(order.items)" :key="tag"
+                  class="px-2.5 py-1 bg-[#f5f0e8] text-[#555] text-xs rounded-lg border border-[#e8ddd0]">
+                  {{ tag }}
                 </span>
               </div>
-              <p class="font-bold text-[#7a1c2e] text-lg flex-shrink-0" style="font-family: 'Georgia', serif;">
-                ₹{{ order.amount.toLocaleString('en-IN') }}
-              </p>
+
+              <!-- ── PAYMENT SUMMARY ── -->
+              <div v-if="order.status !== 'draft' && order.status !== 'cancelled'"
+                class="grid grid-cols-3 gap-2 mb-4">
+                <div class="bg-[#f9f5f0] rounded-lg p-3 text-center">
+                  <p class="text-xs text-[#999] mb-0.5">Total</p>
+                  <p class="font-bold text-sm text-[#1a1a1a]">₹{{ order.amount.toLocaleString('en-IN') }}</p>
+                </div>
+                <div class="bg-emerald-50 border border-emerald-200 rounded-lg p-3 text-center">
+                  <p class="text-xs text-emerald-600 mb-0.5">Advance Paid</p>
+                  <p class="font-bold text-sm text-emerald-700">
+  ₹{{ (order.amountPaid || Math.round(order.amount * 0.2)).toLocaleString('en-IN') }}
+</p>
+                </div>
+                <div class="bg-amber-50 border border-amber-200 rounded-lg p-3 text-center">
+                  <p class="text-xs text-amber-600 mb-0.5">Remaining</p>
+                  <p class="font-bold text-sm text-amber-700">
+                    ₹{{ (order.status === 'completed' ? 0 : Math.round(order.amount * 0.8)).toLocaleString('en-IN') }}
+                  </p>
+                </div>
+              </div>
+
+              <!-- ── CALL ADMIN BANNER (confirmed orders) ── -->
+              <div v-if="order.status === 'confirmed'"
+                class="bg-blue-50 border border-blue-200 rounded-lg px-4 py-3 flex items-center justify-between mb-1">
+                <div>
+                  <p class="text-blue-800 text-xs font-semibold">Want to change your menu?</p>
+                  <p class="text-blue-600 text-xs mt-0.5">Your order is confirmed. Please call us to make changes.</p>
+                </div>
+                <a href="tel:+919876543210"
+                  class="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 text-white text-xs font-semibold rounded-lg hover:bg-blue-700 transition-colors flex-shrink-0 ml-3">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                      d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
+                  </svg>
+                  Call Admin
+                </a>
+              </div>
             </div>
 
-            <p class="text-xs text-[#aaa] mb-3">Created: {{ order.date }} · Ref: {{ order.id }}</p>
-
-            <div class="flex flex-wrap items-center gap-4 mb-3 text-sm text-[#666]">
-              <span v-if="order.startDate" class="flex items-center gap-1.5">
-                <svg class="w-3.5 h-3.5 text-[#7a1c2e]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <!-- Card Footer actions -->
+            <div class="border-t border-[#f0e8de] px-5 py-3 flex items-center justify-between bg-[#fdfaf7]">
+              <!-- Edit Menu — for pending AND draft -->
+              <RouterLink v-if="order.status === 'pending' || order.status === 'draft'"
+                :to="`/estimate?edit=${order.id}`"
+                class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#7a1c2e]
+                       border border-[#7a1c2e]/30 rounded-lg hover:bg-[#7a1c2e]/5 transition-colors">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                    d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                    d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                 </svg>
-                {{ order.startDate }}
-              </span>
-              <span v-if="order.guests" class="flex items-center gap-1.5">
-                <svg class="w-3.5 h-3.5 text-[#7a1c2e]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                    d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
-                </svg>
-                {{ order.guests }} guests
-              </span>
-            </div>
+                Edit Menu
+              </RouterLink>
+              <div v-else></div>
 
-            <div class="flex flex-wrap gap-2 mb-4">
-              <span v-for="tag in itemTags(order.items)" :key="tag"
-                class="px-2.5 py-1 bg-[#f5f0e8] text-[#555] text-xs rounded-lg border border-[#e8ddd0]">
-                {{ tag }}
-              </span>
-            </div>
-
-            <!-- Cancel button — only for draft and pending -->
-            <div v-if="order.status === 'draft' || order.status === 'pending'"
-              class="border-t border-[#f0e8de] pt-3 flex justify-end">
-              <button @click="promptCancel(order)"
+              <!-- Cancel — only for draft and pending -->
+              <button v-if="order.status === 'draft' || order.status === 'pending'"
+                @click="promptCancel(order)"
                 class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-red-500
                        border border-red-200 rounded-lg hover:bg-red-50 transition-colors">
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -162,12 +266,8 @@
             <div class="flex items-start justify-between mb-2">
               <div class="flex items-center gap-2">
                 <h3 class="font-bold text-[#1a1a1a]">{{ order.id }}</h3>
-                <span :class="{
-                  'bg-amber-100 text-amber-700': order.status === 'pending',
-                  'bg-blue-100 text-blue-700': order.status === 'confirmed',
-                  'bg-emerald-100 text-emerald-700': order.status === 'completed',
-                  'bg-red-100 text-red-700': order.status === 'cancelled',
-                }" class="px-2.5 py-0.5 rounded-full text-xs font-semibold capitalize">
+                <span :class="statusClass(order.status)"
+                  class="px-2.5 py-0.5 rounded-full text-xs font-semibold capitalize">
                   {{ order.status }}
                 </span>
               </div>
@@ -196,8 +296,8 @@
               <span class="font-medium text-[#333]">{{ selectedDraft.startDate }}</span>
             </div>
             <div class="flex justify-between text-sm">
-              <span class="text-[#777]">Guests</span>
-              <span class="font-medium text-[#333]">{{ selectedDraft.guests }}</span>
+              <span class="text-[#777]">Total Guests</span>
+              <span class="font-medium text-[#333]">{{ totalGuests(selectedDraft) }}</span>
             </div>
             <div class="h-px bg-[#e8ddd0]"></div>
             <div class="flex justify-between text-sm font-bold">
@@ -208,7 +308,7 @@
           <div class="bg-[#7a1c2e]/5 border border-[#7a1c2e]/20 rounded-xl p-4 mb-5">
             <p class="text-xs text-[#7a1c2e] font-semibold mb-0.5">Advance Payment (20%)</p>
             <p class="text-xl font-bold text-[#7a1c2e]">₹{{ Math.round(selectedDraft.amount * 0.2).toLocaleString('en-IN') }}</p>
-            <p class="text-xs text-[#999] mt-1">Remaining ₹{{ Math.round(selectedDraft.amount * 0.8).toLocaleString('en-IN') }} on event day.</p>
+            <p class="text-xs text-[#999] mt-1">Remaining ₹{{ Math.round(selectedDraft.amount * 0.8).toLocaleString('en-IN') }} due on event day.</p>
           </div>
           <div class="flex gap-3">
             <button @click="confirmDraftOrder"
@@ -252,40 +352,243 @@
       </div>
 
     </div>
+    <!-- Change Password Popup -->
+    <div v-if="showChangePassword" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center px-4">
+      <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6">
+        <div class="flex items-center justify-between mb-5">
+          <h3 class="text-lg font-bold text-[#1a1a1a]" style="font-family: 'Georgia', serif;">Change Password</h3>
+          <button @click="showChangePassword = false; passwordError = ''; passwordSuccess = false"
+            class="w-8 h-8 flex items-center justify-center rounded-full hover:bg-[#f5f0e8]">
+            <svg class="w-5 h-5 text-[#777]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+        <div v-if="passwordSuccess"
+          class="mb-4 px-4 py-3 bg-green-50 border border-green-200 rounded-lg text-green-700 text-sm">
+          Password changed successfully!
+        </div>
+        <div v-if="passwordError"
+          class="mb-4 px-4 py-3 bg-red-50 border border-red-200 rounded-lg text-red-600 text-sm">
+          {{ passwordError }}
+        </div>
+        <div class="space-y-4">
+          <div>
+            <label class="block text-sm font-medium text-[#444] mb-1.5">Current Password</label>
+            <input v-model="passwordForm.current" type="password" placeholder="Enter current password"
+              class="w-full px-4 py-3 rounded-lg border border-[#ddd] bg-[#fafafa] text-sm
+                     focus:outline-none focus:border-[#7a1c2e]" />
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-[#444] mb-1.5">New Password</label>
+            <input v-model="passwordForm.newPass" type="password" placeholder="Min. 6 characters"
+              class="w-full px-4 py-3 rounded-lg border border-[#ddd] bg-[#fafafa] text-sm
+                     focus:outline-none focus:border-[#7a1c2e]" />
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-[#444] mb-1.5">Confirm New Password</label>
+            <input v-model="passwordForm.confirm" type="password" placeholder="Re-enter new password"
+              class="w-full px-4 py-3 rounded-lg border border-[#ddd] bg-[#fafafa] text-sm
+                     focus:outline-none focus:border-[#7a1c2e]" />
+          </div>
+          <button @click="handleChangePassword" :disabled="passwordLoading"
+            class="w-full py-3 bg-gradient-to-r from-[#7a1c2e] to-[#a52840] text-white font-semibold
+                   rounded-lg hover:shadow-md transition-all duration-200 text-sm disabled:opacity-60">
+            {{ passwordLoading ? 'Changing...' : 'Change Password' }}
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
+
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted, reactive } from 'vue'
 import { useAuth } from '../composables/useAuth'
 import { useOrders } from '../composables/useOrders'
+import menuData from '../data/data.json'
 
-const { currentUser } = useAuth()
-const { orders, updateOrderStatus } = useOrders()
+const API_BASE = 'http://127.0.0.1:8000'
 
-const activeTab = ref('estimates')
+const { currentUser, authFetch } = useAuth()
+const { updateOrderStatus } = useOrders()
+
+// ── Build flat id→name lookup from new sub-category structure ──
+const allMenuItems = (() => {
+  const map = {}
+  const meals = ['Breakfast', 'Lunch', 'Tiffin', 'Dinner']
+  meals.forEach(meal => {
+    const mealData = menuData.menuData?.[meal]
+    if (!mealData) return
+    // New structure: each key is a sub-category containing an array of items
+    Object.values(mealData).forEach(items => {
+      if (Array.isArray(items)) {
+        items.forEach(item => { map[item.id] = item.name })
+      }
+    })
+  })
+  return map
+})()
+
+// ── State ──
+const activeTab     = ref('estimates')
 const selectedDraft = ref(null)
 const orderToCancel = ref(null)
+const backendOrders = ref([])
+const loading       = ref(false)
+// ── Change password state ──
+const showChangePassword = ref(false)
+const passwordForm = reactive({ current: '', newPass: '', confirm: '' })
+const passwordError = ref('')
+const passwordSuccess = ref(false)
+const passwordLoading = ref(false)
+
+async function handleChangePassword() {
+  passwordError.value = ''
+  passwordSuccess.value = false
+  if (!passwordForm.current || !passwordForm.newPass || !passwordForm.confirm) {
+    passwordError.value = 'Please fill in all fields.'
+    return
+  }
+  if (passwordForm.newPass.length < 6) {
+    passwordError.value = 'New password must be at least 6 characters.'
+    return
+  }
+  if (passwordForm.newPass !== passwordForm.confirm) {
+    passwordError.value = 'New passwords do not match.'
+    return
+  }
+  passwordLoading.value = true
+  try {
+    const res = await authFetch(`${API_BASE}/api/auth/change-password`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        current_password: passwordForm.current,
+        new_password: passwordForm.newPass,
+      })
+    })
+    if (res && res.ok) {
+      passwordSuccess.value = true
+      passwordForm.current = ''
+      passwordForm.newPass = ''
+      passwordForm.confirm = ''
+    } else {
+      const data = await res.json()
+      passwordError.value = data.detail || 'Failed to change password.'
+    }
+  } catch (e) {
+    passwordError.value = 'Could not connect to server.'
+  } finally {
+    passwordLoading.value = false
+  }
+}
+
+// ── Fetch orders from backend ──
+onMounted(async () => {
+  loading.value = true
+  try {
+    const res = await authFetch(`${API_BASE}/api/catering/my-orders`)
+    const data = await res.json()
+    if (res.ok && data.data) {
+  backendOrders.value = data.data
+    .filter(o => o.order_id !== null)
+    .map(o => ({
+        id:           o.id || o.lead_id,
+        customer:     o.customer_name || currentUser.value?.name || '',
+        phone:        o.phone_number  || currentUser.value?.phone || '',
+        type:         'Catering',
+        functionType: o.function_name || o.function_type || '',
+        startDate:    o.start_date    || o.dates_of_function?.[0] || '',
+        endDate:      o.end_date      || o.dates_of_function?.at(-1) || '',
+        amount:      o.total_estimate || o.total_amount || o.total_bill_amount || 0,
+amountPaid:  o.amount_paid || 0,
+paymentMade: o.payment_made || false,
+        date:         o.created_at?.split('T')[0] || o.start_date || '',
+        status: (() => {
+  const s = o.status?.toLowerCase() || ''
+  if (s === 'new lead' || s === 'new_lead') return 'pending'
+  if (s === 'estimation submitted') return o.payment_made ? 'confirmed' : 'draft'
+  if (s === 'confirmed') return 'confirmed'
+  if (s === 'completed') return 'completed'
+  if (s === 'cancelled') return 'cancelled'
+  if (s === 'draft') return 'draft'
+  return 'pending'
+})(),
+        days:         o.menu_data?.days || o.days || [],
+        orderId:      o.order_id || null,
+        items:        o.items || '',
+        guests:       o.guests || 0,
+      }))
+    }
+  } catch (e) {
+    console.warn('Backend unavailable, falling back to localStorage')
+  } finally {
+    loading.value = false
+  }
+})
+
+// ── Use backend orders if available, else fall back to localStorage ──
+const { orders } = useOrders()
 
 const myOrders = computed(() => {
+  if (backendOrders.value.length > 0) return backendOrders.value
+  // localStorage fallback
   if (!currentUser.value?.phone) return []
   const phone = currentUser.value.phone.replace(/\s+/g, '')
   return orders.value.filter(o => o.phone && o.phone.replace(/\s+/g, '') === phone)
 })
 
 const myEstimates = computed(() => myOrders.value.filter(o => o.type === 'Catering'))
-const myHistory = computed(() => myOrders.value.filter(o => o.type === 'Snack' || o.status === 'completed'))
+const myHistory   = computed(() => myOrders.value.filter(o => o.type === 'Snack' || o.status === 'completed'))
 
 const tabs = computed(() => [
   { key: 'estimates', label: 'Saved Estimates', count: myEstimates.value.length },
-  { key: 'history', label: 'Order History', count: myHistory.value.length },
+  { key: 'history',   label: 'Order History',   count: myHistory.value.length   },
 ])
+
+// ── helpers ──────────────────────────────────────────────
+
+function statusClass(s) {
+  return {
+    'bg-gray-100 text-gray-600':       s === 'draft',
+    'bg-amber-100 text-amber-700':     s === 'pending',
+    'bg-blue-100 text-blue-700':       s === 'confirmed',
+    'bg-emerald-100 text-emerald-700': s === 'completed',
+    'bg-red-100 text-red-700':         s === 'cancelled',
+  }
+}
+
+function totalGuests(order) {
+  if (order.days && order.days.length > 0)
+    return order.days.reduce((sum, d) => sum + (parseInt(d.guests) || 0), 0)
+  return order.guests || 0
+}
+
+function dayMeals(day) {
+  const result = {}
+  const mealKeys = ['Breakfast', 'Lunch', 'Tiffin', 'Dinner']
+  for (const meal of mealKeys) {
+    const ids = day.selectedItems?.[meal] ?? []
+    if (ids.length > 0) {
+      const names = ids.map(id => allMenuItems[id] || id).filter(Boolean)
+      if (names.length) result[meal] = names.join(', ')
+    }
+  }
+  return result
+}
+
+function hasMeals(day) {
+  return Object.keys(dayMeals(day)).length > 0
+}
 
 function itemTags(items) {
   if (!items) return []
   if (items.includes('|')) return items.split('|').map(s => s.trim()).filter(Boolean).slice(0, 4)
   return items.split(',').map(s => s.trim()).filter(Boolean).slice(0, 4)
 }
+
+// ── actions ──────────────────────────────────────────────
 
 function completeOrder(order) { selectedDraft.value = order }
 
@@ -296,10 +599,30 @@ function confirmDraftOrder() {
 }
 
 function promptCancel(order) { orderToCancel.value = order }
-
-function confirmCancel() {
+async function confirmCancel() {
   if (!orderToCancel.value) return
-  updateOrderStatus(orderToCancel.value.id, 'cancelled')
+  const order = orderToCancel.value
+
+  // Update localStorage
+  updateOrderStatus(order.id, 'cancelled')
+
+  // Cancel on backend if numeric ID
+  if (!String(order.id).startsWith('SR')) {
+    try {
+      if (order.orderId) {
+        await authFetch(`${API_BASE}/api/catering/my-orders/${order.orderId}`, {
+          method: 'DELETE'
+        })
+      } else {
+        await authFetch(`${API_BASE}/api/catering/my-orders/${order.id}`, {
+          method: 'DELETE'
+        })
+      }
+    } catch (e) { console.warn('Cancel API unavailable', e) }
+  }
+
+  // Remove from UI immediately
+  backendOrders.value = backendOrders.value.filter(o => o.id !== order.id)
   orderToCancel.value = null
 }
 </script>
