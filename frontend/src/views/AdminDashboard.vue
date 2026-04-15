@@ -184,6 +184,17 @@
                         </svg>
                         Delete
                       </button>
+                      <!-- Procurement button — only for confirmed/completed orders with orderId -->
+                      <button v-if="req.type === 'Catering' && req.orderId && (req.status === 'confirmed' || req.status === 'completed')"
+                        @click="openProcurement(req)"
+                        class="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#2d5a27]
+                               border border-[#2d5a27]/30 rounded-lg hover:bg-[#2d5a27]/5 transition-colors whitespace-nowrap">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
+                        </svg>
+                        Procurement
+                      </button>
                     </div>
                   </td>
                 </tr>
@@ -267,7 +278,75 @@
         </div>
       </div>
     </div>
-
+<!-- ── PROCUREMENT POPUP ── -->
+    <div v-if="procurementOrder" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center px-4">
+      <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg">
+        <div class="flex items-center justify-between px-6 py-4 border-b border-[#f0e8de]">
+          <div>
+            <h3 class="text-lg font-bold text-[#1a1a1a]" style="font-family: 'Georgia', serif;">
+              Procurement — Order #{{ procurementOrder.id }}
+            </h3>
+            <p class="text-xs text-[#999] mt-0.5">
+              {{ procurementOrder.customer }} · {{ procurementOrder.functionType }} · {{ procurementOrder.startDate }}
+            </p>
+          </div>
+          <button @click="procurementOrder = null" class="w-8 h-8 flex items-center justify-center rounded-full hover:bg-[#f5f0e8]">
+            <svg class="w-5 h-5 text-[#777]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+        <div class="p-6 space-y-4">
+          <!-- Shopping List -->
+          <div>
+            <label class="block text-sm font-semibold text-[#444] mb-1.5">Shopping List</label>
+            <textarea v-model="procurementForm.shopping_list_text" rows="5"
+              placeholder="e.g. 50kg Rice, 20kg Dal, 10L Ghee..."
+              class="w-full px-3 py-2.5 rounded-lg border border-[#ddd] bg-[#fafafa] text-sm text-[#333]
+                     focus:outline-none focus:border-[#7a1c2e] resize-none"></textarea>
+          </div>
+          <!-- Total Material Cost -->
+          <div>
+            <label class="block text-sm font-semibold text-[#444] mb-1.5">Total Material Cost (₹)</label>
+            <input v-model.number="procurementForm.total_material_cost" type="number" min="0"
+              placeholder="e.g. 5000"
+              class="w-full px-3 py-2.5 rounded-lg border border-[#ddd] bg-[#fafafa] text-sm text-[#333]
+                     focus:outline-none focus:border-[#7a1c2e]" />
+          </div>
+          <!-- Delivery Status -->
+          <div>
+            <label class="block text-sm font-semibold text-[#444] mb-2">Delivery Status</label>
+            <div class="flex gap-4">
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input type="radio" v-model="procurementForm.delivery_status" value="Pending"
+                  class="accent-[#7a1c2e]" />
+                <span class="text-sm text-[#555]">Pending</span>
+              </label>
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input type="radio" v-model="procurementForm.delivery_status" value="Delivered"
+                  class="accent-[#2d5a27]" />
+                <span class="text-sm text-[#555]">Delivered</span>
+              </label>
+            </div>
+          </div>
+          <!-- Error/Success -->
+          <p v-if="procurementError" class="text-red-500 text-xs">{{ procurementError }}</p>
+          <p v-if="procurementSuccess" class="text-green-600 text-xs">Procurement details saved successfully!</p>
+          <!-- Buttons -->
+          <div class="flex gap-3 pt-2">
+            <button @click="saveProcurement" :disabled="procurementLoading"
+              class="flex-1 py-2.5 bg-gradient-to-r from-[#7a1c2e] to-[#a52840] text-white font-semibold
+                     rounded-lg text-sm hover:shadow-md transition-all disabled:opacity-60">
+              {{ procurementLoading ? 'Saving...' : 'Save' }}
+            </button>
+            <button @click="procurementOrder = null"
+              class="px-4 py-2.5 border border-[#ddd] text-[#555] rounded-lg text-sm hover:bg-[#f9f5f0]">
+              Close
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -447,7 +526,73 @@ const handleLogout = () => { logout(); router.push('/login') }
 
 
 const viewingOrder = ref(null)
+// ── Procurement ────────────────────────────────────────────
+const procurementOrder   = ref(null)
+const procurementLoading = ref(false)
+const procurementError   = ref('')
+const procurementSuccess = ref(false)
+const procurementForm    = ref({
+  shopping_list_text:  '',
+  total_material_cost: 0,
+  delivery_status:     'Pending'
+})
 
+async function openProcurement(order) {
+  procurementOrder.value   = order
+  procurementError.value   = ''
+  procurementSuccess.value = false
+  procurementForm.value    = { shopping_list_text: '', total_material_cost: 0, delivery_status: 'Pending' }
+
+  // Try to fetch existing procurement data
+  if (order.orderId) {
+    try {
+      const res = await authFetch(`${API_BASE}/api/catering/orders/${order.orderId}/procurement`)
+      if (res && res.ok) {
+        const data = await res.json()
+        if (data.data) {
+          procurementForm.value = {
+            shopping_list_text:  data.data.shopping_list_text  || '',
+            total_material_cost: data.data.total_material_cost || 0,
+            delivery_status:     data.data.delivery_status     || 'Pending'
+          }
+        }
+      }
+    } catch (e) { console.warn('Could not fetch procurement data', e) }
+  }
+}
+
+async function saveProcurement() {
+  if (!procurementForm.value.shopping_list_text.trim()) {
+    procurementError.value = 'Please enter a shopping list.'
+    return
+  }
+  procurementLoading.value = true
+  procurementError.value   = ''
+  procurementSuccess.value = false
+  try {
+    // Try PUT first (update), then POST (create)
+    let res = await authFetch(`${API_BASE}/api/catering/orders/${procurementOrder.value.orderId}/procurement`, {
+      method: 'PUT',
+      body: JSON.stringify(procurementForm.value)
+    })
+    if (!res || !res.ok) {
+      res = await authFetch(`${API_BASE}/api/catering/orders/${procurementOrder.value.orderId}/procurement`, {
+        method: 'POST',
+        body: JSON.stringify(procurementForm.value)
+      })
+    }
+    if (res && res.ok) {
+      procurementSuccess.value = true
+      setTimeout(() => { procurementSuccess.value = false }, 3000)
+    } else {
+      procurementError.value = 'Failed to save. Please try again.'
+    }
+  } catch (e) {
+    procurementError.value = 'Could not connect to server.'
+  } finally {
+    procurementLoading.value = false
+  }
+}
 // Build flat id→name lookup
 const allMenuItems = (() => {
   const map = {}
