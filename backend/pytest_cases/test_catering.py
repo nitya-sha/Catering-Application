@@ -84,17 +84,23 @@ def test_analytics_success(client, admin_headers):
     assert type(data["monthly_revenue"]) is list
     assert type(data["monthly_enquiries"]) is list
 
-#new
-def test_fetch_catalog_security_block(client, visitor_headers):
-    """Ensure regular users/visitors cannot access the management catalog"""
+def test_fetch_catalog_requires_auth(client):
+    """Ensure completely unauthenticated users cannot access the catalog"""
+    response = client.get("/api/catering/catalog")
+    
+    # Assertions
+    assert response.status_code == 401 # Missing token
+    assert "Not authenticated" in response.json()["detail"]
+
+def test_fetch_catalog_visitor_access(client, visitor_headers):
+    """Ensure regular users (Visitors) CAN successfully fetch the catalog for menu editing"""
     response = client.get("/api/catering/catalog", headers=visitor_headers)
     
     # Assertions
-    assert response.status_code == 403
-    assert "Admin privileges required" in response.json()["detail"]
+    assert response.status_code == 200
+    assert response.json()["status"] == "success"
 
-# new
-def test_fetch_catalog_success(client, admin_headers):
+def test_fetch_catalog_admin_access(client, admin_headers):
     """Ensure Admins can successfully fetch the catalog and verify structure"""
     response = client.get("/api/catering/catalog", headers=admin_headers)
     
@@ -106,8 +112,7 @@ def test_fetch_catalog_success(client, admin_headers):
     assert "data" in data
     assert type(data["data"]) is list
     
-    # If the database has items (like the one we added in test_add_catalog_item_admin_only), 
-    # let's verify the keys match the exact frontend requirement
+    # Verify the keys match the exact frontend requirement
     if len(data["data"]) > 0:
         first_item = data["data"][0]
         expected_keys = ["id", "item_name", "course_category", "sub_category", "price", "is_available"]

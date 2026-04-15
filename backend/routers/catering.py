@@ -325,12 +325,12 @@ def fetch_analytics():
     return result["data"]
 
 
-@router.get("/catalog", dependencies=[Depends(require_admin)])
+@router.get("/catalog", dependencies=[Depends(verify_token)])
 def fetch_catalog():
     """
     API Endpoint to fetch the entire dynamic menu catalog.
-    Enables price and availability updates.
-    LOCKED: Only users with a valid Admin token can access this.
+    Used by Admins for Menu Management and by Users for editing existing orders.
+    LOCKED: Requires a valid user token (Visitor or Admin).
     """
     result = get_full_catalog()
     
