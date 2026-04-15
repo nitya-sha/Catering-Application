@@ -4,7 +4,8 @@ from fastapi import HTTPException, Security
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 
 # In a real production app, keep this string secret and safe!
-SECRET_KEY = "sri-caterers-super-secret-key"
+# Change it to something like this (must be >= 32 characters):
+SECRET_KEY = "sri-caterers-super-secure-jwt-secret-key"
 ALGORITHM = "HS256"
 
 # This tells FastAPI to look for a "Bearer" token in the request headers
