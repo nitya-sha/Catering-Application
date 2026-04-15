@@ -31,8 +31,10 @@ def init_db():
         category TEXT NOT NULL,
         sku_code TEXT UNIQUE NOT NULL,
         item_name TEXT NOT NULL,
+        description TEXT,
         price REAL NOT NULL,
         unit_measure TEXT NOT NULL,
+        image_base64 TEXT,  -- NEW COLUMN FOR BASE64 IMAGES
         is_available BOOLEAN DEFAULT 1
     )
     """)
@@ -181,28 +183,32 @@ def init_db():
     cur.executemany("INSERT OR IGNORE INTO USERS (name, phone_number, role, password_hash, is_verified) VALUES (?, ?, ?, ?, ?)", users_data)
 
     # NEW: Mock Data for Sweets and Savouries
+    placeholder_img = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII="
+
     retail_products_data = [
         # Signature Sweets
-        ('Signature Sweets', 'SWT-001', 'Kasi Halwa', 350.0, '250g', True),
-        ('Signature Sweets', 'SWT-002', 'Pure Ghee Mysore Pak', 280.0, '250g', True),
-        ('Signature Sweets', 'SWT-003', 'Motichoor Laddu', 220.0, '250g', True),
-        ('Signature Sweets', 'SWT-004', 'Badam Halwa', 450.0, '250g', True),
-        ('Signature Sweets', 'SWT-005', 'Jangiri', 200.0, '250g', True),
+        ('Signature Sweets', 'SWT-001', 'Kasi Halwa', 'Traditional ash gourd halwa rich in pure ghee and saffron.', 350.0, '250g', placeholder_img, True),
+        ('Signature Sweets', 'SWT-002', 'Pure Ghee Mysore Pak', 'Melt-in-your-mouth classic sweet made with premium desi ghee.', 280.0, '250g', placeholder_img, True),
+        ('Signature Sweets', 'SWT-003', 'Motichoor Laddu', 'Soft, tiny gram flour pearls bound together with sugar and nuts.', 220.0, '250g', placeholder_img, True),
+        ('Signature Sweets', 'SWT-004', 'Badam Halwa', 'Rich and dense almond fudge slowly cooked in milk and ghee.', 450.0, '250g', placeholder_img, True),
+        ('Signature Sweets', 'SWT-005', 'Jangiri', 'Intricately piped urad dal batter, deep-fried and soaked in rose syrup.', 200.0, '250g', placeholder_img, True),
         
         # Savouries
-        ('Savouries', 'SAV-001', 'Madras Mixture', 180.0, '250g', True),
-        ('Savouries', 'SAV-002', 'Kai Murukku', 220.0, '250g', True),
-        ('Savouries', 'SAV-003', 'Poondu Karasev (Garlic)', 160.0, '250g', True),
-        ('Savouries', 'SAV-004', 'Ribbon Pakoda', 150.0, '250g', True),
-        ('Savouries', 'SAV-005', 'Thattai', 170.0, '250g', True),
+        ('Savouries', 'SAV-001', 'Madras Mixture', 'A crunchy, spicy blend of sev, boondi, roasted peanuts, and curry leaves.', 180.0, '250g', placeholder_img, True),
+        ('Savouries', 'SAV-002', 'Kai Murukku', 'Hand-twisted traditional crunchy snack made from rice flour and butter.', 220.0, '250g', placeholder_img, True),
+        ('Savouries', 'SAV-003', 'Poondu Karasev (Garlic)', 'Spicy, thick gram flour strings infused with a punchy garlic flavor.', 160.0, '250g', placeholder_img, True),
+        ('Savouries', 'SAV-004', 'Ribbon Pakoda', 'Thin, crispy, ribbon-shaped snacks flavored with mild spices.', 150.0, '250g', placeholder_img, True),
+        ('Savouries', 'SAV-005', 'Thattai', 'Crispy, deep-fried flat rice flour discs with subtle hints of chili and dal.', 170.0, '250g', placeholder_img, True),
         
         # Festive Combos
-        ('Festive Combos', 'CMB-001', 'Diwali Grand Sweets Box', 950.0, '1 Box (1kg)', True),
-        ('Festive Combos', 'CMB-002', 'Classic Savoury Sampler', 650.0, '1 Box (750g)', True)
+        ('Festive Combos', 'CMB-001', 'Diwali Grand Sweets Box', 'An assorted 1kg collection of our premium signature sweets perfect for gifting.', 950.0, '1 Box (1kg)', placeholder_img, True),
+        ('Festive Combos', 'CMB-002', 'Classic Savoury Sampler', 'A 750g mix of all our top-selling traditional crunchy savouries.', 650.0, '1 Box (750g)', placeholder_img, True)
     ]
+    
     cur.execute("SELECT COUNT(*) FROM RETAIL_PRODUCTS_CATALOG")
     if cur.fetchone()[0] == 0:
-        cur.executemany("INSERT INTO RETAIL_PRODUCTS_CATALOG (category, sku_code, item_name, price, unit_measure, is_available) VALUES (?, ?, ?, ?, ?, ?)", retail_products_data)
+        # UPDATED INSERT: Added image_base64
+        cur.executemany("INSERT INTO RETAIL_PRODUCTS_CATALOG (category, sku_code, item_name, description, price, unit_measure, image_base64, is_available) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", retail_products_data)
 
     functions_data = [
         # Multi-Day Events
