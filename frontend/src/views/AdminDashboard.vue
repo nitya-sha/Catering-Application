@@ -538,23 +538,23 @@ const procurementForm    = ref({
 })
 
 async function openProcurement(order) {
+  console.log('openProcurement called, orderId:', order.orderId)
   procurementOrder.value   = order
   procurementError.value   = ''
   procurementSuccess.value = false
   procurementForm.value    = { shopping_list_text: '', total_material_cost: 0, delivery_status: 'Pending' }
 
-  // Try to fetch existing procurement data
   if (order.orderId) {
     try {
       const res = await authFetch(`${API_BASE}/api/catering/orders/${order.orderId}/procurement`)
-      if (res && res.ok) {
-        const data = await res.json()
-        if (data.data) {
-          procurementForm.value = {
-            shopping_list_text:  data.data.shopping_list_text  || '',
-            total_material_cost: data.data.total_material_cost || 0,
-            delivery_status:     data.data.delivery_status     || 'Pending'
-          }
+      console.log('Procurement fetch status:', res?.status)
+      const data = await res.json()
+      console.log('Procurement raw response:', JSON.stringify(data))
+      if (res && res.ok && data) {
+        procurementForm.value = {
+          shopping_list_text:  data.shopping_list_text  || '',
+          total_material_cost: data.total_material_cost || 0,
+          delivery_status:     data.delivery_status     || 'Pending'
         }
       }
     } catch (e) { console.warn('Could not fetch procurement data', e) }
