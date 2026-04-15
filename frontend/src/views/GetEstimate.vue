@@ -1,6 +1,6 @@
 <template>
   <div class="min-h-screen bg-[#f5f0e8]">
-    <div class="max-w-2xl mx-auto px-4 py-12">
+    <div class="max-w-4xl mx-auto px-4 py-12">
 
       <!-- Page Title -->
       <div class="text-center mb-10">
@@ -168,22 +168,21 @@
           </div>
 
           <!-- Day Details -->
-          <div class="bg-[#f9f5f0] border border-[#e8ddd0] rounded-xl p-4 mb-5">
-            <div class="grid grid-cols-2 gap-3">
-              <div>
-                <label class="block text-xs font-medium text-[#444] mb-1">Day Name <span class="text-[#aaa]">(optional)</span></label>
-                <input v-model="days[activeDay].name" type="text" placeholder="e.g. Haldi, Sangeet"
-                  class="w-full px-3 py-2 rounded-lg border border-[#ddd] bg-white text-sm focus:outline-none focus:border-[#7a1c2e]" />
-              </div>
-              <div>
-                <label class="block text-xs font-medium text-[#444] mb-1">Guests for this day</label>
-                <input v-model.number="days[activeDay].guests" type="number" placeholder="e.g. 100" min="1"
-                  class="w-full px-3 py-2 rounded-lg border border-[#ddd] bg-white text-sm focus:outline-none focus:border-[#7a1c2e]" />
-              </div>
-            </div>
-          </div>
-
-          <!-- Meal Tabs -->
+<!-- Day Details -->
+<div class="bg-[#f9f5f0] border border-[#e8ddd0] rounded-xl p-4 mb-5">
+  <div class="mb-3">
+    <label class="block text-xs font-medium text-[#444] mb-1">Day Name <span class="text-[#aaa]">(optional)</span></label>
+    <input v-model="days[activeDay].name" type="text" placeholder="e.g. Haldi, Sangeet"
+      class="w-full px-3 py-2 rounded-lg border border-[#ddd] bg-white text-sm focus:outline-none focus:border-[#7a1c2e]" />
+  </div>
+  <div>
+    <label class="block text-xs font-medium text-[#444] mb-1">Special Instructions <span class="text-[#aaa]">(optional)</span></label>
+    <textarea v-model="days[activeDay].comments" rows="2" placeholder="e.g. Less spicy, no garlic, extra plates needed..."
+      class="w-full px-3 py-2 rounded-lg border border-[#ddd] bg-white text-sm focus:outline-none focus:border-[#7a1c2e]"
+      style="resize: vertical; min-height: 60px; field-sizing: content;"></textarea>
+  </div>
+</div>
+          
           <!-- Meal Tabs -->
 <div class="flex gap-1 mb-5 bg-[#f5f0e8] p-1 rounded-lg overflow-x-auto">
  <button v-for="tab in allTabs" :key="tab" @click="activeMeal = tab"
@@ -192,7 +191,29 @@
   {{ tab }}
             </button>
           </div>
-
+<!-- Meal-wise details — only for meal tabs -->
+<div v-if="meals.includes(activeMeal)" class="bg-[#f9f5f0] border border-[#e8ddd0] rounded-xl p-4 mb-5">
+  <p class="text-xs font-semibold text-[#555] uppercase tracking-wide mb-3">{{ activeMeal }} Details</p>
+  <div class="grid grid-cols-3 gap-3">
+    <div>
+      <label class="block text-xs font-medium text-[#444] mb-1">Guests</label>
+      <input v-model.number="days[activeDay].mealDetails[activeMeal].guests" type="number"
+        placeholder="e.g. 100" min="1"
+        class="w-full px-2 py-1.5 rounded-lg border border-[#ddd] bg-white text-sm focus:outline-none focus:border-[#7a1c2e]" />
+    </div>
+    <div>
+      <label class="block text-xs font-medium text-[#444] mb-1">Time</label>
+      <input v-model="days[activeDay].mealDetails[activeMeal].time" type="time"
+        class="w-full px-2 py-1.5 rounded-lg border border-[#ddd] bg-white text-sm focus:outline-none focus:border-[#7a1c2e]" />
+    </div>
+    <div>
+      <label class="block text-xs font-medium text-[#444] mb-1">Venue/Address</label>
+      <input v-model="days[activeDay].mealDetails[activeMeal].address" type="text"
+        placeholder="e.g. Chennai Hall"
+        class="w-full px-2 py-1.5 rounded-lg border border-[#ddd] bg-white text-sm focus:outline-none focus:border-[#7a1c2e]" />
+    </div>
+  </div>
+</div>
           <!-- Sub-category sections — only for meal tabs -->
 <div v-if="meals.includes(activeMeal)">
 <div v-for="(items, subCategory) in currentMealData" :key="subCategory" class="mb-5">
@@ -218,8 +239,8 @@
                 </div>
                 <span :class="activeMeal === meal ? 'text-[#7a1c2e] font-bold' : 'text-[#555]'">
                   ₹{{ calcMealPrice(meal, days[activeDay].selectedItems[meal] || []) }}/head
-                  × {{ days[activeDay].guests || 0 }}
-                  = ₹{{ (calcMealPrice(meal, days[activeDay].selectedItems[meal] || []) * (days[activeDay].guests || 0)).toLocaleString('en-IN') }}
+                  × {{ days[activeDay].mealDetails?.[meal]?.guests || 0 }}
+= ₹{{ (calcMealPrice(meal, days[activeDay].selectedItems[meal] || []) * (days[activeDay].mealDetails?.[meal]?.guests || 0)).toLocaleString('en-IN') }}
                 </span>
               </div>
             </div>
@@ -647,15 +668,21 @@ try {
     }
 
     days.value = order.days.map(d => ({
-      name:   d.name   || '',
-      guests: d.guests || null,
-      selectedItems: {
-        Breakfast:        restoreIds(d.selectedItems?.Breakfast),
-        Lunch:            restoreIds(d.selectedItems?.Lunch),
-        'Evening Tiffin': restoreIds(d.selectedItems?.['Evening Tiffin'] || d.selectedItems?.Tiffin),
-        Dinner:           restoreIds(d.selectedItems?.Dinner),
-      },
-    }))
+  name:     d.name     || '',
+  comments: d.comments || '',
+  selectedItems: {
+    Breakfast:        restoreIds(d.selectedItems?.Breakfast),
+    Lunch:            restoreIds(d.selectedItems?.Lunch),
+    'Evening Tiffin': restoreIds(d.selectedItems?.['Evening Tiffin'] || d.selectedItems?.Tiffin),
+    Dinner:           restoreIds(d.selectedItems?.Dinner),
+  },
+  mealDetails: {
+    Breakfast:        d.mealDetails?.Breakfast        || { guests: null, address: '', time: '' },
+    Lunch:            d.mealDetails?.Lunch            || { guests: null, address: '', time: '' },
+    'Evening Tiffin': d.mealDetails?.['Evening Tiffin'] || { guests: null, address: '', time: '' },
+    Dinner:           d.mealDetails?.Dinner           || { guests: null, address: '', time: '' },
+  }
+}))
     // Restore stalls and services
 if (order.stalls) selectedStalls.value = order.stalls
 if (order.services) selectedServices.value = order.services
@@ -697,9 +724,18 @@ const days        = ref([])
 const isRestoring = ref(false)
 
 function createDay() {
-  return { name: '', guests: null, selectedItems: { Breakfast: [], Lunch: [], 'Evening Tiffin': [], Dinner: [] } }
+  return {
+    name: '',
+    comments: '',
+    selectedItems: { Breakfast: [], Lunch: [], 'Evening Tiffin': [], Dinner: [] },
+    mealDetails: {
+      Breakfast:       { guests: null, address: '', time: '' },
+      Lunch:           { guests: null, address: '', time: '' },
+      'Evening Tiffin': { guests: null, address: '', time: '' },
+      Dinner:          { guests: null, address: '', time: '' },
+    }
+  }
 }
-
 watch(calculatedDays, (n) => {
   if (isRestoring.value) return
   const count   = Math.min(n, 10)
@@ -770,7 +806,8 @@ function dayTotal(dayIndex) {
   if (!day) return 0
   return meals.reduce((sum, meal) => {
     const pp = calcMealPrice(meal, day.selectedItems[meal] || [])
-    return sum + pp * (day.guests || 0)
+    const guests = day.mealDetails?.[meal]?.guests || day.guests || 0
+    return sum + pp * guests
   }, 0)
 }
 
@@ -900,8 +937,9 @@ function buildMenuData() {
     services: selectedServices.value,
     seer:     seerCount.value,
     days: days.value.map(day => ({
-      name:   day.name,
-      guests: day.guests,
+      name:        day.name,
+      comments:    day.comments,
+      mealDetails: day.mealDetails,
       selectedItems: Object.fromEntries(
         Object.entries(day.selectedItems).map(([meal, ids]) => [
           meal,
