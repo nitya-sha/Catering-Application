@@ -566,7 +566,7 @@ try {
               functionType: found.function_type  || found.function_name || '',
               startDate:    found.start_date     || found.dates_of_function?.[0] || '',
               endDate:      found.end_date       || found.dates_of_function?.at(-1) || '',
-              days:         found.days           || [],
+              days:         found.menu_data?.days || found.days || [],
               guests:       found.guests         || 0,
               status: (() => {
                 const s = found.status?.toLowerCase() || ''
@@ -594,7 +594,7 @@ try {
               functionType: found.function_type || found.function_name || '',
               startDate:    found.start_date    || '',
               endDate:      found.end_date      || '',
-              days:         found.days          || [],
+              days:         found.menu_data?.days || found.days || [],
               guests:       found.guests        || 0,
               status:       found.status?.toLowerCase() || 'pending',
             }
@@ -627,15 +627,31 @@ try {
   }
 
   if (order.days && order.days.length > 0) {
+    // Build name→id lookup from catalog
+    const nameToId = {}
+    Object.values(localCatalog.value).forEach(subCats => {
+      Object.values(subCats).forEach(items => {
+        items.forEach(item => { nameToId[item.name] = item.id })
+      })
+    })
+
+    function restoreIds(arr) {
+      return (arr || []).map(val => {
+        if (typeof val === 'number') return val
+        if (!isNaN(val)) return Number(val)
+        return nameToId[val] ?? val
+      }).filter(v => typeof v === 'number')
+    }
+
     days.value = order.days.map(d => ({
       name:   d.name   || '',
       guests: d.guests || null,
       selectedItems: {
-  Breakfast:       [...(d.selectedItems?.Breakfast || [])],
-  Lunch:           [...(d.selectedItems?.Lunch     || [])],
-  'Evening Tiffin': [...(d.selectedItems?.['Evening Tiffin'] || d.selectedItems?.Tiffin || [])],
-  Dinner:          [...(d.selectedItems?.Dinner    || [])],
-},
+        Breakfast:        restoreIds(d.selectedItems?.Breakfast),
+        Lunch:            restoreIds(d.selectedItems?.Lunch),
+        'Evening Tiffin': restoreIds(d.selectedItems?.['Evening Tiffin'] || d.selectedItems?.Tiffin),
+        Dinner:           restoreIds(d.selectedItems?.Dinner),
+      },
     }))
   } else {
     days.value = [{ name: '', guests: order.guests || null, selectedItems: { Breakfast: [], Lunch: [], Tiffin: [], Dinner: [] } }]
