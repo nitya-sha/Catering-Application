@@ -24,9 +24,11 @@ def init_db():
     )
     """)
 
+    # UPDATED: Added category, removed stock_quantity
     cur.execute("""
     CREATE TABLE IF NOT EXISTS RETAIL_PRODUCTS_CATALOG (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
+        category TEXT NOT NULL,
         sku_code TEXT UNIQUE NOT NULL,
         item_name TEXT NOT NULL,
         price REAL NOT NULL,
@@ -47,7 +49,6 @@ def init_db():
     )
     """)
 
-    # Updated Table Schema
     cur.execute("""
     CREATE TABLE IF NOT EXISTS CATERING_FUNCTIONS (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -69,6 +70,7 @@ def init_db():
     )
     """)
 
+    # UPDATED: Added created_at
     cur.execute("""
     CREATE TABLE IF NOT EXISTS SALES_LEADS (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -76,6 +78,7 @@ def init_db():
         function_id INTEGER NOT NULL,
         event_details TEXT,
         status TEXT NOT NULL,
+        created_at TEXT DEFAULT CURRENT_TIMESTAMP,
         FOREIGN KEY (user_id) REFERENCES USERS(id),
         FOREIGN KEY (function_id) REFERENCES CATERING_FUNCTIONS(id)
     )
@@ -112,6 +115,7 @@ def init_db():
     )
     """)
 
+    # UPDATED: Added target_delivery_date
     cur.execute("""
     CREATE TABLE IF NOT EXISTS RETAIL_PRODUCTION_BATCHES (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -120,15 +124,18 @@ def init_db():
         aggregated_items_json TEXT,
         chef_shopping_list TEXT,
         total_batch_cost REAL,
+        target_delivery_date TEXT,
         status TEXT NOT NULL
     )
     """)
 
+    # UPDATED: Added created_at
     cur.execute("""
     CREATE TABLE IF NOT EXISTS RETAIL_ORDERS (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         user_id INTEGER NOT NULL,
         batch_id INTEGER,
+        created_at TEXT DEFAULT CURRENT_TIMESTAMP,
         delivery_date TEXT NOT NULL,
         delivery_address TEXT,
         total_cost REAL,
@@ -162,7 +169,7 @@ def init_db():
     """)
 
     # ==========================================
-    # 2. INSERT USERS & FUNCTIONS
+    # 2. INSERT USERS, RETAIL PRODUCTS & FUNCTIONS
     # ==========================================
 
     users_data = [
@@ -173,7 +180,30 @@ def init_db():
     ]
     cur.executemany("INSERT OR IGNORE INTO USERS (name, phone_number, role, password_hash, is_verified) VALUES (?, ?, ?, ?, ?)", users_data)
 
-    # Updated Functions Data (name, is_multi_day, remarks)
+    # NEW: Mock Data for Sweets and Savouries
+    retail_products_data = [
+        # Signature Sweets
+        ('Signature Sweets', 'SWT-001', 'Kasi Halwa', 350.0, '250g', True),
+        ('Signature Sweets', 'SWT-002', 'Pure Ghee Mysore Pak', 280.0, '250g', True),
+        ('Signature Sweets', 'SWT-003', 'Motichoor Laddu', 220.0, '250g', True),
+        ('Signature Sweets', 'SWT-004', 'Badam Halwa', 450.0, '250g', True),
+        ('Signature Sweets', 'SWT-005', 'Jangiri', 200.0, '250g', True),
+        
+        # Savouries
+        ('Savouries', 'SAV-001', 'Madras Mixture', 180.0, '250g', True),
+        ('Savouries', 'SAV-002', 'Kai Murukku', 220.0, '250g', True),
+        ('Savouries', 'SAV-003', 'Poondu Karasev (Garlic)', 160.0, '250g', True),
+        ('Savouries', 'SAV-004', 'Ribbon Pakoda', 150.0, '250g', True),
+        ('Savouries', 'SAV-005', 'Thattai', 170.0, '250g', True),
+        
+        # Festive Combos
+        ('Festive Combos', 'CMB-001', 'Diwali Grand Sweets Box', 950.0, '1 Box (1kg)', True),
+        ('Festive Combos', 'CMB-002', 'Classic Savoury Sampler', 650.0, '1 Box (750g)', True)
+    ]
+    cur.execute("SELECT COUNT(*) FROM RETAIL_PRODUCTS_CATALOG")
+    if cur.fetchone()[0] == 0:
+        cur.executemany("INSERT INTO RETAIL_PRODUCTS_CATALOG (category, sku_code, item_name, price, unit_measure, is_available) VALUES (?, ?, ?, ?, ?, ?)", retail_products_data)
+
     functions_data = [
         # Multi-Day Events
         ('Wedding', True, 'A beautiful union of two souls and the coming together of two families in joyous celebration.\nFrom vibrant traditional rituals to heartfelt vows, every moment is crafted to create lifelong memories.\nCapture the magic, love, and tradition of your special day with a seamless, elegant experience.'),
