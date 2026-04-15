@@ -184,16 +184,18 @@
           </div>
 
           <!-- Meal Tabs -->
-          <div class="flex gap-1 mb-5 bg-[#f5f0e8] p-1 rounded-lg">
-            <button v-for="meal in meals" :key="meal" @click="activeMeal = meal"
-              :class="activeMeal === meal ? 'bg-white text-[#7a1c2e] shadow-sm font-semibold' : 'text-[#888] hover:text-[#555]'"
-              class="flex-1 py-2 rounded-md text-sm font-medium transition-all duration-150">
-              {{ meal }}
+          <!-- Meal Tabs -->
+<div class="flex gap-1 mb-5 bg-[#f5f0e8] p-1 rounded-lg overflow-x-auto">
+ <button v-for="tab in allTabs" :key="tab" @click="activeMeal = tab"
+  :class="activeMeal === tab ? 'bg-white text-[#7a1c2e] shadow-sm font-semibold' : 'text-[#888] hover:text-[#555]'"
+  class="flex-shrink-0 px-3 py-2 rounded-md text-sm font-medium transition-all duration-150">
+  {{ tab }}
             </button>
           </div>
 
-          <!-- Sub-category sections (replaces old Main Items + Accompaniments) -->
-          <div v-for="(items, subCategory) in currentMealData" :key="subCategory" class="mb-5">
+          <!-- Sub-category sections — only for meal tabs -->
+<div v-if="meals.includes(activeMeal)">
+<div v-for="(items, subCategory) in currentMealData" :key="subCategory" class="mb-5">
             <h3 class="text-sm font-semibold text-[#444] uppercase tracking-wide mb-3">{{ subCategory }}</h3>
             <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
               <label v-for="item in items" :key="item.id"
@@ -226,62 +228,56 @@
               <span class="text-sm font-bold text-[#7a1c2e]">₹{{ dayTotal(activeDay).toLocaleString('en-IN') }}</span>
             </div>
           </div>
-
-          <!-- Add-on Stalls -->
-          <div class="mb-5">
-            <h3 class="text-sm font-semibold text-[#444] uppercase tracking-wide mb-3">
-  Add-on Stalls 
-  <span class="text-[#aaa] font-normal normal-case">(Quoted separately — not included in estimate)</span>
-</h3>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <label v-for="stall in menuData.addOnStalls" :key="stall.id"
-                :class="selectedStalls.includes(stall.id) ? 'border-[#7a1c2e] bg-[#fdf8f5]' : 'border-[#e0d8d0] bg-white'"
-                class="flex items-center justify-between px-3 py-2.5 rounded-lg border cursor-pointer hover:border-[#7a1c2e]/50 transition-all">
-                <div class="flex items-center gap-2">
-                  <input type="checkbox" :value="stall.id" v-model="selectedStalls" class="accent-[#7a1c2e] w-4 h-4" />
-                  <span class="text-xs text-[#333]">{{ stall.name }}</span>
-                </div>
-                <span class="text-xs font-semibold text-[#7a1c2e]">
-                  {{ stall.price > 0 ? '₹' + stall.price.toLocaleString('en-IN') : 'Included' }}
-                </span>
-              </label>
-            </div>
           </div>
 
-          <!-- Seer Bakshanam -->
-          <div class="mb-5">
-            <h3 class="text-sm font-semibold text-[#444] uppercase tracking-wide mb-3">Seer Bakshanam</h3>
-            <div class="relative w-48">
-              <select v-model="seerCount"
-                class="w-full px-3 py-2.5 rounded-lg border border-[#ddd] bg-[#fafafa] text-sm text-[#333]
-                       focus:outline-none focus:border-[#7a1c2e] appearance-none">
-                <option value="">Select count (optional)</option>
-                <option v-for="n in [10, 25, 50, 100]" :key="n" :value="n">{{ n }} sets</option>
-              </select>
-              <svg class="w-4 h-4 text-[#aaa] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-              </svg>
-            </div>
-          </div>
+          <!-- Add-on Stalls tab -->
+<div v-if="activeMeal === 'Add-on Stalls'" class="mb-5">
+  <p class="text-xs text-[#aaa] mb-4">All stalls are quoted separately and not included in the estimate.</p>
+  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+    <label v-for="stall in menuData.addOnStalls" :key="stall.id"
+      :class="selectedStalls.includes(stall.id) ? 'border-[#7a1c2e] bg-[#fdf8f5]' : 'border-[#e0d8d0] bg-white'"
+      class="flex items-center justify-between px-3 py-2.5 rounded-lg border cursor-pointer hover:border-[#7a1c2e]/50 transition-all">
+      <div class="flex items-center gap-2">
+        <input type="checkbox" :value="stall.id" v-model="selectedStalls" class="accent-[#7a1c2e] w-4 h-4" />
+        <span class="text-xs text-[#333]">{{ stall.name }}</span>
+      </div>
+      <span class="text-xs font-semibold text-[#aaa]">Quoted separately</span>
+    </label>
+  </div>
+</div>
 
-          <!-- Outsourced Services -->
-          <div class="mb-8">
-            <h3 class="text-sm font-semibold text-[#444] uppercase tracking-wide mb-3">
-              Outsourced Services <span class="text-[#aaa] font-normal">(Request Only)</span>
-            </h3>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <label v-for="svc in menuData.outsourcedServices" :key="svc.id"
-                :class="selectedServices.includes(svc.id) ? 'border-[#7a1c2e] bg-[#fdf8f5]' : 'border-[#e0d8d0] bg-white'"
-                class="flex items-start gap-2 px-3 py-2.5 rounded-lg border cursor-pointer hover:border-[#7a1c2e]/50 transition-all">
-                <input type="checkbox" :value="svc.id" v-model="selectedServices" class="accent-[#7a1c2e] w-4 h-4 mt-0.5" />
-                <div>
-                  <p class="text-xs font-medium text-[#333]">{{ svc.name }}</p>
-                  <p class="text-[10px] text-[#aaa]">{{ svc.note }}</p>
-                </div>
-              </label>
-            </div>
-          </div>
+<!-- Seer Bakshanam tab -->
+<div v-if="activeMeal === 'Seer Bakshanam'" class="mb-5">
+  <p class="text-xs text-[#aaa] mb-4">Quoted separately and not included in the estimate.</p>
+  <div class="relative w-48">
+    <select v-model="seerCount"
+      class="w-full px-3 py-2.5 rounded-lg border border-[#ddd] bg-[#fafafa] text-sm text-[#333]
+             focus:outline-none focus:border-[#7a1c2e] appearance-none">
+      <option value="">Select count (optional)</option>
+      <option v-for="n in [10, 25, 50, 100]" :key="n" :value="n">{{ n }} sets</option>
+    </select>
+    <svg class="w-4 h-4 text-[#aaa] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
+      fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+    </svg>
+  </div>
+</div>
+
+<!-- Outsourced Services tab -->
+<div v-if="activeMeal === 'Outsourced Services'" class="mb-5">
+  <p class="text-xs text-[#aaa] mb-4">All services are quoted separately and not included in the estimate.</p>
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+    <label v-for="svc in menuData.outsourcedServices" :key="svc.id"
+      :class="selectedServices.includes(svc.id) ? 'border-[#7a1c2e] bg-[#fdf8f5]' : 'border-[#e0d8d0] bg-white'"
+      class="flex items-start gap-2 px-3 py-2.5 rounded-lg border cursor-pointer hover:border-[#7a1c2e]/50 transition-all">
+      <input type="checkbox" :value="svc.id" v-model="selectedServices" class="accent-[#7a1c2e] w-4 h-4 mt-0.5" />
+      <div>
+        <p class="text-xs font-medium text-[#333]">{{ svc.name }}</p>
+        <p class="text-[10px] text-[#aaa]">Quoted separately</p>
+      </div>
+    </label>
+  </div>
+</div>
 
           <button @click="goToReview"
             class="w-full py-3.5 bg-gradient-to-r from-[#7a1c2e] to-[#a52840] text-white font-semibold
@@ -481,6 +477,7 @@ const steps = [
 ]
 
 const meals        = ['Breakfast', 'Lunch', 'Evening Tiffin', 'Dinner']
+const allTabs      = [...meals, 'Seer Bakshanam', 'Add-on Stalls', 'Outsourced Services']
 const currentStep  = ref(1)
 const stepError    = ref('')
 const stepLoading  = ref(false)
@@ -567,6 +564,9 @@ try {
               startDate:    found.start_date     || found.dates_of_function?.[0] || '',
               endDate:      found.end_date       || found.dates_of_function?.at(-1) || '',
               days:         found.menu_data?.days || found.days || [],
+              stalls:       found.menu_data?.stalls   || [],
+              services:     found.menu_data?.services || [],
+              seer:         found.menu_data?.seer     || '',
               guests:       found.guests         || 0,
               status: (() => {
                 const s = found.status?.toLowerCase() || ''
@@ -595,6 +595,9 @@ try {
               startDate:    found.start_date    || '',
               endDate:      found.end_date      || '',
               days:         found.menu_data?.days || found.days || [],
+              stalls:       found.menu_data?.stalls   || [],
+              services:     found.menu_data?.services || [],
+              seer:         found.menu_data?.seer     || '',
               guests:       found.guests        || 0,
               status:       found.status?.toLowerCase() || 'pending',
             }
@@ -653,9 +656,18 @@ try {
         Dinner:           restoreIds(d.selectedItems?.Dinner),
       },
     }))
+    // Restore stalls and services
+if (order.stalls) selectedStalls.value = order.stalls
+if (order.services) selectedServices.value = order.services
+if (order.seer) seerCount.value = order.seer
   } else {
     days.value = [{ name: '', guests: order.guests || null, selectedItems: { Breakfast: [], Lunch: [], Tiffin: [], Dinner: [] } }]
   }
+
+  // Restore stalls and services
+if (order.stalls?.length) selectedStalls.value = order.stalls
+if (order.services?.length) selectedServices.value = order.services
+if (order.seer) seerCount.value = order.seer
 
   await nextTick()
   isRestoring.value = false
@@ -884,6 +896,9 @@ function buildPayload(status) {
 }
 function buildMenuData() {
   return {
+    stalls:   selectedStalls.value,
+    services: selectedServices.value,
+    seer:     seerCount.value,
     days: days.value.map(day => ({
       name:   day.name,
       guests: day.guests,
