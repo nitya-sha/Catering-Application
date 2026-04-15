@@ -2,6 +2,9 @@ from database import get_db_connection
 from datetime import datetime, timedelta, timezone
 import json
 
+# Define IST Timezone globally for consistent use across all functions
+IST = timezone(timedelta(hours=5, minutes=30))
+
 def get_all_functions() -> dict:
     """Fetches all catering functions from the database, including multi-day flags and remarks."""
     conn = get_db_connection()
@@ -53,9 +56,9 @@ def process_function_inquiry(phone_number: str, function_id: int, dates_list: li
         conn.close()
         return {"status": "error", "message": "Invalid date format. Please use YYYY-MM-DD."}
 
-    # Find the very first day of the event
     earliest_date = min(parsed_dates)
-    today = datetime.now().date()
+    # Use IST for checking "today" as well to prevent midnight crossover bugs
+    today = datetime.now(IST).date()
     
     if (earliest_date - today).days <= 15:
         conn.close()
@@ -80,7 +83,6 @@ def process_function_inquiry(phone_number: str, function_id: int, dates_list: li
             except json.JSONDecodeError:
                 continue
 
-    # Check if ANY of the requested dates overlap with confirmed dates
     requested_dates_set = set(dates_list)
     if requested_dates_set.intersection(confirmed_dates_set):
         conn.close()
@@ -90,14 +92,17 @@ def process_function_inquiry(phone_number: str, function_id: int, dates_list: li
         }
 
     # 4. Sri Caterers is available! Save the multi-day Lead
-    # Generate a dynamic JSON list for however many days they requested
     event_details_list = [{"event_name": f"Day {i+1}", "event_date": d} for i, d in enumerate(dates_list)]
     event_details_json = json.dumps(event_details_list)
     
+    # Explicitly capture the current IST time
+    created_at_ist = datetime.now(IST).strftime("%Y-%m-%d %H:%M:%S")
+    
+    # UPDATED SQL: Injecting created_at explicitly
     cur.execute("""
-        INSERT INTO SALES_LEADS (user_id, function_id, event_details, status)
-        VALUES (?, ?, ?, 'New Lead')
-    """, (user_id, function_id, event_details_json))
+        INSERT INTO SALES_LEADS (user_id, function_id, event_details, status, created_at)
+        VALUES (?, ?, ?, 'New Lead', ?)
+    """, (user_id, function_id, event_details_json, created_at_ist))
     lead_id = cur.lastrowid
 
     # 5. Fetch Function Name and Menu
@@ -119,14 +124,12 @@ def process_function_inquiry(phone_number: str, function_id: int, dates_list: li
         cat = item["course_category"]
         sub_cat = item["sub_category"]
 
-        # Initialize the category block if it doesn't exist yet
         if cat not in categorized_menu:
             categorized_menu[cat] = {
-                "items": [],             # For items without a sub-category
-                "sub_categories": {}     # For items with a sub-category
+                "items": [],
+                "sub_categories": {}
             }
 
-        # Build the item object
         item_data = {
             "id": item["id"],
             "item_name": item["item_name"],
@@ -135,7 +138,6 @@ def process_function_inquiry(phone_number: str, function_id: int, dates_list: li
             "is_default_selection": bool(item["is_default_selection"])
         }
 
-        # Route the item to the correct bucket
         if not sub_cat or sub_cat.strip() == "":
             categorized_menu[cat]["items"].append(item_data)
         else:
@@ -189,8 +191,8 @@ def submit_catering_estimation(
         # Grab the newly created Order ID
         order_id = cur.lastrowid
         
-        # 3. Save the Menu Version (Version 1)
-        current_timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        # 3. Save the Menu Version (Version 1) using Explicit IST
+        current_timestamp = datetime.now(IST).strftime("%Y-%m-%d %H:%M:%S")
         menu_json_string = json.dumps(menu_data)
         
         cur.execute("""
@@ -200,7 +202,7 @@ def submit_catering_estimation(
         
         # 4 & 5. Handle Payment Details AND Status Update
         if payment_made and amount_paid > 0:
-            # Log the payment
+            # Log the payment using the same IST timestamp
             cur.execute("""
                 INSERT INTO PAYMENTS (order_type, reference_order_id, amount_paid, payment_type, payment_date)
                 VALUES ('Catering', ?, ?, 'Gateway Payment', ?)
@@ -217,7 +219,6 @@ def submit_catering_estimation(
         conn.commit()
         
     except Exception as e:
-        # If anything goes wrong, rollback all changes so the database isn't corrupted
         conn.rollback()
         return {
             "status": "error",
@@ -236,11 +237,11 @@ def get_all_admin_leads() -> dict:
     """
     Fetches all leads/orders for the Admin Dashboard, including customer details, 
     dates, billing amounts, the LATEST saved menu data, and aggregated payment details.
+    Includes the IST created_at timestamp for chronological sorting.
     """
     conn = get_db_connection()
     cur = conn.cursor()
     
-    # Notice how we replaced the hardcoded version_number = 1 with a dynamic max-version subquery
     query = """
         SELECT 
             sl.id AS lead_id,
@@ -249,6 +250,7 @@ def get_all_admin_leads() -> dict:
             cf.function_name,
             sl.event_details,
             sl.status,
+            sl.created_at,  -- NEW: Pulling the explicit IST creation time
             co.id AS order_id,
             co.total_bill_amount,
             mv.menu_json,
@@ -258,14 +260,12 @@ def get_all_admin_leads() -> dict:
         JOIN CATERING_FUNCTIONS cf ON sl.function_id = cf.id
         LEFT JOIN CATERING_ORDERS co ON sl.id = co.lead_id
         
-        -- 1. Find the latest version number for each order
         LEFT JOIN (
             SELECT order_id, MAX(version_number) as max_version
             FROM MENU_VERSIONS
             GROUP BY order_id
         ) latest_mv ON co.id = latest_mv.order_id
         
-        -- 2. Join the actual menu data matching that latest version
         LEFT JOIN MENU_VERSIONS mv ON co.id = mv.order_id AND mv.version_number = latest_mv.max_version
         
         LEFT JOIN (
@@ -321,6 +321,7 @@ def get_all_admin_leads() -> dict:
             "start_date": start_date,
             "end_date": end_date,
             "status": row["status"],
+            "created_at": row["created_at"], # NEW: Added to payload
             "menu_data": menu_data,
             "total_estimate": total_estimate,
             "amount_paid": amount_paid,
@@ -338,7 +339,7 @@ def get_all_admin_leads() -> dict:
 def get_user_leads(phone_number: str) -> dict:
     """
     Fetches all leads/orders strictly for the logged-in user, including financials 
-    and the LATEST menu data.
+    and the LATEST menu data. Includes the IST created_at timestamp.
     """
     conn = get_db_connection()
     cur = conn.cursor()
@@ -351,6 +352,7 @@ def get_user_leads(phone_number: str) -> dict:
             cf.function_name,
             sl.event_details,
             sl.status,
+            sl.created_at,  -- NEW: Pulling the explicit IST creation time
             co.id AS order_id,
             co.total_bill_amount,
             mv.menu_json,
@@ -360,14 +362,12 @@ def get_user_leads(phone_number: str) -> dict:
         JOIN CATERING_FUNCTIONS cf ON sl.function_id = cf.id
         LEFT JOIN CATERING_ORDERS co ON sl.id = co.lead_id
         
-        -- 1. Find the latest version number for each order
         LEFT JOIN (
             SELECT order_id, MAX(version_number) as max_version
             FROM MENU_VERSIONS
             GROUP BY order_id
         ) latest_mv ON co.id = latest_mv.order_id
         
-        -- 2. Join the actual menu data matching that latest version
         LEFT JOIN MENU_VERSIONS mv ON co.id = mv.order_id AND mv.version_number = latest_mv.max_version
         
         LEFT JOIN (
@@ -424,6 +424,7 @@ def get_user_leads(phone_number: str) -> dict:
             "start_date": start_date,
             "end_date": end_date,
             "status": row["status"],
+            "created_at": row["created_at"], # NEW: Added to payload
             "menu_data": menu_data,
             "total_estimate": total_estimate,
             "amount_paid": amount_paid,
@@ -503,9 +504,8 @@ def update_lead_menu(lead_id: int, total_bill_amount: float, menu_data: dict) ->
         row = cur.fetchone()
         next_version = (row["max_version"] or 0) + 1
         
-        # 4. Save the new Menu Version
-        # Note: Using the updated timezone-aware datetime approach!
-        current_timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+        # 4. Save the new Menu Version using Explicit IST
+        current_timestamp = datetime.now(IST).strftime("%Y-%m-%d %H:%M:%S")
         menu_json_string = json.dumps(menu_data)
         
         cur.execute("""

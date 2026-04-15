@@ -1,5 +1,8 @@
 import pytest
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
+
+# Define IST Timezone for test consistency
+IST = timezone(timedelta(hours=5, minutes=30))
 
 def test_get_functions_requires_auth(client):
     # No headers sent
@@ -23,7 +26,8 @@ def test_inquiry_15_day_rule(client, visitor_headers):
     })
     # ------------------------------------------------
 
-    tomorrow = (datetime.now() + timedelta(days=1)).strftime("%Y-%m-%d")
+    # UPDATED: Use explicit IST to calculate "tomorrow" so it perfectly matches backend validation
+    tomorrow = (datetime.now(IST) + timedelta(days=1)).strftime("%Y-%m-%d")
     
     response = client.post("/api/catering/inquiry", headers=visitor_headers, json={
         "phone_number": "9998887777",
