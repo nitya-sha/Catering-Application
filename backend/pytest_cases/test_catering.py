@@ -1,5 +1,6 @@
 import pytest
 from datetime import datetime, timedelta, timezone
+from database import get_db_connection
 
 # Define IST Timezone for test consistency
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -118,3 +119,96 @@ def test_fetch_catalog_admin_access(client, admin_headers):
         expected_keys = ["id", "item_name", "course_category", "sub_category", "price", "is_available"]
         for key in expected_keys:
             assert key in first_item
+
+def test_fetch_procurement_security_block(client, visitor_headers):
+    """Ensure regular users/visitors cannot view the admin shopping lists"""
+    response = client.get("/api/catering/orders/1/procurement", headers=visitor_headers)
+    
+    assert response.status_code == 403
+    assert "Admin privileges required" in response.json()["detail"]
+
+def test_fetch_procurement_not_found(client, admin_headers):
+    """Ensure an Admin receives a clean 404 if the procurement list hasn't been generated yet"""
+    # Assuming order ID 99999 doesn't exist or hasn't had a list generated
+    response = client.get("/api/catering/orders/99999/procurement", headers=admin_headers)
+    
+    assert response.status_code == 404
+    assert "Procurement details not found" in response.json()["detail"]
+
+
+def test_save_procurement_security_block(client, visitor_headers):
+    """Ensure regular users cannot overwrite Admin shopping lists"""
+    response = client.post("/api/catering/orders/1/procurement", headers=visitor_headers, json={
+        "shopping_list_text": "50kg Rice",
+        "total_material_cost": 5000,
+        "delivery_status": "Pending"
+    })
+    
+    assert response.status_code == 403
+    assert "Admin privileges required" in response.json()["detail"]
+
+def test_save_procurement_invalid_status(client, admin_headers):
+    """Ensure the backend rejects invalid delivery status strings"""
+    response = client.post("/api/catering/orders/1/procurement", headers=admin_headers, json={
+        "shopping_list_text": "50kg Rice",
+        "total_material_cost": 5000,
+        "delivery_status": "Arriving Tomorrow" # Invalid value!
+    })
+    
+    assert response.status_code == 400
+    assert "Must be 'Pending' or 'Delivered'" in response.json()["detail"]
+
+def test_save_procurement_not_found_order(client, admin_headers):
+    """Ensure it returns a 404 if the Admin tries to attach a list to a non-existent order"""
+    response = client.post("/api/catering/orders/99999/procurement", headers=admin_headers, json={
+        "shopping_list_text": "50kg Rice",
+        "total_material_cost": 5000,
+        "delivery_status": "Pending"
+    })
+    
+    assert response.status_code == 404
+    assert "does not exist" in response.json()["detail"]
+
+def test_update_procurement_partial_success(client, admin_headers):
+    """Ensure the backend accepts a partial payload (e.g., just updating the status)"""
+    
+    # --- FIX: Inject a dummy Catering Order into the DB so we don't get a 404 ---
+    conn = get_db_connection()
+    cur = conn.cursor()
+    # Create a fake lead and order just for this test
+    cur.execute("INSERT OR IGNORE INTO SALES_LEADS (id, user_id, function_id, status) VALUES (99, 1, 1, 'Confirmed')")
+    cur.execute("INSERT OR IGNORE INTO CATERING_ORDERS (id, lead_id, total_bill_amount) VALUES (1, 99, 5000)")
+    conn.commit()
+    conn.close()
+    # ----------------------------------------------------------------------------
+    
+    # 1. First, CREATE the procurement record so we have something to update
+    client.post("/api/catering/orders/1/procurement", headers=admin_headers, json={
+        "shopping_list_text": "50kg Rice",
+        "total_material_cost": 5000,
+        "delivery_status": "Pending"
+    })
+    
+    # 2. Perform a PARTIAL UPDATE (Only sending the delivery_status)
+    response = client.put("/api/catering/orders/1/procurement", headers=admin_headers, json={
+        "delivery_status": "Delivered"
+    })
+    
+    # Assertions
+    assert response.status_code == 200
+    assert response.json()["status"] == "success"
+    
+    # 3. Verify it actually updated by fetching it
+    verify_resp = client.get("/api/catering/orders/1/procurement", headers=admin_headers)
+    assert verify_resp.json()["delivery_status"] == "Delivered"
+    # Ensure the original text was NOT overwritten with Null
+    assert verify_resp.json()["shopping_list_text"] == "50kg Rice"
+
+def test_update_procurement_not_found(client, admin_headers):
+    """Ensure it returns a 404 if trying to update a record that doesn't exist yet"""
+    response = client.put("/api/catering/orders/99999/procurement", headers=admin_headers, json={
+        "delivery_status": "Delivered"
+    })
+    
+    assert response.status_code == 404
+    assert "not found" in response.json()["detail"]

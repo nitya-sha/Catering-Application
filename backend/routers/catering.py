@@ -1,4 +1,4 @@
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Optional
 from fastapi import APIRouter, Depends, HTTPException, status
 from security import require_admin, verify_token
 from pydantic import BaseModel
@@ -18,11 +18,25 @@ from services.catering_service import (
 )
 from services.catering_service import get_analytics_data
 from services.catering_service import get_full_catalog
+from services.catering_service import get_procurement_details
+from services.catering_service import save_procurement_details
+from services.catering_service import modify_procurement_details
 
 # Create a router to group all catering-related endpoints together
 router = APIRouter(prefix="/api/catering", tags=["Catering Configuration"])
 
 # --- 1. Define your strict allowed values ---
+
+class ProcurementRequest(BaseModel):
+    shopping_list_text: str
+    total_material_cost: float
+    delivery_status: str = "Pending"
+
+class ProcurementUpdateRequest(BaseModel):
+    shopping_list_text: Optional[str] = None
+    total_material_cost: Optional[float] = None
+    delivery_status: Optional[str] = None
+
 class LeadStatus(str, Enum):
     NEW_LEAD = "New Lead"
     LOST = "Lost"
@@ -338,6 +352,83 @@ def fetch_catalog():
     if result["status"] == "error":
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, 
+            detail=result["message"]
+        )
+        
+    return result
+
+
+@router.get("/orders/{order_id}/procurement", dependencies=[Depends(require_admin)])
+def fetch_procurement_details(order_id: int):
+    """
+    API Endpoint to fetch saved procurement details for an order.
+    LOCKED: Only users with a valid Admin token can access this.
+    """
+    result = get_procurement_details(order_id)
+    
+    # INTERCEPTOR: Handle specific error states
+    if result["status"] == "not_found":
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=result["message"]
+        )
+    elif result["status"] == "error":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=result["message"]
+        )
+        
+    return result["data"]
+
+@router.post("/orders/{order_id}/procurement", dependencies=[Depends(require_admin)])
+def save_procurement(order_id: int, request: ProcurementRequest):
+    """
+    API Endpoint to create or update the raw material shopping list.
+    LOCKED: Only users with a valid Admin token can access this.
+    """
+    result = save_procurement_details(
+        order_id=order_id,
+        shopping_list_text=request.shopping_list_text,
+        total_material_cost=request.total_material_cost,
+        delivery_status=request.delivery_status
+    )
+    
+    # INTERCEPTOR: Catch specific database or validation errors
+    if result["status"] == "not_found":
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=result["message"]
+        )
+    elif result["status"] == "error":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=result["message"]
+        )
+        
+    return result
+
+@router.put("/orders/{order_id}/procurement", dependencies=[Depends(require_admin)])
+def update_procurement(order_id: int, request: ProcurementUpdateRequest):
+    """
+    API Endpoint to perform a partial or full update on a procurement list.
+    LOCKED: Only users with a valid Admin token can access this.
+    """
+    result = modify_procurement_details(
+        order_id=order_id,
+        shopping_list_text=request.shopping_list_text,
+        total_material_cost=request.total_material_cost,
+        delivery_status=request.delivery_status
+    )
+    
+    # INTERCEPTOR: Catch specific database or validation errors
+    if result["status"] == "not_found":
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=result["message"]
+        )
+    elif result["status"] == "error":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
             detail=result["message"]
         )
         

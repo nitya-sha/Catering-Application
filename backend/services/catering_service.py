@@ -816,3 +816,154 @@ def get_full_catalog() -> dict:
         "data": catalog_data
     }
 
+def get_procurement_details(order_id: int) -> dict:
+    """
+    Fetches the saved procurement/shopping list details for a specific catering order,
+    including material costs and the current delivery status.
+    """
+    conn = get_db_connection()
+    cur = conn.cursor()
+    
+    try:
+        cur.execute("""
+            SELECT id, order_id, shopping_list_text, total_material_cost, delivery_status
+            FROM ORDER_PROCUREMENT
+            WHERE order_id = ?
+        """, (order_id,))
+        row = cur.fetchone()
+        
+        if not row:
+            return {
+                "status": "not_found", 
+                "message": f"Procurement details not found for order ID {order_id}."
+            }
+            
+        procurement_data = {
+            "id": row["id"],
+            "order_id": row["order_id"],
+            "shopping_list_text": row["shopping_list_text"],
+            "total_material_cost": float(row["total_material_cost"] or 0.0),
+            "delivery_status": row["delivery_status"]
+        }
+        
+        return {
+            "status": "success",
+            "data": procurement_data
+        }
+        
+    except Exception as e:
+        return {"status": "error", "message": f"Could not fetch procurement details: {str(e)}"}
+    finally:
+        conn.close()
+
+def save_procurement_details(
+    order_id: int, 
+    shopping_list_text: str, 
+    total_material_cost: float, 
+    delivery_status: str
+) -> dict:
+    """
+    Creates or updates the procurement shopping list for a catering order.
+    """
+    if delivery_status not in ["Pending", "Delivered"]:
+        return {"status": "error", "message": "Invalid delivery status. Must be 'Pending' or 'Delivered'."}
+
+    conn = get_db_connection()
+    cur = conn.cursor()
+    
+    try:
+        # 1. Verify the catering order actually exists first
+        cur.execute("SELECT id FROM CATERING_ORDERS WHERE id = ?", (order_id,))
+        if not cur.fetchone():
+            return {
+                "status": "not_found", 
+                "message": f"Catering order ID {order_id} does not exist."
+            }
+            
+        # 2. Upsert (Insert or Update) the procurement details
+        cur.execute("""
+            INSERT INTO ORDER_PROCUREMENT (order_id, shopping_list_text, total_material_cost, delivery_status)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT(order_id) DO UPDATE SET
+                shopping_list_text = excluded.shopping_list_text,
+                total_material_cost = excluded.total_material_cost,
+                delivery_status = excluded.delivery_status
+        """, (order_id, shopping_list_text, total_material_cost, delivery_status))
+        
+        conn.commit()
+        return {
+            "status": "success", 
+            "message": "Procurement details saved successfully."
+        }
+        
+    except Exception as e:
+        conn.rollback()
+        return {"status": "error", "message": f"Could not save procurement details: {str(e)}"}
+    finally:
+        conn.close()
+
+
+def modify_procurement_details(
+    order_id: int, 
+    shopping_list_text: str = None, 
+    total_material_cost: float = None, 
+    delivery_status: str = None
+) -> dict:
+    """
+    Dynamically updates the procurement list for a catering order.
+    Only updates the fields that are explicitly provided (Partial Update).
+    """
+    # Validate status if it was provided
+    if delivery_status and delivery_status not in ["Pending", "Delivered"]:
+        return {"status": "error", "message": "Invalid delivery status. Must be 'Pending' or 'Delivered'."}
+
+    conn = get_db_connection()
+    cur = conn.cursor()
+    
+    try:
+        # 1. Verify the procurement record actually exists first
+        cur.execute("SELECT id FROM ORDER_PROCUREMENT WHERE order_id = ?", (order_id,))
+        if not cur.fetchone():
+            return {
+                "status": "not_found", 
+                "message": f"Procurement record not found for order ID {order_id}."
+            }
+            
+        # 2. Dynamically build the UPDATE query
+        update_clauses = []
+        params = []
+        
+        if shopping_list_text is not None:
+            update_clauses.append("shopping_list_text = ?")
+            params.append(shopping_list_text)
+            
+        if total_material_cost is not None:
+            update_clauses.append("total_material_cost = ?")
+            params.append(total_material_cost)
+            
+        if delivery_status is not None:
+            update_clauses.append("delivery_status = ?")
+            params.append(delivery_status)
+            
+        # If the frontend sent an empty JSON body {}
+        if not update_clauses:
+            return {"status": "success", "message": "No changes requested."}
+            
+        # 3. Execute the dynamically built query
+        params.append(order_id) # Add the WHERE clause parameter at the end
+        query = f"UPDATE ORDER_PROCUREMENT SET {', '.join(update_clauses)} WHERE order_id = ?"
+        
+        cur.execute(query, params)
+        conn.commit()
+        
+        return {
+            "status": "success", 
+            "message": "Procurement details updated successfully."
+        }
+        
+    except Exception as e:
+        conn.rollback()
+        return {"status": "error", "message": f"Could not update procurement details: {str(e)}"}
+    finally:
+        conn.close()
+

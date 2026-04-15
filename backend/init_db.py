@@ -107,12 +107,14 @@ def init_db():
     )
     """)
 
+    # UPDATED: Added delivery_status
     cur.execute("""
     CREATE TABLE IF NOT EXISTS ORDER_PROCUREMENT (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         order_id INTEGER NOT NULL UNIQUE,
         shopping_list_text TEXT,
         total_material_cost REAL,
+        delivery_status TEXT DEFAULT 'Pending', -- NEW COLUMN
         FOREIGN KEY (order_id) REFERENCES CATERING_ORDERS(id) ON DELETE CASCADE
     )
     """)
