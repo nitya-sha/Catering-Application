@@ -21,11 +21,17 @@ from services.catering_service import get_full_catalog
 from services.catering_service import get_procurement_details
 from services.catering_service import save_procurement_details
 from services.catering_service import modify_procurement_details
+from services.catering_service import process_catering_lead_payment
+from services.catering_service import admin_add_catering_payment
 
 # Create a router to group all catering-related endpoints together
 router = APIRouter(prefix="/api/catering", tags=["Catering Configuration"])
 
 # --- 1. Define your strict allowed values ---
+
+class AdminPaymentRequest(BaseModel):
+    amount_paid: float
+    payment_type: str
 
 class ProcurementRequest(BaseModel):
     shopping_list_text: str
@@ -80,6 +86,11 @@ class EstimationRequest(BaseModel):
 class UpdateMenuRequest(BaseModel):
     total_bill_amount: float
     menu_data: Dict[str, Any]
+
+
+class CateringPaymentRequest(BaseModel):
+    amount_paid: float
+    payment_type: str = "Gateway Payment"  # or "Cash on Delivery"
 
 # --- Endpoints ---
 
@@ -421,6 +432,61 @@ def update_procurement(order_id: int, request: ProcurementUpdateRequest):
     )
     
     # INTERCEPTOR: Catch specific database or validation errors
+    if result["status"] == "not_found":
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=result["message"]
+        )
+    elif result["status"] == "error":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=result["message"]
+        )
+        
+    return result
+
+@router.post("/leads/{lead_id}/pay")
+def pay_for_catering_lead(lead_id: int, request: CateringPaymentRequest, current_user: dict = Depends(verify_token)):
+    """
+    API Endpoint to process a delayed payment for a catering inquiry.
+    Upgrades the lead status to 'Confirmed'.
+    LOCKED: Requires a valid user token and ownership of the lead.
+    """
+    result = process_catering_lead_payment(
+        phone_number=current_user["phone_number"],
+        lead_id=lead_id,
+        amount_paid=request.amount_paid,
+        payment_type=request.payment_type
+    )
+    
+    # INTERCEPTOR: Handle specific error states
+    if result["status"] == "not_found":
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=result["message"]
+        )
+    elif result["status"] == "error":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=result["message"]
+        )
+        
+    return result
+
+
+@router.post("/admin/leads/{lead_id}/payment", dependencies=[Depends(require_admin)])
+def admin_log_catering_payment(lead_id: int, request: AdminPaymentRequest):
+    """
+    API Endpoint for Admins to manually log catering installments/payments.
+    Auto-upgrades pending leads to 'Confirmed'.
+    LOCKED: Only users with a valid Admin token can access this.
+    """
+    result = admin_add_catering_payment(
+        lead_id=lead_id,
+        amount_paid=request.amount_paid,
+        payment_type=request.payment_type
+    )
+    
     if result["status"] == "not_found":
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

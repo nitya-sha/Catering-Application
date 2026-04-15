@@ -1,11 +1,14 @@
 from fastapi import APIRouter, HTTPException, status, Depends
 from pydantic import BaseModel
-from typing import List
-from security import verify_token
+from typing import List, Optional
+from security import require_admin, verify_token
 from services.retail_service import get_public_retail_catalog, create_retail_order
 from services.retail_service import get_user_retail_orders
 from services.retail_service import get_user_retail_order_details
 from services.retail_service import cancel_user_retail_order
+from services.retail_service import add_retail_catalog_item
+from services.retail_service import modify_retail_catalog_item
+
 
 # --- UPDATED: Pydantic Models ---
 class CartItem(BaseModel):
@@ -17,6 +20,29 @@ class CheckoutRequest(BaseModel):
     cart_items: List[CartItem]
     payment_made: bool = False  # NEW: Defaults to False for Pay Later
     amount_paid: float = 0.0    # NEW: Defaults to 0.0
+
+
+class RetailItemCreate(BaseModel):
+    category: str
+    sku_code: str
+    item_name: str
+    description: Optional[str] = ""
+    price: float
+    unit_measure: str
+    image_base64: Optional[str] = None
+    is_available: bool = True
+
+class RetailItemUpdate(BaseModel):
+    category: Optional[str] = None
+    sku_code: Optional[str] = None
+    item_name: Optional[str] = None
+    description: Optional[str] = None
+    price: Optional[float] = None
+    unit_measure: Optional[str] = None
+    image_base64: Optional[str] = None
+    is_available: Optional[bool] = None
+
+
 
 router = APIRouter(prefix="/api/retail", tags=["Retail Storefront"])
 
@@ -116,6 +142,64 @@ def cancel_retail_order(order_id: int, current_user: dict = Depends(verify_token
     )
     
     # INTERCEPTOR: Handle specific error states
+    if result["status"] == "not_found":
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=result["message"]
+        )
+    elif result["status"] == "error":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=result["message"]
+        )
+        
+    return result
+
+
+@router.post("/admin/catalog", dependencies=[Depends(require_admin)])
+def create_catalog_item(request: RetailItemCreate):
+    """
+    API Endpoint to add a new item to the retail storefront.
+    LOCKED: Only users with a valid Admin token can access this.
+    """
+    result = add_retail_catalog_item(
+        category=request.category,
+        sku_code=request.sku_code,
+        item_name=request.item_name,
+        description=request.description,
+        price=request.price,
+        unit_measure=request.unit_measure,
+        image_base64=request.image_base64,
+        is_available=request.is_available
+    )
+    
+    if result["status"] == "error":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=result["message"]
+        )
+        
+    return result
+
+@router.patch("/admin/catalog/{item_id}", dependencies=[Depends(require_admin)])
+def edit_catalog_item(item_id: int, request: RetailItemUpdate):
+    """
+    API Endpoint to partially update an existing storefront item.
+    Useful for price changes or toggling availability out-of-stock.
+    LOCKED: Only users with a valid Admin token can access this.
+    """
+    result = modify_retail_catalog_item(
+        item_id=item_id,
+        category=request.category,
+        sku_code=request.sku_code,
+        item_name=request.item_name,
+        description=request.description,
+        price=request.price,
+        unit_measure=request.unit_measure,
+        image_base64=request.image_base64,
+        is_available=request.is_available
+    )
+    
     if result["status"] == "not_found":
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
