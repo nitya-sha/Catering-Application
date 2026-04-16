@@ -515,14 +515,60 @@ days: (() => {
   return localOrder?.days || []
 })(),
         guests:       o.guests || 0,
-      }))
+     }))
+    console.log('Raw backend orders:', JSON.stringify(data.data.map(o => ({ id: o.id, payment_made: o.payment_made, amount_paid: o.amount_paid, status: o.status }))))
     }
   } catch (e) {
     console.warn('Backend unavailable, using localStorage orders')
   } finally {
     loading.value = false
   }
+
+  // Refetch when admin returns from editing
+  window.addEventListener('focus', async () => {
+    try {
+      const res = await authFetch(`${API_BASE}/api/catering/admin/leads`)
+      const data = await res.json()
+      if (res.ok && data.data) {
+        backendLoaded.value = true
+        backendOrders.value = data.data
+          .filter(o => (o.total_estimate || o.total_amount || o.total_bill_amount || 0) > 0)
+          .map(o => ({
+            id:           o.id || o.lead_id,
+            customer:     o.customer_name  || o.name || '',
+            phone:        o.phone_number   || o.phone || '',
+            type:         'Catering',
+            functionType: o.function_name  || o.function_type || '',
+            items:        o.items          || o.function_name || '',
+            amount:       o.total_estimate || o.total_amount || o.total_bill_amount || 0,
+            amountPaid:   o.amount_paid || 0,
+            paymentMade:  o.payment_made || false,
+            date:         o.created_at?.split('T')[0] || o.start_date || '',
+            startDate:    o.start_date     || o.dates_of_function?.[0] || '',
+            endDate:      o.end_date       || o.dates_of_function?.at(-1) || '',
+            status: (() => {
+              const s = o.status?.toLowerCase() || ''
+              if (s === 'new lead' || s === 'new_lead') return 'pending'
+              if (s === 'estimation submitted') return o.payment_made ? 'confirmed' : 'draft'
+              if (s === 'confirmed') return 'confirmed'
+              if (s === 'completed') return 'completed'
+              if (s === 'cancelled') return 'cancelled'
+              if (s === 'draft') return 'draft'
+              return 'pending'
+            })(),
+            orderId: o.order_id || null,
+            days: (() => {
+              if (o.menu_data?.days?.length > 0) return o.menu_data.days
+              return o.days || []
+            })(),
+            guests: o.guests || 0,
+          }))
+      }
+    } catch (e) { console.warn('Refetch failed', e) }
+  })
 })
+
+
 
 // ── Use backend orders if available, else localStorage ─────
 const allOrders = computed(() =>
