@@ -261,9 +261,6 @@
                   </span>
                   <span class="font-semibold text-sm text-[#1a1a1a]">{{ day.name || 'Day ' + (i + 1) }}</span>
                 </div>
-                <span class="text-xs font-medium text-[#7a1c2e] bg-[#7a1c2e]/10 px-2 py-0.5 rounded-full">
-                  {{ day.guests || 0 }} guests
-                </span>
               </div>
               <div class="px-4 py-3 bg-white space-y-1.5">
                 <div v-for="meal in ['Breakfast', 'Lunch', 'Evening Tiffin', 'Dinner']" :key="meal">
