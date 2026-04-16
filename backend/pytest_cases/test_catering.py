@@ -1,6 +1,7 @@
 import pytest
 from datetime import datetime, timedelta, timezone
 from database import get_db_connection
+import json
 
 # Define IST Timezone for test consistency
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -307,3 +308,39 @@ def test_admin_log_payment_success(client, admin_headers):
     assert res_2.json()["status"] == "success"
     # Total paid should now reflect both payments!
     assert res_2.json()["total_paid"] >= 15000.0
+
+def test_update_my_menu_15_day_freeze_block(client, visitor_headers):
+    """Ensure a regular user is blocked from editing a menu if the event is within 15 days"""
+    
+    conn = get_db_connection()
+    cur = conn.cursor()
+    
+    # 1. Look up the Visitor's ID
+    cur.execute("SELECT id FROM USERS WHERE phone_number = '9998887777'")
+    visitor_id = cur.fetchone()["id"]
+    
+    # 2. Inject a lead with the correct JSON structure for an event 10 days from now
+    event_date_10_days = (datetime.now() + timedelta(days=10)).strftime("%Y-%m-%d")
+    event_details_json = json.dumps([{"event_name": "Day 1", "event_date": event_date_10_days}])
+    
+    cur.execute("""
+        INSERT OR REPLACE INTO SALES_LEADS (id, user_id, function_id, event_details, status) 
+        VALUES (77, ?, 1, ?, 'Estimation Accepted')
+    """, (visitor_id, event_details_json))
+    
+    cur.execute("""
+        INSERT OR REPLACE INTO CATERING_ORDERS (id, lead_id, total_bill_amount) 
+        VALUES (77, 77, 5000)
+    """)
+    conn.commit()
+    conn.close()
+
+    # 3. Attempt to update the menu via the NEW customer API route
+    response = client.put("/api/catering/my-leads/77/menu", headers=visitor_headers, json={
+        "total_bill_amount": 5500.0,
+        "menu_data": {"Signature Sweets": [{"item_name": "Kasi Halwa", "quantity": "10kg"}]}
+    })
+
+    # Assertions
+    assert response.status_code == 400
+    assert "locked within 15 days" in response.json()["detail"]

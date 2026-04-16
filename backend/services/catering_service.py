@@ -1087,3 +1087,98 @@ def admin_add_catering_payment(
         return {"status": "error", "message": f"Could not process admin payment: {str(e)}"}
     finally:
         conn.close()
+
+def update_customer_menu(
+    phone_number: str,
+    lead_id: int,
+    total_bill_amount: float,
+    menu_data: dict
+) -> dict:
+    """
+    User-facing menu update service.
+    Enforces ownership and parses the JSON event_details to enforce the 15-day freeze.
+    """
+    conn = get_db_connection()
+    cur = conn.cursor()
+    
+    try:
+        # 1. Fetch user ID
+        cur.execute("SELECT id FROM USERS WHERE phone_number = ?", (phone_number,))
+        user = cur.fetchone()
+        if not user:
+            return {"status": "error", "message": "User not found."}
+        user_id = user["id"]
+
+        # 2. Fetch Lead details (Expecting event_details to be your JSON string)
+        cur.execute("SELECT user_id, event_details FROM SALES_LEADS WHERE id = ?", (lead_id,))
+        lead = cur.fetchone()
+        
+        if not lead:
+            return {"status": "not_found", "message": "Lead not found."}
+            
+        # 3. Security Check: strict ownership enforcement
+        if lead["user_id"] != user_id:
+            return {"status": "error", "message": "You do not have permission to edit this menu."}
+
+        # 4. Business Rule: 15-Day Freeze via JSON parsing
+        event_details_json = lead["event_details"]
+        if event_details_json:
+            event_details_list = json.loads(event_details_json)
+            
+            # Make sure the list isn't empty and has the date key
+            if len(event_details_list) > 0 and "event_date" in event_details_list[0]:
+                first_event_date_str = event_details_list[0]["event_date"]
+                
+                try:
+                    event_date = datetime.strptime(first_event_date_str, "%Y-%m-%d").date()
+                    now_ist = datetime.now(IST).date()
+                    days_until_event = (event_date - now_ist).days
+                    
+                    if days_until_event <= 15:
+                        return {
+                            "status": "error", 
+                            "message": "Menu changes are locked within 15 days of the event. Please contact the administrator for emergency changes."
+                        }
+                except ValueError:
+                    # Failsafe if the date string is malformed
+                    pass 
+
+        # 5. Verify that an order/estimation actually exists
+        cur.execute("SELECT id FROM CATERING_ORDERS WHERE lead_id = ?", (lead_id,))
+        order = cur.fetchone()
+        
+        if not order:
+            return {"status": "error", "message": "No estimation/order found for this lead."}
+            
+        order_id = order["id"]
+
+        # 6. Update the total bill amount
+        cur.execute("UPDATE CATERING_ORDERS SET total_bill_amount = ? WHERE id = ?", (total_bill_amount, order_id))
+        
+        # 7. Version control
+        cur.execute("SELECT MAX(version_number) as max_version FROM MENU_VERSIONS WHERE order_id = ?", (order_id,))
+        row = cur.fetchone()
+        next_version = (row["max_version"] or 0) + 1
+        
+        current_timestamp = datetime.now(IST).strftime("%Y-%m-%d %H:%M:%S")
+        menu_json_string = json.dumps(menu_data)
+        
+        cur.execute("""
+            INSERT INTO MENU_VERSIONS (order_id, version_number, menu_json, saved_at)
+            VALUES (?, ?, ?, ?)
+        """, (order_id, next_version, menu_json_string, current_timestamp))
+        
+        conn.commit()
+        
+        return {
+            "status": "success",
+            "message": f"Menu successfully updated and saved as Version {next_version}!",
+            "new_version": next_version
+        }
+        
+    except Exception as e:
+        conn.rollback()
+        return {"status": "error", "message": f"An error occurred while updating the menu: {str(e)}"}
+    finally:
+        conn.close()
+
