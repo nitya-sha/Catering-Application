@@ -584,8 +584,12 @@ if (s === 'confirmed') return 'confirmed'
               if (s === 'draft') return 'draft'
               return 'pending'
             })(),
-            days:    o.days || [],
-            guests:  o.guests || 0,
+            orderId:     o.order_id || null,
+            days: (() => {
+              if (o.menu_data?.days?.length > 0) return o.menu_data.days
+              return o.days || []
+            })(),
+            guests:      o.guests || 0,
           }))
       }
     } catch (e) { console.warn('Delete API unavailable', e) }
