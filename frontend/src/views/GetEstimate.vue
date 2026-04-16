@@ -1006,21 +1006,24 @@ console.log('Submit estimation response:', submitData)
   const payload = buildPayload(status)
 editOrderId.value ? updateOrder(localId, payload) : addOrder(payload)
 
-// If admin is saving an existing backend order, update menu on backend too
-if (isAdmin && editOrderId.value && !String(editOrderId.value).startsWith('SR')) {
+// Update menu on backend for both admin and customer edits
+if (editOrderId.value && !String(editOrderId.value).startsWith('SR')) {
   try {
     const menuPayload = {
-  total_bill_amount: grandTotal.value,
-  menu_data: buildMenuData()
-}
-console.log('Sending menu update:', JSON.stringify(menuPayload))
-const menuRes = await authFetch(`${API_BASE}/api/catering/leads/${editOrderId.value}/menu`, {
-  method: 'PUT',
-  body: JSON.stringify(menuPayload)
-})
-console.log('Menu update response status:', menuRes?.status)
-const menuData = await menuRes?.json()
-console.log('Menu update response:', menuData)
+      total_bill_amount: grandTotal.value,
+      menu_data: buildMenuData()
+    }
+    const menuEndpoint = isAdmin
+      ? `${API_BASE}/api/catering/leads/${editOrderId.value}/menu`
+      : `${API_BASE}/api/catering/my-leads/${editOrderId.value}/menu`
+    console.log('Sending menu update to:', menuEndpoint)
+    const menuRes = await authFetch(menuEndpoint, {
+      method: 'PUT',
+      body: JSON.stringify(menuPayload)
+    })
+    console.log('Menu update response status:', menuRes?.status)
+    const menuData = await menuRes?.json()
+    console.log('Menu update response:', menuData)
   } catch (e) { console.warn('Menu update API unavailable', e) }
 }
 
@@ -1052,10 +1055,13 @@ console.log('Draft submit response:', submitData)
 const payload = buildPayload('draft')
 editOrderId.value ? updateOrder(localId, payload) : addOrder(payload)
 
-// If customer is saving an existing backend order, update menu on backend too
+// Update menu on backend for both admin and customer edits
 if (editOrderId.value && !String(editOrderId.value).startsWith('SR')) {
   try {
-    await authFetch(`${API_BASE}/api/catering/leads/${editOrderId.value}/menu`, {
+    const menuEndpoint = isAdmin
+      ? `${API_BASE}/api/catering/leads/${editOrderId.value}/menu`
+      : `${API_BASE}/api/catering/my-leads/${editOrderId.value}/menu`
+    await authFetch(menuEndpoint, {
       method: 'PUT',
       body: JSON.stringify({
         total_bill_amount: grandTotal.value,
