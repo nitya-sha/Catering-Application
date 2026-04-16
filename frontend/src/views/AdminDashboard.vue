@@ -257,14 +257,23 @@
                 </span>
               </div>
               <div class="px-4 py-3 bg-white space-y-1.5">
-                <div v-for="meal in ['Breakfast', 'Lunch', 'Tiffin', 'Dinner']" :key="meal">
-                  <div v-if="day.selectedItems?.[meal]?.length > 0">
-                    <span class="text-xs font-semibold text-[#7a1c2e]">{{ meal }}: </span>
-                    <span class="text-xs text-[#555]">
-                      {{ day.selectedItems[meal].map(id => allMenuItems[id] || id).join(', ') }}
-                    </span>
-                  </div>
-                </div>
+                <div v-for="meal in ['Breakfast', 'Lunch', 'Evening Tiffin', 'Dinner']" :key="meal">
+  <div v-if="day.selectedItems?.[meal]?.length > 0" class="mb-2">
+    <div class="flex items-center justify-between mb-0.5">
+      <span class="text-xs font-semibold text-[#7a1c2e]">{{ meal }}</span>
+      <div class="flex items-center gap-2 text-xs text-[#777]">
+        <span v-if="day.mealDetails?.[meal]?.time">🕐 {{ day.mealDetails[meal].time }}</span>
+        <span v-if="day.mealDetails?.[meal]?.guests">👥 {{ day.mealDetails[meal].guests }} guests</span>
+      </div>
+    </div>
+    <p v-if="day.mealDetails?.[meal]?.address" class="text-xs text-[#777] mb-0.5">
+      📍 {{ day.mealDetails[meal].address }}
+    </p>
+    <span class="text-xs text-[#555]">
+      {{ day.selectedItems[meal].map(id => allMenuItems[id] || id).join(', ') }}
+    </span>
+  </div>
+</div>
                 <p v-if="!hasAnyItems(day)" class="text-xs text-[#ccc] italic">No items selected</p>
               </div>
             </div>
@@ -281,13 +290,17 @@
               <p class="font-bold text-sm text-[#1a1a1a]">₹{{ viewingOrder.amount.toLocaleString('en-IN') }}</p>
             </div>
             <div class="bg-emerald-50 border border-emerald-200 rounded-lg p-3 text-center">
-              <p class="text-xs text-emerald-600 mb-0.5">Advance</p>
-              <p class="font-bold text-sm text-emerald-700">₹{{ Math.round(viewingOrder.amount * 0.2).toLocaleString('en-IN') }}</p>
-            </div>
-            <div class="bg-amber-50 border border-amber-200 rounded-lg p-3 text-center">
-              <p class="text-xs text-amber-600 mb-0.5">Remaining</p>
-              <p class="font-bold text-sm text-amber-700">₹{{ Math.round(viewingOrder.amount * 0.8).toLocaleString('en-IN') }}</p>
-            </div>
+  <p class="text-xs text-emerald-600 mb-0.5">Advance</p>
+  <p class="font-bold text-sm text-emerald-700">
+    ₹{{ viewingOrder.paymentMade ? (viewingOrder.amountPaid || Math.round(viewingOrder.amount * 0.2)).toLocaleString('en-IN') : '0' }}
+  </p>
+</div>
+<div class="bg-amber-50 border border-amber-200 rounded-lg p-3 text-center">
+  <p class="text-xs text-amber-600 mb-0.5">Remaining</p>
+  <p class="font-bold text-sm text-amber-700">
+    ₹{{ viewingOrder.status === 'completed' ? '0' : viewingOrder.paymentMade ? (viewingOrder.amount - (viewingOrder.amountPaid || Math.round(viewingOrder.amount * 0.2))).toLocaleString('en-IN') : viewingOrder.amount.toLocaleString('en-IN') }}
+  </p>
+</div>
           </div>
         </div>
       </div>
