@@ -535,6 +535,8 @@ const seerCount    = ref('')
 const selectedStalls   = ref([])
 const selectedServices = ref([])
 const editOrderId  = ref(null)
+const hasExistingOrder = ref(false)
+
 
 // ── API state ──────────────────────────────────────────────
 const functionsList  = ref([])
@@ -602,6 +604,8 @@ try {
         if (res.ok && data.data) {
           const found = data.data.find(o => String(o.id) === String(editId) || String(o.lead_id) === String(editId))
           if (found) {
+            hasExistingOrder.value = !!found.order_id
+            leadId.value = found.id || found.lead_id
             order = {
               id:           found.id || found.lead_id,
               customer:     found.customer_name  || '',
@@ -633,6 +637,8 @@ try {
         if (res.ok && data.data) {
           const found = data.data.find(o => String(o.id) === String(editId) || String(o.lead_id) === String(editId))
           if (found) {
+            hasExistingOrder.value = !!found.order_id
+            leadId.value = found.id || found.lead_id
             order = {
               id:           found.id || found.lead_id,
               customer:     found.customer_name || '',
@@ -713,7 +719,9 @@ if (order.stalls) selectedStalls.value = order.stalls
 if (order.services) selectedServices.value = order.services
 if (order.seer) seerCount.value = order.seer
   } else {
-    days.value = [{ name: '', guests: order.guests || null, selectedItems: { Breakfast: [], Lunch: [], Tiffin: [], Dinner: [] } }]
+    // No days data — create fresh days based on date range
+    const count = Math.min(calculatedDays.value || 1, 10)
+    for (let i = 0; i < count; i++) days.value.push(createDay())
   }
 
   // Restore stalls and services
@@ -988,7 +996,7 @@ async function confirmOrder() {
   const status = (isAdmin && editOrderId.value)
     ? localOrder?.status || 'confirmed'
     : 'confirmed'
-  if (!editOrderId.value) {
+ if (!editOrderId.value || !hasExistingOrder.value) {
     try {
       console.log('grandTotal at submission:', grandTotal.value)
 console.log('advanceAmount:', advanceAmount.value)
@@ -1007,7 +1015,7 @@ console.log('Submit estimation response:', submitData)
 editOrderId.value ? updateOrder(localId, payload) : addOrder(payload)
 
 // Update menu on backend for both admin and customer edits
-if (editOrderId.value && !String(editOrderId.value).startsWith('SR')) {
+if (editOrderId.value && hasExistingOrder.value && !String(editOrderId.value).startsWith('SR')) {
   try {
     const menuPayload = {
       total_bill_amount: grandTotal.value,
@@ -1039,7 +1047,7 @@ async function saveDraft() {
   )
   const localId = localOrder?.id || editOrderId.value
 
-  if (!editOrderId.value) {
+  if (!editOrderId.value || !hasExistingOrder.value) {
     try {
       const submitRes = await authFetch(`${API_BASE}/api/catering/submit-estimation`, {
   method: 'POST',
@@ -1056,7 +1064,7 @@ const payload = buildPayload('draft')
 editOrderId.value ? updateOrder(localId, payload) : addOrder(payload)
 
 // Update menu on backend for both admin and customer edits
-if (editOrderId.value && !String(editOrderId.value).startsWith('SR')) {
+if (editOrderId.value && hasExistingOrder.value && !String(editOrderId.value).startsWith('SR')) {
   try {
     const menuEndpoint = isAdmin
       ? `${API_BASE}/api/catering/leads/${editOrderId.value}/menu`

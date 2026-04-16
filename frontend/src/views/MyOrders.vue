@@ -234,8 +234,8 @@
       </svg>
       Edit Menu
     </RouterLink>
-    <!-- Pay Now — for pending orders where payment not made -->
-    <button v-if="order.status === 'pending' && !order.paymentMade"
+    <!-- Pay Now — for pending orders where payment not made AND has order_id -->
+<button v-if="order.status === 'pending' && !order.paymentMade && order.orderId"
   @click="openPayment(order)"
   class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-emerald-600
          border border-emerald-300 rounded-lg hover:bg-emerald-50 transition-colors">
@@ -247,8 +247,8 @@
 </button>
   </div>
     <!-- Cancel — this is MISSING, add it back -->
-  <button v-if="order.status === 'draft' || order.status === 'pending'"
-    @click="promptCancel(order)"
+  <button v-if="(order.status === 'draft' || order.status === 'pending') && order.orderId"
+  @click="promptCancel(order)"
     class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-red-500
            border border-red-200 rounded-lg hover:bg-red-50 transition-colors">
     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
