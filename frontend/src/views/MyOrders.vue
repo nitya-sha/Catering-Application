@@ -202,24 +202,24 @@
   </p>
 </div>
               </div>
-
-              <!-- ── CALL ADMIN BANNER (confirmed orders) ── -->
-              <div v-if="order.status === 'confirmed'"
-                class="bg-blue-50 border border-blue-200 rounded-lg px-4 py-3 flex items-center justify-between mb-1">
-                <div>
-                  <p class="text-blue-800 text-xs font-semibold">Want to change your menu?</p>
-                  <p class="text-blue-600 text-xs mt-0.5">Your order is confirmed. Please call us to make changes.</p>
-                </div>
-                <a href="tel:+919876543210"
-                  class="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 text-white text-xs font-semibold rounded-lg hover:bg-blue-700 transition-colors flex-shrink-0 ml-3">
-                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                      d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
-                  </svg>
-                  Call Admin
-                </a>
-              </div>
-            </div>
+</div>
+                <div v-if="order.status === 'confirmed'"
+  class="bg-blue-50 border border-blue-200 rounded-lg px-4 py-3 flex items-center justify-between mb-1">
+  <div>
+    <p class="text-blue-800 text-xs font-semibold">Need help with your order?</p>
+    <p class="text-blue-600 text-xs mt-0.5">Want to change your menu or pay via Cash / UPI? Call us directly.</p>
+    <p v-if="!order.paymentMade" class="text-blue-600 text-xs mt-0.5">
+    </p>
+  </div>
+  <a href="tel:+919876543210"
+    class="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 text-white text-xs font-semibold rounded-lg hover:bg-blue-700 transition-colors flex-shrink-0 ml-3">
+    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+        d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
+    </svg>
+    Call Admin
+  </a>
+</div>
 
             <!-- Card Footer actions -->
 <div class="border-t border-[#f0e8de] px-5 py-3 flex items-center justify-between bg-[#fdfaf7]">
@@ -656,7 +656,7 @@ paymentMade: o.payment_made || false,
         date:         o.created_at?.split('T')[0] || o.start_date || '',
         status: (() => {
   const s = o.status?.toLowerCase() || ''
-  if (s === 'new lead' || s === 'new_lead') return 'pending'
+if (s === 'new lead' || s === 'new_lead') return o.payment_made ? 'confirmed' : 'pending'
   if (s === 'estimation submitted') return o.payment_made ? 'confirmed' : 'draft'
   if (s === 'confirmed') return 'confirmed'
   if (s === 'completed') return 'completed'
