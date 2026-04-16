@@ -196,16 +196,19 @@
                         Procurement
                    </button>
                       <!-- Payment button — confirmed/completed orders where payment not yet logged -->
-                      <button v-if="req.type === 'Catering' && req.orderId && (req.status === 'confirmed' || req.status === 'completed') && !req.paymentMade"
-                        @click="openAdminPayment(req)"
-                        class="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#3a5a8a]
-                               border border-[#3a5a8a]/30 rounded-lg hover:bg-[#3a5a8a]/5 transition-colors whitespace-nowrap">
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                            d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
-                        </svg>
-                        Payment
-                      </button>
+                     <button v-if="req.type === 'Catering' && req.orderId && (req.status === 'confirmed' || req.status === 'completed')"
+  @click="!req.paymentMade && openAdminPayment(req)"
+  :title="req.paymentMade ? 'Payment already logged — ₹' + (req.amountPaid || 0).toLocaleString('en-IN') + ' received' : 'Log payment'"
+  :class="req.paymentMade
+    ? 'text-emerald-600 border-emerald-300 bg-emerald-50 cursor-default opacity-70'
+    : 'text-[#3a5a8a] border-[#3a5a8a]/30 hover:bg-[#3a5a8a]/5 cursor-pointer'"
+  class="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium border rounded-lg transition-colors whitespace-nowrap">
+  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+      d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
+  </svg>
+  {{ req.paymentMade ? 'Paid' : 'Payment' }}
+</button> 
                     </div>
                   </td>
                 </tr>
