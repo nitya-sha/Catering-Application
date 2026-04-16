@@ -535,7 +535,6 @@ const filteredRequests = computed(() => {
   return allOrders.value.filter(o => o.type === 'Snack')
 })
 async function handleStatusUpdate(leadId, newStatus) {
-  // Map frontend status to backend status
   const statusMap = {
     'pending':   'New Lead',
     'confirmed': 'Confirmed',
@@ -548,13 +547,17 @@ async function handleStatusUpdate(leadId, newStatus) {
   // Update localStorage
   updateOrderStatus(leadId, newStatus)
 
+  // Update local backendOrders immediately so UI reflects change
+  const order = backendOrders.value.find(o => o.id === leadId)
+  if (order) order.status = newStatus
+
   // Update backend if it's a numeric ID (backend order)
   if (!String(leadId).startsWith('SR')) {
     try {
       await authFetch(`${API_BASE}/api/catering/leads/${leadId}/status`, {
-  method: 'PUT',
-  body: JSON.stringify({ status: backendStatus })
-})
+        method: 'PUT',
+        body: JSON.stringify({ status: backendStatus })
+      })
     } catch (e) { console.warn('Status update API unavailable', e) }
   }
 }
