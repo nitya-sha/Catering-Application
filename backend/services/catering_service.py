@@ -967,3 +967,123 @@ def modify_procurement_details(
     finally:
         conn.close()
 
+def process_catering_lead_payment(
+    phone_number: str, 
+    lead_id: int, 
+    amount_paid: float, 
+    payment_type: str = "Gateway Payment"
+) -> dict:
+    """
+    Processes a delayed payment for a catering lead.
+    Logs the payment and updates the lead status to 'Confirmed'.
+    """
+    conn = get_db_connection()
+    cur = conn.cursor()
+    
+    try:
+        # 1. Look up the user
+        cur.execute("SELECT id FROM USERS WHERE phone_number = ?", (phone_number,))
+        user = cur.fetchone()
+        if not user:
+            return {"status": "error", "message": "User not found. Please log in."}
+        user_id = user["id"]
+
+        # 2. Verify the lead exists and belongs to the user
+        cur.execute("SELECT status FROM SALES_LEADS WHERE id = ? AND user_id = ?", (lead_id, user_id))
+        lead = cur.fetchone()
+        
+        if not lead:
+            return {
+                "status": "not_found", 
+                "message": "Catering lead not found or you do not have permission to view it."
+            }
+
+        current_status = lead["status"]
+
+        # 3. Prevent double-payments or paying for cancelled/completed leads
+        if current_status in ["Confirmed", "Completed", "Cancelled"]:
+            return {
+                "status": "error", 
+                "message": f"Payment cannot be processed. This order is currently '{current_status}'."
+            }
+
+        # 4. Process the Payment
+        now_ist = datetime.now(IST).strftime("%Y-%m-%d %H:%M:%S")
+        
+        cur.execute("""
+            INSERT INTO PAYMENTS (order_type, reference_order_id, amount_paid, payment_type, payment_date)
+            VALUES ('Catering', ?, ?, ?, ?)
+        """, (lead_id, amount_paid, payment_type, now_ist))
+
+        # 5. Update the Lead Status
+        cur.execute("UPDATE SALES_LEADS SET status = 'Confirmed' WHERE id = ?", (lead_id,))
+
+        conn.commit()
+        
+        return {
+            "status": "success", 
+            "message": "Payment successful! Your catering order is now Confirmed."
+        }
+        
+    except Exception as e:
+        conn.rollback()
+        return {"status": "error", "message": f"Could not process payment: {str(e)}"}
+    finally:
+        conn.close()
+
+def admin_add_catering_payment(
+    lead_id: int, 
+    amount_paid: float, 
+    payment_type: str
+) -> dict:
+    """
+    Admin override to manually log a payment for a catering lead.
+    Forces the lead status to 'Confirmed' if it wasn't already.
+    Allows multiple payments (installments) without blocking.
+    """
+    conn = get_db_connection()
+    cur = conn.cursor()
+    
+    try:
+        # 1. Verify the lead exists
+        cur.execute("SELECT id, status FROM SALES_LEADS WHERE id = ?", (lead_id,))
+        lead = cur.fetchone()
+        
+        if not lead:
+            return {"status": "not_found", "message": f"Catering lead ID {lead_id} not found."}
+
+        # 2. Process the Payment
+        now_ist = datetime.now(IST).strftime("%Y-%m-%d %H:%M:%S")
+        
+        cur.execute("""
+            INSERT INTO PAYMENTS (order_type, reference_order_id, amount_paid, payment_type, payment_date)
+            VALUES ('Catering', ?, ?, ?, ?)
+        """, (lead_id, amount_paid, payment_type, now_ist))
+
+        # 3. Upgrade Status (Only if it's not already Confirmed, Completed, or Cancelled)
+        # We don't change 'Completed' back to 'Confirmed' if they are paying a late invoice!
+        current_status = lead["status"]
+        if current_status not in ["Confirmed", "Completed", "Cancelled"]:
+            cur.execute("UPDATE SALES_LEADS SET status = 'Confirmed' WHERE id = ?", (lead_id,))
+
+        conn.commit()
+        
+        # 4. Fetch the new total paid to return to the admin dashboard
+        cur.execute("""
+            SELECT SUM(amount_paid) as total_paid 
+            FROM PAYMENTS 
+            WHERE reference_order_id = ? AND order_type = 'Catering'
+        """, (lead_id,))
+        total_paid = cur.fetchone()["total_paid"]
+        
+        return {
+            "status": "success", 
+            "message": f"Payment of Rs.{amount_paid} logged successfully.",
+            "total_paid": float(total_paid)
+        }
+        
+    except Exception as e:
+        conn.rollback()
+        return {"status": "error", "message": f"Could not process admin payment: {str(e)}"}
+    finally:
+        conn.close()

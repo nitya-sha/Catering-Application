@@ -176,3 +176,67 @@ def test_cancel_order_unpaid_success(client, visitor_headers):
     # 3. Verify the status actually changed in the database
     details_resp = client.get(f"/api/retail/my-orders/{unpaid_order_id}", headers=visitor_headers)
     assert details_resp.json()["status"] == "Cancelled"
+
+
+def test_admin_add_catalog_item_security_block(client, visitor_headers):
+    """Ensure regular users cannot add items to the storefront"""
+    response = client.post("/api/retail/admin/catalog", headers=visitor_headers, json={
+        "category": "Sweets",
+        "sku_code": "TEST-001",
+        "item_name": "Test Halwa",
+        "price": 100.0,
+        "unit_measure": "250g"
+    })
+    
+    assert response.status_code == 403
+    assert "Admin privileges required" in response.json()["detail"]
+
+def test_admin_add_catalog_item_success(client, admin_headers):
+    """Ensure Admins can add a new item, and duplicates are blocked"""
+    
+    payload = {
+        "category": "Festive Specials",
+        "sku_code": "FEST-001",
+        "item_name": "Pongal Special Combo",
+        "description": "A delicious mix for the festival.",
+        "price": 450.0,
+        "unit_measure": "1 Box",
+        "is_available": True
+    }
+    
+    # 1. Successfully add the item
+    response = client.post("/api/retail/admin/catalog", headers=admin_headers, json=payload)
+    assert response.status_code == 200
+    assert response.json()["status"] == "success"
+    assert "item_id" in response.json()
+    
+    # 2. Attempt to add it again (Duplicate SKU check)
+    duplicate_response = client.post("/api/retail/admin/catalog", headers=admin_headers, json=payload)
+    assert duplicate_response.status_code == 400
+    assert "already exists" in duplicate_response.json()["detail"]
+
+def test_admin_edit_catalog_item_partial(client, admin_headers):
+    """Ensure Admins can partially update an item without sending the full payload"""
+    
+    # 1. Fetch the catalog to get a valid Item ID (Using the SWT-001 Kasi Halwa we seeded)
+    catalog_response = client.get("/api/retail/catalog")
+    halwa_id = catalog_response.json()["Signature Sweets"][0]["id"]
+    original_price = catalog_response.json()["Signature Sweets"][0]["price"]
+    
+    # 2. Perform a partial update: Increase price and mark it out-of-stock
+    new_price = original_price + 50.0
+    response = client.patch(f"/api/retail/admin/catalog/{halwa_id}", headers=admin_headers, json={
+        "price": new_price,
+        "is_available": False
+    })
+    
+    assert response.status_code == 200
+    assert response.json()["status"] == "success"
+    
+    # 3. Verify it was actually hidden from the public catalog!
+    updated_catalog_response = client.get("/api/retail/catalog")
+    sweets_list = updated_catalog_response.json().get("Signature Sweets", [])
+    
+    # Since we set is_available = False, it should no longer be in the public catalog fetch
+    found = any(item["id"] == halwa_id for item in sweets_list)
+    assert found is False

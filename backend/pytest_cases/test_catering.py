@@ -212,3 +212,98 @@ def test_update_procurement_not_found(client, admin_headers):
     
     assert response.status_code == 404
     assert "not found" in response.json()["detail"]
+
+
+def test_catering_delayed_payment_success(client, visitor_headers):
+    """Ensure a user can successfully pay for an unconfirmed lead to confirm it"""
+    
+    # 1. Setup: Inject a dummy lead in a pending state
+    conn = get_db_connection()
+    cur = conn.cursor()
+    
+    # FIX: Dynamically grab the test user's ID using the phone number we know is in the header
+    cur.execute("SELECT id FROM USERS WHERE phone_number = '9998887777'")
+    user_row = cur.fetchone()
+    
+    # Fallback to 1 just in case the row factory isn't set
+    visitor_id = user_row[0] if type(user_row) is tuple else user_row["id"] 
+    
+    # Inject the lead explicitly tied to the ACTUAL visitor ID
+    cur.execute("""
+        INSERT OR REPLACE INTO SALES_LEADS (id, user_id, function_id, status) 
+        VALUES (88, ?, 1, 'Estimation Accepted')
+    """, (visitor_id,))
+    
+    conn.commit()
+    conn.close()
+    
+    # 2. Trigger the payment API
+    response = client.post("/api/catering/leads/88/pay", headers=visitor_headers, json={
+        "amount_paid": 15000.0,
+        "payment_type": "Online Gateway"
+    })
+    
+    # Assertions
+    assert response.status_code == 200
+    assert response.json()["status"] == "success"
+    assert "Confirmed" in response.json()["message"]
+    
+    # 3. Verify it rejects a double-payment immediately after
+    double_pay_response = client.post("/api/catering/leads/88/pay", headers=visitor_headers, json={
+        "amount_paid": 15000.0
+    })
+    
+    assert double_pay_response.status_code == 400
+    assert "currently 'Confirmed'" in double_pay_response.json()["detail"]
+
+def test_catering_delayed_payment_security(client, visitor_headers):
+    """Ensure a user cannot pay for/access a lead that doesn't belong to them"""
+    
+    # Attempt to pay for Lead ID 99 (which belongs to User 1 from a previous test)
+    response = client.post("/api/catering/leads/99/pay", headers=visitor_headers, json={
+        "amount_paid": 500.0
+    })
+    
+    assert response.status_code == 404
+    assert "not found or you do not have permission" in response.json()["detail"]
+
+
+def test_admin_log_payment_security_block(client, visitor_headers):
+    """Ensure regular users cannot use the admin manual payment endpoint"""
+    response = client.post("/api/catering/admin/leads/1/payment", headers=visitor_headers, json={
+        "amount_paid": 5000.0,
+        "payment_type": "Cash"
+    })
+    
+    assert response.status_code == 403
+    assert "Admin privileges required" in response.json()["detail"]
+
+def test_admin_log_payment_success(client, admin_headers):
+    """Ensure Admin can log multiple payments (installments) successfully"""
+    
+    # Setup: Ensure lead 1 exists
+    conn = get_db_connection()
+    cur = conn.cursor()
+    cur.execute("INSERT OR IGNORE INTO SALES_LEADS (id, user_id, function_id, status) VALUES (1, 1, 1, 'Estimation Accepted')")
+    conn.commit()
+    conn.close()
+    
+    # 1. Log the first payment (Advance)
+    res_1 = client.post("/api/catering/admin/leads/1/payment", headers=admin_headers, json={
+        "amount_paid": 10000.0,
+        "payment_type": "Bank Transfer"
+    })
+    
+    assert res_1.status_code == 200
+    assert res_1.json()["total_paid"] >= 10000.0
+    
+    # 2. Log a second payment (Balance on day of event)
+    res_2 = client.post("/api/catering/admin/leads/1/payment", headers=admin_headers, json={
+        "amount_paid": 5000.0,
+        "payment_type": "Cash"
+    })
+    
+    assert res_2.status_code == 200
+    assert res_2.json()["status"] == "success"
+    # Total paid should now reflect both payments!
+    assert res_2.json()["total_paid"] >= 15000.0
