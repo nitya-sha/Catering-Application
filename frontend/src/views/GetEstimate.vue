@@ -999,14 +999,14 @@ async function confirmOrder() {
  if (!editOrderId.value || !hasExistingOrder.value) {
     try {
       console.log('grandTotal at submission:', grandTotal.value)
-console.log('advanceAmount:', advanceAmount.value)
+      console.log('advanceAmount:', advanceAmount.value)
       const submitRes = await authFetch(`${API_BASE}/api/catering/submit-estimation`, {
-  method:  'POST',
-  body:    JSON.stringify({
-    lead_id: leadId.value, total_bill_amount: grandTotal.value,
-    menu_data: buildMenuData(), payment_made: true, amount_paid: advanceAmount.value,
-  }),
-})
+        method:  'POST',
+        body:    JSON.stringify({
+          lead_id: leadId.value, total_bill_amount: grandTotal.value,
+          menu_data: buildMenuData(), payment_made: isAdmin ? false : true, amount_paid: isAdmin ? 0 : advanceAmount.value,
+        }),
+      })
 const submitData = await submitRes?.json()
 console.log('Submit estimation response:', submitData)
     } catch { console.warn('Submit API unavailable') }
