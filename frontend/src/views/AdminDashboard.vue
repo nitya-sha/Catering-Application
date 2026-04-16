@@ -165,16 +165,25 @@
                         <option value="completed">Completed</option>
                         <option value="cancelled">Cancelled</option>
                       </select>
-                      <!-- Edit button — only for catering orders -->
-                      <RouterLink v-if="req.type === 'Catering'" :to="`/estimate?edit=${req.id}`"
-                        class="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#7a1c2e]
-                               border border-[#7a1c2e]/30 rounded-lg hover:bg-[#7a1c2e]/5 transition-colors whitespace-nowrap">
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                            d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                        </svg>
-                        Edit
-                      </RouterLink>
+                      <!-- Create Order button — for incomplete leads with no order_id -->
+<RouterLink v-if="req.type === 'Catering' && !req.orderId" :to="`/estimate?edit=${req.id}`"
+  class="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#2d5a27]
+         border border-[#2d5a27]/30 rounded-lg hover:bg-[#2d5a27]/5 transition-colors whitespace-nowrap">
+  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+  </svg>
+  Create Order
+</RouterLink>
+<!-- Edit button — for orders with order_id -->
+<RouterLink v-if="req.type === 'Catering' && req.orderId" :to="`/estimate?edit=${req.id}`"
+  class="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#7a1c2e]
+         border border-[#7a1c2e]/30 rounded-lg hover:bg-[#7a1c2e]/5 transition-colors whitespace-nowrap">
+  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+      d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+  </svg>
+  Edit
+</RouterLink>
                       <!-- Delete button — only for catering orders -->
                       <button v-if="req.type === 'Catering' && req.orderId" @click="deleteOrder(req)"
                         class="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-red-500
@@ -196,13 +205,13 @@
                         Procurement
                    </button>
                       <!-- Payment button — confirmed/completed orders where payment not yet logged -->
-                     <button v-if="req.type === 'Catering' && req.orderId && (req.status === 'confirmed' || req.status === 'completed')"
+                    <button v-if="req.type === 'Catering' && req.orderId && (req.status === 'pending' || req.status === 'confirmed' || req.status === 'completed')"
   @click="!req.paymentMade && openAdminPayment(req)"
   :title="req.paymentMade ? 'Payment already logged — ₹' + (req.amountPaid || 0).toLocaleString('en-IN') + ' received' : 'Log payment'"
   :class="req.paymentMade
     ? 'text-emerald-600 border-emerald-300 bg-emerald-50 cursor-default opacity-70'
     : 'text-[#3a5a8a] border-[#3a5a8a]/30 hover:bg-[#3a5a8a]/5 cursor-pointer'"
-  class="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium border rounded-lg transition-colors whitespace-nowrap">
+  class="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium border rounded-lg transition-colors whitespace-nowrap"> 
   <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
       d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
