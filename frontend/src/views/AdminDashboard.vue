@@ -176,7 +176,7 @@
                         Edit
                       </RouterLink>
                       <!-- Delete button — only for catering orders -->
-                      <button v-if="req.type === 'Catering' && req.orderId" @click="deleteOrder(req)"
+                      <button v-if="req.type === 'Catering'" @click="deleteOrder(req)"
                         class="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-red-500
                                border border-red-200 rounded-lg hover:bg-red-50 transition-colors whitespace-nowrap">
                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -194,12 +194,23 @@
                             d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
                         </svg>
                         Procurement
+                   </button>
+                      <!-- Payment button — confirmed/completed orders where payment not yet logged -->
+                      <button v-if="req.type === 'Catering' && req.orderId && (req.status === 'confirmed' || req.status === 'completed') && !req.paymentMade"
+                        @click="openAdminPayment(req)"
+                        class="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#3a5a8a]
+                               border border-[#3a5a8a]/30 rounded-lg hover:bg-[#3a5a8a]/5 transition-colors whitespace-nowrap">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
+                        </svg>
+                        Payment
                       </button>
                     </div>
                   </td>
                 </tr>
-              </tbody>
-            </table>
+              </tbody> 
+              </table>
           </div>
           <div v-if="filteredRequests.length === 0" class="text-center py-12 text-[#aaa] text-sm">No service requests found.</div>
         </div>
@@ -347,10 +358,68 @@
         </div>
       </div>
     </div>
+ </div>
+<!-- ── ADMIN PAYMENT POPUP ── -->
+<div v-if="adminPaymentOrder" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center px-4">
+  <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6">
+    <div class="flex items-center justify-between mb-5">
+      <div>
+        <h3 class="text-lg font-bold text-[#1a1a1a]" style="font-family: 'Georgia', serif;">Log Payment</h3>
+        <p class="text-xs text-[#999] mt-0.5">Order #{{ adminPaymentOrder.id }} · {{ adminPaymentOrder.customer }}</p>
+      </div>
+      <button @click="adminPaymentOrder = null" class="w-8 h-8 flex items-center justify-center rounded-full hover:bg-[#f5f0e8]">
+        <svg class="w-5 h-5 text-[#777]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+    <div class="bg-[#f9f5f0] rounded-xl p-4 mb-4 space-y-2 text-sm">
+      <div class="flex flex-col gap-0.5">
+        <span class="text-[#777]">Function</span>
+        <span class="font-medium">{{ adminPaymentOrder.functionType }}</span>
+      </div>
+      <div class="flex justify-between">
+        <span class="text-[#777]">Total Amount</span>
+        <span class="font-medium">₹{{ adminPaymentOrder.amount.toLocaleString('en-IN') }}</span>
+      </div>
+    </div>
+    <div class="space-y-4">
+      <div>
+        <label class="block text-sm font-medium text-[#444] mb-1.5">Amount Paid (₹)</label>
+        <input v-model.number="adminPaymentForm.amount_paid" type="number" min="0"
+          class="w-full px-3 py-2.5 rounded-lg border border-[#ddd] bg-[#fafafa] text-sm
+                 focus:outline-none focus:border-[#7a1c2e]" />
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-[#444] mb-1.5">Payment Type</label>
+        <select v-model="adminPaymentForm.payment_type"
+          class="w-full px-3 py-2.5 rounded-lg border border-[#ddd] bg-[#fafafa] text-sm
+                 focus:outline-none focus:border-[#7a1c2e]">
+          <option>Gateway Payment</option>
+          <option>Cash</option>
+          <option>UPI</option>
+          <option>Bank Transfer</option>
+        </select>
+      </div>
+      <p v-if="adminPaymentError" class="text-red-500 text-xs">{{ adminPaymentError }}</p>
+      <p v-if="adminPaymentSuccess" class="text-green-600 text-xs">Payment logged successfully!</p>
+      <div class="flex gap-3">
+        <button @click="submitAdminPayment" :disabled="adminPaymentLoading"
+          class="flex-1 py-2.5 bg-gradient-to-r from-[#7a1c2e] to-[#a52840] text-white font-semibold
+                 rounded-lg text-sm hover:shadow-md transition-all disabled:opacity-60">
+          {{ adminPaymentLoading ? 'Saving...' : 'Log Payment' }}
+        </button>
+        <button @click="adminPaymentOrder = null"
+          class="px-4 py-2.5 border border-[#ddd] text-[#555] rounded-lg text-sm hover:bg-[#f9f5f0]">
+          Cancel
+        </button>
+      </div>
+    </div>
   </div>
+</div>
 </template>
 
-<script setup>
+<script setup> 
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useOrders } from '../composables/useOrders'
@@ -387,6 +456,7 @@ onMounted(async () => {
     if (res.ok && data.data) {
   backendLoaded.value = true
   backendOrders.value = data.data
+    .filter(o => (o.total_estimate || o.total_amount || o.total_bill_amount || 0) > 0)
     .map(o => ({
         id:           o.id || o.lead_id,
         customer:     o.customer_name  || o.name || '',
@@ -477,9 +547,11 @@ async function deleteOrder(order) {
   
   if (!String(order.id).startsWith('SR')) {
     try {
-      const deleteRes = await authFetch(`${API_BASE}/api/catering/orders/${order.orderId}`, {
-  method: 'DELETE'
-})
+   const deleteEndpoint = order.orderId 
+  ? `${API_BASE}/api/catering/orders/${order.orderId}`
+  : `${API_BASE}/api/catering/my-orders/${order.id}`
+
+const deleteRes = await authFetch(deleteEndpoint, { method: 'DELETE' })  
 console.log('Delete status:', deleteRes?.status)
 const deleteData = await deleteRes?.json()
 console.log('Delete response:', deleteData)
@@ -488,6 +560,7 @@ console.log('Delete response:', deleteData)
       const data = await res.json()
       if (res.ok && data.data) {
         backendOrders.value = data.data
+          .filter(o => (o.total_estimate || o.total_amount || o.total_bill_amount || 0) > 0)
           .map(o => ({
             id:           o.id || o.lead_id,
             customer:     o.customer_name  || o.name || '',
@@ -606,6 +679,47 @@ const allMenuItems = (() => {
   })
   return map
 })()
+
+// ── Admin Payment ───────────────────────────────────────────
+const adminPaymentOrder   = ref(null)
+const adminPaymentLoading = ref(false)
+const adminPaymentError   = ref('')
+const adminPaymentSuccess = ref(false)
+const adminPaymentForm    = ref({ amount_paid: 0, payment_type: 'Cash' })
+
+function openAdminPayment(order) {
+  adminPaymentOrder.value   = order
+  adminPaymentForm.value    = { amount_paid: Math.round(order.amount * 0.2), payment_type: 'Cash' }
+  adminPaymentError.value   = ''
+  adminPaymentSuccess.value = false
+}
+
+async function submitAdminPayment() {
+  adminPaymentLoading.value = true
+  adminPaymentError.value   = ''
+  try {
+    const res = await authFetch(`${API_BASE}/api/catering/admin/leads/${adminPaymentOrder.value.id}/payment`, {
+      method: 'POST',
+      body: JSON.stringify(adminPaymentForm.value)
+    })
+    if (res && res.ok) {
+      adminPaymentSuccess.value = true
+      const order = backendOrders.value.find(o => o.id === adminPaymentOrder.value.id)
+      if (order) {
+        order.paymentMade = true
+        order.amountPaid  = adminPaymentForm.value.amount_paid
+      }
+      setTimeout(() => { adminPaymentOrder.value = null }, 2000)
+    } else {
+      const data = await res.json()
+      adminPaymentError.value = data.detail || 'Failed to log payment.'
+    }
+  } catch (e) {
+    adminPaymentError.value = 'Could not connect to server.'
+  } finally {
+    adminPaymentLoading.value = false
+  }
+}
 
 function viewOrder(order) { viewingOrder.value = order }
 
