@@ -73,7 +73,7 @@ def create_retail_order(
         if payment_made and amount_paid > 0:
             cur.execute("""
                 INSERT INTO PAYMENTS (order_type, reference_order_id, amount_paid, payment_type, payment_date)
-                VALUES ('Retail', ?, ?, 'Online Gateway', ?)
+                VALUES ('Retail', ?, ?, 'Gateway Payment', ?)
             """, (order_id, amount_paid, created_at))
 
         # Commit transaction
@@ -372,3 +372,131 @@ def cancel_user_retail_order(phone_number: str, order_id: int) -> dict:
         return {"status": "error", "message": f"Could not cancel order: {str(e)}"}
     finally:
         conn.close()
+
+
+def add_retail_catalog_item(
+    category: str,
+    sku_code: str,
+    item_name: str,
+    description: str,
+    price: float,
+    unit_measure: str,
+    image_base64: str = None,
+    is_available: bool = True
+) -> dict:
+    """
+    Adds a new sweet, savoury, or combo to the retail catalog.
+    Enforces SKU uniqueness.
+    """
+    conn = get_db_connection()
+    cur = conn.cursor()
+    
+    try:
+        # 1. Check if SKU already exists
+        cur.execute("SELECT id FROM RETAIL_PRODUCTS_CATALOG WHERE sku_code = ?", (sku_code,))
+        if cur.fetchone():
+            return {
+                "status": "error",
+                "message": f"An item with SKU '{sku_code}' already exists."
+            }
+            
+        # 2. Insert the new item
+        cur.execute("""
+            INSERT INTO RETAIL_PRODUCTS_CATALOG 
+            (category, sku_code, item_name, description, price, unit_measure, image_base64, is_available)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """, (category, sku_code, item_name, description, price, unit_measure, image_base64, is_available))
+        
+        new_item_id = cur.lastrowid
+        conn.commit()
+        
+        return {
+            "status": "success",
+            "message": f"Successfully added {item_name} to the catalog.",
+            "item_id": new_item_id
+        }
+        
+    except Exception as e:
+        conn.rollback()
+        return {"status": "error", "message": f"Could not add catalog item: {str(e)}"}
+    finally:
+        conn.close()
+
+def modify_retail_catalog_item(
+    item_id: int,
+    category: str = None,
+    sku_code: str = None,
+    item_name: str = None,
+    description: str = None,
+    price: float = None,
+    unit_measure: str = None,
+    image_base64: str = None,
+    is_available: bool = None
+) -> dict:
+    """
+    Performs a partial update on a retail catalog item.
+    Safely checks for SKU collisions if the SKU is being modified.
+    """
+    conn = get_db_connection()
+    cur = conn.cursor()
+    
+    try:
+        # 1. Verify the item exists
+        cur.execute("SELECT id FROM RETAIL_PRODUCTS_CATALOG WHERE id = ?", (item_id,))
+        if not cur.fetchone():
+            return {"status": "not_found", "message": f"Catalog item ID {item_id} not found."}
+
+        # 2. If updating SKU, ensure the new SKU isn't already taken by ANOTHER item
+        if sku_code is not None:
+            cur.execute("SELECT id FROM RETAIL_PRODUCTS_CATALOG WHERE sku_code = ? AND id != ?", (sku_code, item_id))
+            if cur.fetchone():
+                return {"status": "error", "message": f"The SKU '{sku_code}' is already used by another item."}
+
+        # 3. Dynamically build the UPDATE query
+        update_clauses = []
+        params = []
+        
+        if category is not None:
+            update_clauses.append("category = ?")
+            params.append(category)
+        if sku_code is not None:
+            update_clauses.append("sku_code = ?")
+            params.append(sku_code)
+        if item_name is not None:
+            update_clauses.append("item_name = ?")
+            params.append(item_name)
+        if description is not None:
+            update_clauses.append("description = ?")
+            params.append(description)
+        if price is not None:
+            update_clauses.append("price = ?")
+            params.append(price)
+        if unit_measure is not None:
+            update_clauses.append("unit_measure = ?")
+            params.append(unit_measure)
+        if image_base64 is not None:
+            update_clauses.append("image_base64 = ?")
+            params.append(image_base64)
+        if is_available is not None:
+            update_clauses.append("is_available = ?")
+            params.append(is_available)
+            
+        # If frontend sent an empty payload
+        if not update_clauses:
+            return {"status": "success", "message": "No changes requested."}
+
+        # 4. Execute Update
+        params.append(item_id)
+        query = f"UPDATE RETAIL_PRODUCTS_CATALOG SET {', '.join(update_clauses)} WHERE id = ?"
+        
+        cur.execute(query, params)
+        conn.commit()
+        
+        return {"status": "success", "message": "Catalog item updated successfully."}
+        
+    except Exception as e:
+        conn.rollback()
+        return {"status": "error", "message": f"Could not update item: {str(e)}"}
+    finally:
+        conn.close()
+
