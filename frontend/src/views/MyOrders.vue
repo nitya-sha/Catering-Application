@@ -190,17 +190,17 @@
                   <p class="font-bold text-sm text-[#1a1a1a]">₹{{ order.amount.toLocaleString('en-IN') }}</p>
                 </div>
                 <div class="bg-emerald-50 border border-emerald-200 rounded-lg p-3 text-center">
-                  <p class="text-xs text-emerald-600 mb-0.5">Advance Paid</p>
-                  <p class="font-bold text-sm text-emerald-700">
-  ₹{{ (order.amountPaid || Math.round(order.amount * 0.2)).toLocaleString('en-IN') }}
-</p>
-                </div>
-                <div class="bg-amber-50 border border-amber-200 rounded-lg p-3 text-center">
-                  <p class="text-xs text-amber-600 mb-0.5">Remaining</p>
-                  <p class="font-bold text-sm text-amber-700">
-                    ₹{{ (order.status === 'completed' ? 0 : Math.round(order.amount * 0.8)).toLocaleString('en-IN') }}
-                  </p>
-                </div>
+  <p class="text-xs text-emerald-600 mb-0.5">Advance Paid</p>
+  <p class="font-bold text-sm text-emerald-700">
+    ₹{{ order.paymentMade ? (order.amountPaid || Math.round(order.amount * 0.2)).toLocaleString('en-IN') : '0' }}
+  </p>
+</div>
+<div class="bg-amber-50 border border-amber-200 rounded-lg p-3 text-center">
+  <p class="text-xs text-amber-600 mb-0.5">Remaining</p>
+  <p class="font-bold text-sm text-amber-700">
+    ₹{{ order.status === 'completed' ? '0' : order.paymentMade ? (order.amount - (order.amountPaid || Math.round(order.amount * 0.2))).toLocaleString('en-IN') : order.amount.toLocaleString('en-IN') }}
+  </p>
+</div>
               </div>
 
               <!-- ── CALL ADMIN BANNER (confirmed orders) ── -->
@@ -222,33 +222,43 @@
             </div>
 
             <!-- Card Footer actions -->
-            <div class="border-t border-[#f0e8de] px-5 py-3 flex items-center justify-between bg-[#fdfaf7]">
-              <!-- Edit Menu — for pending AND draft -->
-              <RouterLink v-if="order.status === 'pending' || order.status === 'draft'"
-                :to="`/estimate?edit=${order.id}`"
-                class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#7a1c2e]
-                       border border-[#7a1c2e]/30 rounded-lg hover:bg-[#7a1c2e]/5 transition-colors">
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                    d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                </svg>
-                Edit Menu
-              </RouterLink>
-              <div v-else></div>
-
-              <!-- Cancel — only for draft and pending -->
-              <button v-if="order.status === 'draft' || order.status === 'pending'"
-                @click="promptCancel(order)"
-                class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-red-500
-                       border border-red-200 rounded-lg hover:bg-red-50 transition-colors">
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-                </svg>
-                Cancel Order
-              </button>
-            </div>
-
-          </div>
+<div class="border-t border-[#f0e8de] px-5 py-3 flex items-center justify-between bg-[#fdfaf7]">
+  <div class="flex items-center gap-2">
+    <!-- Edit Menu — for pending AND draft -->
+    <RouterLink v-if="order.status === 'pending' || order.status === 'draft'"
+      :to="`/estimate?edit=${order.id}`"
+      class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#7a1c2e]
+             border border-[#7a1c2e]/30 rounded-lg hover:bg-[#7a1c2e]/5 transition-colors">
+      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+          d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+      </svg>
+      Edit Menu
+    </RouterLink>
+    <!-- Pay Now — for pending orders where payment not made -->
+    <button v-if="order.status === 'pending' && !order.paymentMade"
+  @click="openPayment(order)"
+  class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-emerald-600
+         border border-emerald-300 rounded-lg hover:bg-emerald-50 transition-colors">
+  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+      d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
+  </svg>
+  Pay Now
+</button>
+  </div>
+    <!-- Cancel — this is MISSING, add it back -->
+  <button v-if="order.status === 'draft' || order.status === 'pending'"
+    @click="promptCancel(order)"
+    class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-red-500
+           border border-red-200 rounded-lg hover:bg-red-50 transition-colors">
+    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+    </svg>
+    Cancel Order
+  </button>
+</div>
+           </div>
         </div>
       </div>
 
@@ -448,6 +458,51 @@
     </div>
   </div>
 </div>
+<!-- ── PAYMENT POPUP ── -->
+<div v-if="paymentOrder" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center px-4">
+  <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6">
+    <div class="flex items-center justify-between mb-5">
+      <h3 class="text-lg font-bold text-[#1a1a1a]" style="font-family: 'Georgia', serif;">Pay Advance</h3>
+      <button @click="paymentOrder = null" class="w-8 h-8 flex items-center justify-center rounded-full hover:bg-[#f5f0e8]">
+        <svg class="w-5 h-5 text-[#777]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+    <div class="bg-[#f9f5f0] rounded-xl p-4 mb-4 space-y-2 text-sm">
+  <div class="flex flex-col gap-0.5">
+    <span class="text-[#777]">Function</span>
+    <span class="font-medium">{{ paymentOrder.functionType }}</span>
+  </div>
+      <div class="flex justify-between">
+        <span class="text-[#777]">Total Amount</span>
+        <span class="font-medium">₹{{ paymentOrder.amount.toLocaleString('en-IN') }}</span>
+      </div>
+    </div>
+    <div class="space-y-4">
+      <div>
+        <label class="block text-sm font-medium text-[#444] mb-1.5">Amount to Pay (₹)</label>
+        <input v-model.number="paymentForm.amount_paid" type="number" min="0"
+          class="w-full px-3 py-2.5 rounded-lg border border-[#ddd] bg-[#fafafa] text-sm
+                 focus:outline-none focus:border-[#7a1c2e]" />
+      </div>
+      <input type="hidden" v-model="paymentForm.payment_type" value="Gateway Payment" />
+      <p v-if="paymentError" class="text-red-500 text-xs">{{ paymentError }}</p>
+      <p v-if="paymentSuccess" class="text-green-600 text-xs">Payment successful! Order confirmed.</p>
+      <div class="flex gap-3">
+        <button @click="submitPayment" :disabled="paymentLoading"
+          class="flex-1 py-2.5 bg-gradient-to-r from-[#7a1c2e] to-[#a52840] text-white font-semibold
+                 rounded-lg text-sm hover:shadow-md transition-all disabled:opacity-60">
+          {{ paymentLoading ? 'Processing...' : 'Confirm Payment' }}
+        </button>
+        <button @click="paymentOrder = null"
+          class="px-4 py-2.5 border border-[#ddd] text-[#555] rounded-lg text-sm hover:bg-[#f9f5f0]">
+          Cancel
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
   </div>
 </template>
 
@@ -485,6 +540,51 @@ const activeTab     = ref('estimates')
 const selectedDraft = ref(null)
 const orderToCancel = ref(null)
 const viewingOrderDay = ref(null) // { order, day, idx }
+const paymentOrder  = ref(null)
+const paymentForm   = reactive({ amount_paid: 0, payment_type: 'Gateway Payment' })
+const paymentLoading = ref(false)
+const paymentError  = ref('')
+const paymentSuccess = ref(false)
+
+function openPayment(order) {
+  paymentOrder.value  = order
+  paymentForm.amount_paid = Math.round(order.amount * 0.2)
+  paymentForm.payment_type = 'Gateway Payment'
+  paymentError.value  = ''
+  paymentSuccess.value = false
+}
+
+async function submitPayment() {
+  paymentLoading.value = true
+  paymentError.value   = ''
+  try {
+    const res = await authFetch(`${API_BASE}/api/catering/leads/${paymentOrder.value.id}/pay`, {
+      method: 'POST',
+      body: JSON.stringify({
+        amount_paid:  paymentForm.amount_paid,
+        payment_type: paymentForm.payment_type
+      })
+    })
+    if (res && res.ok) {
+      paymentSuccess.value = true
+      // Update local state
+      const order = backendOrders.value.find(o => o.id === paymentOrder.value.id)
+      if (order) {
+        order.paymentMade = true
+        order.amountPaid  = paymentForm.amount_paid
+        order.status      = 'confirmed'
+      }
+      setTimeout(() => { paymentOrder.value = null }, 2000)
+    } else {
+      const data = await res.json()
+      paymentError.value = data.detail || 'Payment failed.'
+    }
+  } catch (e) {
+    paymentError.value = 'Could not connect to server.'
+  } finally {
+    paymentLoading.value = false
+  }
+}
 const backendOrders = ref([])
 const loading       = ref(false)
 // ── Change password state ──
@@ -542,7 +642,6 @@ onMounted(async () => {
     const data = await res.json()
     if (res.ok && data.data) {
   backendOrders.value = data.data
-    .filter(o => o.order_id !== null)
     .map(o => ({
         id:           o.id || o.lead_id,
         customer:     o.customer_name || currentUser.value?.name || '',
