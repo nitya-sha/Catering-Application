@@ -343,22 +343,47 @@
               <span class="font-medium text-[#333]">{{ calculatedDays }}</span>
             </div>
             <div class="h-px bg-[#e8ddd0]"></div>
-            <div v-for="(day, i) in days" :key="i" class="text-sm">
-              <p class="font-semibold text-[#555]">{{ day.name || `Day ${i + 1}` }} — {{ day.guests || 0 }} guests</p>
-              <p class="text-xs text-[#aaa]">₹{{ dayTotal(i).toLocaleString('en-IN') }}</p>
-            </div>
+            <div v-for="(day, i) in days" :key="i" class="rounded-xl border border-[#e8ddd0] overflow-hidden mb-3">
+  <!-- Day Header -->
+  <div class="bg-[#f9f5f0] px-4 py-2.5 flex items-center justify-between">
+    <span class="font-semibold text-sm text-[#1a1a1a]">{{ day.name || `Day ${i + 1}` }}</span>
+    <span class="text-sm font-bold text-[#7a1c2e]">₹{{ dayTotal(i).toLocaleString('en-IN') }}</span>
+  </div>
+  <!-- Meal rows -->
+  <div class="px-4 py-3 space-y-2 bg-white">
+    <div v-for="meal in meals" :key="meal">
+      <div v-if="day.selectedItems?.[meal]?.length > 0" class="flex items-start justify-between text-xs">
+        <div>
+          <span class="font-semibold text-[#7a1c2e]">{{ meal }}</span>
+          <span class="text-[#777]">
+            <span v-if="day.mealDetails?.[meal]?.address"> · {{ day.mealDetails[meal].address }}</span>
+            <span v-if="day.mealDetails?.[meal]?.time"> · {{ day.mealDetails[meal].time }}</span>
+            <span v-if="day.mealDetails?.[meal]?.guests"> · {{ day.mealDetails[meal].guests }} guests</span>
+          </span>
+        </div>
+        <span class="text-[#555] font-medium ml-4 flex-shrink-0">
+          ₹{{ (calcMealPrice(meal, day.selectedItems[meal]) * (day.mealDetails?.[meal]?.guests || 0)).toLocaleString('en-IN') }}
+        </span>
+      </div>
+    </div>
+    <!-- Comments -->
+    <p v-if="day.comments" class="text-xs text-[#888] italic border-t border-[#f0e8de] pt-2 mt-2">
+      📝 {{ day.comments }}
+    </p>
+  </div>
+</div>
             <div class="h-px bg-[#e8ddd0]"></div>
             <div class="flex justify-between text-sm">
               <span class="text-[#777]">Estimate Total</span>
               <span class="font-bold text-[#1a1a1a]">₹{{ grandTotal.toLocaleString('en-IN') }}</span>
             </div>
           </div>
-          <template v-if="selectedStalls.length > 0 || selectedServices.length > 0">
-  <div class="h-px bg-[#e8ddd0]"></div>
-  <p class="text-xs font-semibold text-[#888] uppercase tracking-wide">
-    Additional Services <span class="normal-case font-normal">(Quoted Separately)</span>
-  </p>
-  <div v-for="stallId in selectedStalls" :key="stallId" class="flex justify-between text-sm">
+          <template v-if="selectedStalls.length > 0 || selectedServices.length > 0" class="block mt-4">
+  <div class="h-px bg-[#e8ddd0] mt-4"></div>
+  <p class="text-xs font-semibold text-[#7a1c2e] uppercase tracking-wide mt-4">
+  Additional Services <span class="normal-case font-normal text-[#888]">(Quoted Separately)</span>
+</p>
+  <div v-for="stallId in selectedStalls" :key="stallId" class="flex justify-between text-sm mt-2">
     <span class="text-[#777]">{{ menuData.addOnStalls.find(s => s.id === stallId)?.name }}</span>
     <span class="text-xs text-[#aaa] self-center">Price on request</span>
   </div>
@@ -369,7 +394,7 @@
 </template>
 
           <div v-if="!(isAdmin && editOrderId) && !editOrderId"
-            class="bg-[#7a1c2e]/5 border border-[#7a1c2e]/20 rounded-xl p-5 mb-6">
+  class="bg-[#7a1c2e]/5 border border-[#7a1c2e]/20 rounded-xl p-5 mb-6 mt-4">
             <p class="text-sm font-semibold text-[#7a1c2e] mb-1">Advance Payment (20%)</p>
             <p class="text-2xl font-bold text-[#7a1c2e]" style="font-family: 'Georgia', serif;">
               ₹{{ advanceAmount.toLocaleString('en-IN') }}
@@ -387,11 +412,11 @@
               Save Changes
             </button>
             <template v-else-if="editOrderId">
-  <button @click="saveDraft"
-    class="w-full py-3 border-2 border-[#ddd] text-[#555] font-semibold rounded-lg
-           hover:bg-[#f9f5f0] transition-all duration-200 text-sm">
-    Save Changes
-  </button>
+ <button @click="saveDraft"
+  class="w-full py-3 bg-gradient-to-r from-[#7a1c2e] to-[#a52840] text-white font-semibold rounded-lg
+         hover:shadow-md transition-all duration-200 text-sm mt-4">
+  Save Changes
+</button> 
 </template>
 <template v-else>
   <button @click="confirmOrder"
@@ -1024,9 +1049,23 @@ const submitData = await submitRes?.json()
 console.log('Draft submit response:', submitData)
     } catch { console.warn('Submit API unavailable') }
   }
-  const payload = buildPayload('draft')
-  editOrderId.value ? updateOrder(localId, payload) : addOrder(payload)
-  isDraft.value = true; orderPlaced.value = true
+const payload = buildPayload('draft')
+editOrderId.value ? updateOrder(localId, payload) : addOrder(payload)
+
+// If customer is saving an existing backend order, update menu on backend too
+if (editOrderId.value && !String(editOrderId.value).startsWith('SR')) {
+  try {
+    await authFetch(`${API_BASE}/api/catering/leads/${editOrderId.value}/menu`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        total_bill_amount: grandTotal.value,
+        menu_data: buildMenuData()
+      })
+    })
+  } catch (e) { console.warn('Menu update API unavailable', e) }
+}
+
+isDraft.value = true; orderPlaced.value = true
 }
 
 function resetForm() {

@@ -142,40 +142,37 @@
               </div>
 
               <!-- ── DAY-WISE BREAKDOWN ── -->
-              <div v-if="order.days && order.days.length > 0" class="mb-4">
-                <p class="text-xs font-semibold uppercase tracking-wider text-[#bbb] mb-2">Day-wise Plan</p>
-                <div class="space-y-2">
-                  <div v-for="(day, idx) in order.days" :key="idx"
-                    class="rounded-xl border border-[#ede5da] overflow-hidden">
-                    <!-- Day header -->
-                    <div class="bg-[#f9f5f0] px-3 py-2 flex items-center justify-between">
-                      <div class="flex items-center gap-2">
-                        <span class="w-5 h-5 rounded-full bg-[#7a1c2e] text-white text-[10px] font-bold flex items-center justify-center flex-shrink-0">
-                          {{ idx + 1 }}
-                        </span>
-                        <span class="font-semibold text-sm text-[#1a1a1a]">{{ day.name || 'Day ' + (idx + 1) }}</span>
-                      </div>
-                      <!-- Per-day guest count -->
-                      <span class="flex items-center gap-1 text-xs font-medium text-[#7a1c2e] bg-[#7a1c2e]/8 px-2 py-0.5 rounded-full">
-                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                            d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
-                        </svg>
-                        {{ day.guests || 0 }} guests
-                      </span>
-                    </div>
-                    <!-- Meals -->
-                    <div class="px-3 py-2.5 bg-white flex flex-wrap gap-1.5">
-                      <template v-for="(mealItems, mealName) in dayMeals(day)" :key="mealName">
-                        <span class="px-2 py-1 bg-[#faf7f3] border border-[#e8ddd0] text-[#555] text-xs rounded-lg">
-                          <span class="font-semibold text-[#7a1c2e]">{{ mealName }}:</span> {{ mealItems }}
-                        </span>
-                      </template>
-                      <span v-if="!hasMeals(day)" class="text-xs text-[#ccc] italic py-1">No meals selected</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
+<div v-if="order.days && order.days.length > 0" class="mb-4">
+  <p class="text-xs font-semibold uppercase tracking-wider text-[#bbb] mb-2">Day-wise Plan</p>
+  <div class="space-y-2">
+    <div v-for="(day, idx) in order.days" :key="idx"
+      class="rounded-xl border border-[#ede5da] overflow-hidden">
+      <!-- Day header -->
+      <div class="bg-[#f9f5f0] px-3 py-2 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="w-5 h-5 rounded-full bg-[#7a1c2e] text-white text-[10px] font-bold flex items-center justify-center flex-shrink-0">
+            {{ idx + 1 }}
+          </span>
+          <span class="font-semibold text-sm text-[#1a1a1a]">{{ day.name || 'Day ' + (idx + 1) }}</span>
+        </div>
+        <button @click="viewingOrderDay = { order, day, idx }"
+          class="flex items-center gap-1 text-xs font-medium text-[#7a1c2e] hover:underline">
+          View Details →
+        </button>
+      </div>
+      <!-- Minimal meal names only -->
+      <div class="px-3 py-2 bg-white flex flex-wrap gap-1.5">
+        <template v-for="meal in ['Breakfast', 'Lunch', 'Evening Tiffin', 'Dinner']" :key="meal">
+          <span v-if="day.selectedItems?.[meal]?.length > 0"
+            class="px-2 py-0.5 bg-[#7a1c2e]/8 text-[#7a1c2e] text-xs rounded-full font-medium">
+            {{ meal }}
+          </span>
+        </template>
+        <span v-if="!hasMeals(day)" class="text-xs text-[#ccc] italic py-1">No meals selected</span>
+      </div>
+    </div>
+  </div>
+</div>
 
               <!-- Fallback tags for old orders without day data -->
               <div v-else class="flex flex-wrap gap-2 mb-4">
@@ -399,6 +396,58 @@
         </div>
       </div>
     </div>
+    <!-- ── VIEW DAY DETAILS POPUP ── -->
+<div v-if="viewingOrderDay" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center px-4">
+  <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[80vh] overflow-y-auto">
+    <div class="flex items-center justify-between px-6 py-4 border-b border-[#f0e8de] sticky top-0 bg-white">
+      <div>
+        <h3 class="text-lg font-bold text-[#1a1a1a]" style="font-family: 'Georgia', serif;">
+          {{ viewingOrderDay.day.name || 'Day ' + (viewingOrderDay.idx + 1) }}
+        </h3>
+        <p class="text-xs text-[#999] mt-0.5">{{ viewingOrderDay.order.functionType }}</p>
+      </div>
+      <button @click="viewingOrderDay = null" class="w-8 h-8 flex items-center justify-center rounded-full hover:bg-[#f5f0e8]">
+        <svg class="w-5 h-5 text-[#777]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+    <div class="p-6 space-y-4">
+      <!-- Meal wise details -->
+      <div v-for="meal in ['Breakfast', 'Lunch', 'Evening Tiffin', 'Dinner']" :key="meal">
+        <div v-if="viewingOrderDay.day.selectedItems?.[meal]?.length > 0"
+          class="rounded-xl border border-[#e8ddd0] overflow-hidden">
+          <div class="bg-[#f9f5f0] px-4 py-2.5 flex items-center justify-between">
+            <span class="font-semibold text-sm text-[#7a1c2e]">{{ meal }}</span>
+            <div class="flex items-center gap-3 text-xs text-[#777]">
+              <span v-if="viewingOrderDay.day.mealDetails?.[meal]?.time">
+                🕐 {{ viewingOrderDay.day.mealDetails[meal].time }}
+              </span>
+              <span v-if="viewingOrderDay.day.mealDetails?.[meal]?.guests">
+                👥 {{ viewingOrderDay.day.mealDetails[meal].guests }} guests
+              </span>
+            </div>
+          </div>
+          <div class="px-4 py-3 bg-white space-y-1.5">
+            <p v-if="viewingOrderDay.day.mealDetails?.[meal]?.address"
+              class="text-xs text-[#777] flex items-center gap-1">
+              📍 {{ viewingOrderDay.day.mealDetails[meal].address }}
+            </p>
+            <p class="text-xs text-[#555]">
+              {{ viewingOrderDay.day.selectedItems[meal].join(', ') }}
+            </p>
+          </div>
+        </div>
+      </div>
+      <!-- Comments -->
+      <div v-if="viewingOrderDay.day.comments"
+        class="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
+        <p class="text-xs font-semibold text-amber-700 mb-1">📝 Special Instructions</p>
+        <p class="text-xs text-amber-600">{{ viewingOrderDay.day.comments }}</p>
+      </div>
+    </div>
+  </div>
+</div>
   </div>
 </template>
 
@@ -435,6 +484,7 @@ const allMenuItems = (() => {
 const activeTab     = ref('estimates')
 const selectedDraft = ref(null)
 const orderToCancel = ref(null)
+const viewingOrderDay = ref(null) // { order, day, idx }
 const backendOrders = ref([])
 const loading       = ref(false)
 // ── Change password state ──
@@ -567,7 +617,7 @@ function totalGuests(order) {
 
 function dayMeals(day) {
   const result = {}
-  const mealKeys = ['Breakfast', 'Lunch', 'Tiffin', 'Dinner']
+  const mealKeys = ['Breakfast', 'Lunch', 'Evening Tiffin', 'Dinner']
   for (const meal of mealKeys) {
     const ids = day.selectedItems?.[meal] ?? []
     if (ids.length > 0) {
