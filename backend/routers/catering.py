@@ -14,7 +14,8 @@ from services.catering_service import (
     cancel_user_order, 
     delete_catering_order,
     add_menu_item,
-    update_catalog_item
+    update_catalog_item,
+    update_customer_menu
 )
 from services.catering_service import get_analytics_data
 from services.catering_service import get_full_catalog
@@ -498,4 +499,37 @@ def admin_log_catering_payment(lead_id: int, request: AdminPaymentRequest):
             detail=result["message"]
         )
         
+    return result
+
+@router.put("/my-leads/{lead_id}/menu")
+def update_my_menu(lead_id: int, request: UpdateMenuRequest, current_user: dict = Depends(verify_token)):
+    """
+    API Endpoint for customers to edit their own menu.
+    Parses the JSON event_details to enforce the 15-day freeze.
+    LOCKED: Requires valid user token.
+    """
+    if request.total_bill_amount < 0:
+         raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, 
+            detail="Total bill amount cannot be negative."
+        )
+        
+    if not request.menu_data:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, 
+            detail="Menu data cannot be empty."
+        )
+
+    result = update_customer_menu(
+        phone_number=current_user["phone_number"],
+        lead_id=lead_id, 
+        total_bill_amount=request.total_bill_amount, 
+        menu_data=request.menu_data
+    )
+    
+    if result["status"] == "not_found":
+         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=result["message"])
+    elif result["status"] == "error":
+         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=result["message"])
+             
     return result
