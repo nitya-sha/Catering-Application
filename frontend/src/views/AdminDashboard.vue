@@ -176,7 +176,7 @@
                         Edit
                       </RouterLink>
                       <!-- Delete button — only for catering orders -->
-                      <button v-if="req.type === 'Catering'" @click="deleteOrder(req)"
+                      <button v-if="req.type === 'Catering' && req.orderId" @click="deleteOrder(req)"
                         class="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-red-500
                                border border-red-200 rounded-lg hover:bg-red-50 transition-colors whitespace-nowrap">
                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -472,7 +472,6 @@ onMounted(async () => {
     if (res.ok && data.data) {
   backendLoaded.value = true
   backendOrders.value = data.data
-    .filter(o => (o.total_estimate || o.total_amount || o.total_bill_amount || 0) > 0)
     .map(o => ({
         id:           o.id || o.lead_id,
         customer:     o.customer_name  || o.name || '',
@@ -579,7 +578,6 @@ console.log('Delete response:', deleteData)
       const data = await res.json()
       if (res.ok && data.data) {
         backendOrders.value = data.data
-          .filter(o => (o.total_estimate || o.total_amount || o.total_bill_amount || 0) > 0)
           .map(o => ({
             id:           o.id || o.lead_id,
             customer:     o.customer_name  || o.name || '',
