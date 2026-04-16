@@ -208,8 +208,7 @@
   <div>
     <p class="text-blue-800 text-xs font-semibold">Need help with your order?</p>
     <p class="text-blue-600 text-xs mt-0.5">Want to change your menu or pay via Cash / UPI? Call us directly.</p>
-    <p v-if="!order.paymentMade" class="text-blue-600 text-xs mt-0.5">
-    </p>
+    
   </div>
   <a href="tel:+919876543210"
     class="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 text-white text-xs font-semibold rounded-lg hover:bg-blue-700 transition-colors flex-shrink-0 ml-3">
@@ -225,8 +224,8 @@
 <div class="border-t border-[#f0e8de] px-5 py-3 flex items-center justify-between bg-[#fdfaf7]">
   <div class="flex items-center gap-2">
     <!-- Edit Menu — for pending AND draft -->
-    <RouterLink v-if="order.status === 'pending' || order.status === 'draft'"
-      :to="`/estimate?edit=${order.id}`"
+    <RouterLink v-if="order.status === 'pending' || order.status === 'draft' || (order.status === 'confirmed' && daysUntilEvent(order.startDate) > 20)"
+  :to="`/estimate?edit=${order.id}`"
       class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#7a1c2e]
              border border-[#7a1c2e]/30 rounded-lg hover:bg-[#7a1c2e]/5 transition-colors">
       <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -745,6 +744,15 @@ function confirmDraftOrder() {
   if (!selectedDraft.value) return
   updateOrderStatus(selectedDraft.value.id, 'confirmed')
   selectedDraft.value = null
+}
+
+function daysUntilEvent(startDate) {
+  if (!startDate) return 999
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  const eventDate = new Date(startDate)
+  eventDate.setHours(0, 0, 0, 0)
+  return Math.ceil((eventDate - today) / (1000 * 60 * 60 * 24))
 }
 
 function promptCancel(order) { orderToCancel.value = order }
