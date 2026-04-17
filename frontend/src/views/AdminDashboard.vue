@@ -288,6 +288,27 @@
           <div v-else>
             <p class="text-sm text-[#555]">{{ viewingOrder.items || 'No item details available' }}</p>
           </div>
+          <!-- Stalls, Services, Seer -->
+          <div v-if="viewingOrder.stalls?.length > 0 || viewingOrder.services?.length > 0 || viewingOrder.seer"
+            class="mt-4 rounded-xl border border-[#e8ddd0] overflow-hidden">
+            <div class="bg-[#f9f5f0] px-4 py-2.5">
+              <p class="text-xs font-semibold text-[#7a1c2e] uppercase tracking-wide">Additional Services <span class="normal-case font-normal text-[#888]">(Quoted Separately)</span></p>
+            </div>
+            <div class="px-4 py-3 bg-white space-y-2">
+              <div v-if="viewingOrder.stalls?.length > 0" class="flex items-center justify-between text-xs">
+                <span class="text-[#777]">Add-on Stalls</span>
+                <span class="text-[#555] font-medium">{{ viewingOrder.stalls.map(id => menuData.addOnStalls?.find(s => s.id === id)?.name || id).join(', ') }}</span>
+              </div>
+              <div v-if="viewingOrder.services?.length > 0" class="flex items-center justify-between text-xs">
+                <span class="text-[#777]">Outsourced Services</span>
+                <span class="text-[#555] font-medium">{{ viewingOrder.services.map(id => menuData.outsourcedServices?.find(s => s.id === id)?.name || id).join(', ') }}</span>
+              </div>
+              <div v-if="viewingOrder.seer" class="flex items-center justify-between text-xs">
+                <span class="text-[#777]">Seer Bakshanam</span>
+                <span class="text-[#555] font-medium">{{ viewingOrder.seer }} sets</span>
+              </div>
+            </div>
+          </div>
 
           <!-- Payment summary -->
           <div class="grid grid-cols-3 gap-3 mt-5">
@@ -501,7 +522,10 @@ if (s === 'confirmed') return 'confirmed'
   if (s === 'draft') return 'draft'
   return 'pending'
 })(),
-        orderId: o.order_id || null,
+        orderId:   o.order_id || null,
+stalls:    o.menu_data?.stalls   || [],
+services:  o.menu_data?.services || [],
+seer:      o.menu_data?.seer     || '',
 days: (() => {
   if (o.menu_data?.days?.length > 0) return o.menu_data.days
   const localOrder = orders.value.find(lo =>
@@ -553,7 +577,10 @@ days: (() => {
               if (s === 'draft') return 'draft'
               return 'pending'
             })(),
-            orderId: o.order_id || null,
+            orderId:   o.order_id || null,
+stalls:    o.menu_data?.stalls   || [],
+services:  o.menu_data?.services || [],
+seer:      o.menu_data?.seer     || '',
             days: (() => {
               if (o.menu_data?.days?.length > 0) return o.menu_data.days
               return o.days || []
