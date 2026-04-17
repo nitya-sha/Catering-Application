@@ -886,6 +886,14 @@ if (res.status === 409) {
   return
 }
 
+// Handle 400 — date within 15 days or validation error
+if (res.status === 400) {
+  inquiryWarning.value = data.detail || 'This date is not available for online booking. Please call us.'
+  leadId.value = null
+  currentStep.value++
+  return
+}
+
 if (data.status === 'warning') {
   inquiryWarning.value = data.message
   leadId.value = null
