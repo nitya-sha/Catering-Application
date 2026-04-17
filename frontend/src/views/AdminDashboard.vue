@@ -3,7 +3,7 @@
     <div class="max-w-7xl mx-auto px-6 py-8">
 
       <AnalyticsPanel v-if="activeTab === 'analytics'" :orders="allOrders" @back="activeTab = 'orders'" />
-      <InvoicePanel   v-else-if="activeTab === 'invoice'" @back="activeTab = 'orders'" />
+      <InvoicePanel v-else-if="activeTab === 'invoice'" :orders="allOrders" @back="activeTab = 'orders'" />
       <MenuPanel      v-else-if="activeTab === 'menu'" @back="activeTab = 'orders'" />
 
       <template v-else>
