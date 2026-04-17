@@ -2,6 +2,8 @@ import jwt
 from datetime import datetime, timedelta, timezone
 from fastapi import HTTPException, Security
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+import hashlib
+
 
 # In a real production app, keep this string secret and safe!
 # Change it to something like this (must be >= 32 characters):
@@ -10,6 +12,11 @@ ALGORITHM = "HS256"
 
 # This tells FastAPI to look for a "Bearer" token in the request headers
 security_scheme = HTTPBearer()
+
+
+def get_password_hash(password: str) -> str:
+    return hashlib.sha256(password.encode('utf-8')).hexdigest()
+
 
 def create_access_token(data: dict):
     """Generates a secure token that expires in 7 days."""

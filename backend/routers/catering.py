@@ -24,11 +24,30 @@ from services.catering_service import save_procurement_details
 from services.catering_service import modify_procurement_details
 from services.catering_service import process_catering_lead_payment
 from services.catering_service import admin_add_catering_payment
+from services.catering_service import process_admin_walk_in_inquiry
+
+
 
 # Create a router to group all catering-related endpoints together
 router = APIRouter(prefix="/api/catering", tags=["Catering Configuration"])
 
 # --- 1. Define your strict allowed values ---
+
+# --- Pydantic Model for Admin Walk-ins ---
+class AdminWalkInRequest(BaseModel):
+    name: str
+    phone_number: str
+    function_id: int
+    dates_of_function: List[str]
+# ----------------------------------------
+
+class AdminEstimationRequest(BaseModel):
+    lead_id: int
+    total_bill_amount: float
+    menu_data: Dict[str, Any]
+    payment_made: bool
+    amount_paid: float
+    payment_type: Optional[str] = "Cash" # Admins can specify Cash, UPI, Bank Transfer
 
 class AdminPaymentRequest(BaseModel):
     amount_paid: float
@@ -532,4 +551,64 @@ def update_my_menu(lead_id: int, request: UpdateMenuRequest, current_user: dict 
     elif result["status"] == "error":
          raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=result["message"])
              
+    return result
+
+
+@router.post("/admin/inquiry", dependencies=[Depends(require_admin)])
+def create_admin_walk_in_inquiry(request: AdminWalkInRequest):
+    """
+    API Endpoint for Admins to create leads for walk-in customers.
+    Auto-registers new customers and bypasses the 15-day restriction.
+    LOCKED: Only users with a valid Admin token can access this.
+    """
+    result = process_admin_walk_in_inquiry(
+        name=request.name,
+        phone_number=request.phone_number,
+        function_id=request.function_id,
+        dates_list=request.dates_of_function
+    )
+    
+    if result["status"] == "unavailable":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=result["message"]
+        )
+    elif result["status"] == "error":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=result["message"]
+        )
+        
+    return result
+
+
+@router.post("/admin/submit-estimation", dependencies=[Depends(require_admin)])
+def admin_submit_lead_estimation(request: AdminEstimationRequest):
+    """
+    API Endpoint for Admins to submit an estimation/menu for a customer.
+    Creates the Order, saves Menu Version 1, and logs payment if provided.
+    LOCKED: Only users with a valid Admin token can access this.
+    """
+    # Quick validation
+    if request.total_bill_amount < 0 or request.amount_paid < 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, 
+            detail="Amounts cannot be negative."
+        )
+
+    result = submit_catering_estimation(
+        lead_id=request.lead_id,
+        total_bill_amount=request.total_bill_amount,
+        menu_data=request.menu_data,
+        payment_made=request.payment_made,
+        amount_paid=request.amount_paid,
+        payment_type=request.payment_type
+    )
+    
+    if result["status"] == "error":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=result["message"]
+        )
+        
     return result
