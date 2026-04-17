@@ -1,5 +1,6 @@
 from database import get_db_connection
 from datetime import datetime, timedelta, timezone
+from security import get_password_hash
 import json
 
 # Define IST Timezone globally for consistent use across all functions
@@ -161,7 +162,8 @@ def submit_catering_estimation(
     total_bill_amount: float, 
     menu_data: dict, 
     payment_made: bool, 
-    amount_paid: float
+    amount_paid: float,
+    payment_type: str = "Gateway Payment"  # NEW: Added parameter with default
 ) -> dict:
     """
     Creates the official Catering Order, saves the Version 1 Menu, 
@@ -188,7 +190,6 @@ def submit_catering_estimation(
             VALUES (?, ?, 0)
         """, (lead_id, total_bill_amount))
         
-        # Grab the newly created Order ID
         order_id = cur.lastrowid
         
         # 3. Save the Menu Version (Version 1) using Explicit IST
@@ -202,11 +203,11 @@ def submit_catering_estimation(
         
         # 4 & 5. Handle Payment Details AND Status Update
         if payment_made and amount_paid > 0:
-            # Log the payment using the same IST timestamp
+            # UPDATED: Use the dynamic payment_type parameter
             cur.execute("""
                 INSERT INTO PAYMENTS (order_type, reference_order_id, amount_paid, payment_type, payment_date)
-                VALUES ('Catering', ?, ?, 'Gateway Payment', ?)
-            """, (order_id, amount_paid, current_timestamp))
+                VALUES ('Catering', ?, ?, ?, ?)
+            """, (order_id, amount_paid, payment_type, current_timestamp))
             
             # Update the Sales Lead Status to Confirmed ONLY if payment is made
             cur.execute("""
@@ -214,8 +215,14 @@ def submit_catering_estimation(
                 SET status = 'Confirmed' 
                 WHERE id = ?
             """, (lead_id,))
+        else:
+            # If the admin submits an estimation without payment, upgrade status to 'Estimation Accepted'
+            cur.execute("""
+                UPDATE SALES_LEADS 
+                SET status = 'Estimation Accepted' 
+                WHERE id = ?
+            """, (lead_id,))
 
-        # Commit all these changes as a single transaction
         conn.commit()
         
     except Exception as e:
@@ -309,6 +316,7 @@ def get_all_admin_leads() -> dict:
         # 3. Calculate Financials safely
         total_estimate = row["total_bill_amount"] if row["total_bill_amount"] is not None else 0.0
         amount_paid = row["total_paid_amount"]
+        print("Amount Paid", amount_paid)
         payment_made = amount_paid > 0
 
         # 4. Construct Payload
@@ -971,11 +979,11 @@ def process_catering_lead_payment(
     phone_number: str, 
     lead_id: int, 
     amount_paid: float, 
-    payment_type: str = "Gateway Payment"
+    payment_type: str = "Online Gateway"
 ) -> dict:
     """
     Processes a delayed payment for a catering lead.
-    Logs the payment and updates the lead status to 'Confirmed'.
+    Logs the payment against the ORDER_ID and updates the lead status to 'Confirmed'.
     """
     conn = get_db_connection()
     cur = conn.cursor()
@@ -1006,16 +1014,28 @@ def process_catering_lead_payment(
                 "status": "error", 
                 "message": f"Payment cannot be processed. This order is currently '{current_status}'."
             }
+            
+        # 4. Fetch the specific Catering Order ID tied to this Lead
+        cur.execute("SELECT id FROM CATERING_ORDERS WHERE lead_id = ?", (lead_id,))
+        order = cur.fetchone()
+        
+        if not order:
+            return {
+                "status": "error", 
+                "message": "No catering estimation/order found for this lead. Cannot process payment."
+            }
+            
+        order_id = order["id"]
 
-        # 4. Process the Payment
+        # 5. Process the Payment against the ORDER_ID
         now_ist = datetime.now(IST).strftime("%Y-%m-%d %H:%M:%S")
         
         cur.execute("""
             INSERT INTO PAYMENTS (order_type, reference_order_id, amount_paid, payment_type, payment_date)
             VALUES ('Catering', ?, ?, ?, ?)
-        """, (lead_id, amount_paid, payment_type, now_ist))
+        """, (order_id, amount_paid, payment_type, now_ist))
 
-        # 5. Update the Lead Status
+        # 6. Update the Lead Status
         cur.execute("UPDATE SALES_LEADS SET status = 'Confirmed' WHERE id = ?", (lead_id,))
 
         conn.commit()
@@ -1039,7 +1059,7 @@ def admin_add_catering_payment(
     """
     Admin override to manually log a payment for a catering lead.
     Forces the lead status to 'Confirmed' if it wasn't already.
-    Allows multiple payments (installments) without blocking.
+    Logs the payment against the corresponding ORDER_ID.
     """
     conn = get_db_connection()
     cur = conn.cursor()
@@ -1052,28 +1072,39 @@ def admin_add_catering_payment(
         if not lead:
             return {"status": "not_found", "message": f"Catering lead ID {lead_id} not found."}
 
-        # 2. Process the Payment
+        # 2. Fetch the specific Catering Order ID tied to this Lead
+        cur.execute("SELECT id FROM CATERING_ORDERS WHERE lead_id = ?", (lead_id,))
+        order = cur.fetchone()
+        
+        if not order:
+            return {
+                "status": "error", 
+                "message": "No catering estimation/order found for this lead. Cannot process payment."
+            }
+            
+        order_id = order["id"]
+
+        # 3. Process the Payment against the ORDER_ID
         now_ist = datetime.now(IST).strftime("%Y-%m-%d %H:%M:%S")
         
         cur.execute("""
             INSERT INTO PAYMENTS (order_type, reference_order_id, amount_paid, payment_type, payment_date)
             VALUES ('Catering', ?, ?, ?, ?)
-        """, (lead_id, amount_paid, payment_type, now_ist))
+        """, (order_id, amount_paid, payment_type, now_ist))
 
-        # 3. Upgrade Status (Only if it's not already Confirmed, Completed, or Cancelled)
-        # We don't change 'Completed' back to 'Confirmed' if they are paying a late invoice!
+        # 4. Upgrade Status (Only if it's not already Confirmed, Completed, or Cancelled)
         current_status = lead["status"]
         if current_status not in ["Confirmed", "Completed", "Cancelled"]:
             cur.execute("UPDATE SALES_LEADS SET status = 'Confirmed' WHERE id = ?", (lead_id,))
 
         conn.commit()
         
-        # 4. Fetch the new total paid to return to the admin dashboard
+        # 5. Fetch the new total paid (using order_id) to return to the admin dashboard
         cur.execute("""
             SELECT SUM(amount_paid) as total_paid 
             FROM PAYMENTS 
             WHERE reference_order_id = ? AND order_type = 'Catering'
-        """, (lead_id,))
+        """, (order_id,))
         total_paid = cur.fetchone()["total_paid"]
         
         return {
@@ -1182,3 +1213,129 @@ def update_customer_menu(
     finally:
         conn.close()
 
+
+
+
+
+def process_admin_walk_in_inquiry(
+    name: str, 
+    phone_number: str, 
+    function_id: int, 
+    dates_list: list
+) -> dict:
+    """
+    Admin override to create a lead for a walk-in customer.
+    Auto-registers new customers. Bypasses the 15-day restriction.
+    """
+    conn = get_db_connection()
+    cur = conn.cursor()
+    
+    try:
+        # 1. Look up the user ID, or Create a New User Profile
+        cur.execute("SELECT id FROM USERS WHERE phone_number = ?", (phone_number,))
+        user = cur.fetchone()
+        
+        if user:
+            user_id = user["id"]
+        else:
+            # Generate default password: First 4 of name (padded if needed) + Last 4 of phone
+            safe_name = name.replace(" ", "").lower()
+            name_part = safe_name[:4].ljust(4, 'a') # pad with 'a' if name is < 4 chars
+            phone_part = phone_number[-4:]
+            raw_password = name_part + phone_part
+            
+            hashed_password = get_password_hash(raw_password)
+            
+            cur.execute("""
+                INSERT INTO USERS (name, phone_number, password_hash, role) 
+                VALUES (?, ?, ?, 'Visitor')
+            """, (name, phone_number, hashed_password))
+            user_id = cur.lastrowid
+
+        # 2. Check Availability across ALL requested dates (Still required for Admins!)
+        cur.execute("SELECT event_details FROM SALES_LEADS WHERE status = 'Confirmed'")
+        confirmed_leads = cur.fetchall()
+
+        confirmed_dates_set = set()
+        for lead in confirmed_leads:
+            details = lead["event_details"]
+            if details:
+                try:
+                    events = json.loads(details)
+                    for event in events:
+                        if "event_date" in event:
+                            confirmed_dates_set.add(event["event_date"])
+                except json.JSONDecodeError:
+                    continue
+
+        requested_dates_set = set(dates_list)
+        if requested_dates_set.intersection(confirmed_dates_set):
+            return {
+                "status": "unavailable",
+                "message": "Warning: Sri Caterers is already fully booked on one or more of these dates. Please verify capacity before proceeding."
+            }
+
+        # 3. Create the multi-day Lead
+        event_details_list = [{"event_name": f"Day {i+1}", "event_date": d} for i, d in enumerate(dates_list)]
+        event_details_json = json.dumps(event_details_list)
+        
+        created_at_ist = datetime.now(IST).strftime("%Y-%m-%d %H:%M:%S")
+        
+        cur.execute("""
+            INSERT INTO SALES_LEADS (user_id, function_id, event_details, status, created_at)
+            VALUES (?, ?, ?, 'New Lead', ?)
+        """, (user_id, function_id, event_details_json, created_at_ist))
+        lead_id = cur.lastrowid
+
+        # 4. Fetch Function Name and Menu
+        cur.execute("SELECT function_name FROM CATERING_FUNCTIONS WHERE id = ?", (function_id,))
+        func_row = cur.fetchone()
+        function_name = func_row["function_name"] if func_row else "your event"
+
+        cur.execute("""
+            SELECT c.id, c.item_name, c.course_category, c.sub_category, c.price, c.is_mandatory, m.is_default_selection
+            FROM CATERING_MENU_CATALOG c
+            JOIN FUNCTION_MENU_MAPPING m ON c.id = m.menu_item_id
+            WHERE m.function_id = ?
+        """, (function_id,))
+        menu_items = cur.fetchall()
+
+        # 5. Format the Menu Safely for the Frontend
+        categorized_menu = {}
+        for item in menu_items:
+            cat = item["course_category"]
+            sub_cat = item["sub_category"]
+
+            if cat not in categorized_menu:
+                categorized_menu[cat] = {"items": [], "sub_categories": {}}
+
+            item_data = {
+                "id": item["id"],
+                "item_name": item["item_name"],
+                "price": item["price"],
+                "is_mandatory": bool(item["is_mandatory"]),
+                "is_default_selection": bool(item["is_default_selection"])
+            }
+
+            if not sub_cat or sub_cat.strip() == "":
+                categorized_menu[cat]["items"].append(item_data)
+            else:
+                if sub_cat not in categorized_menu[cat]["sub_categories"]:
+                    categorized_menu[cat]["sub_categories"][sub_cat] = []
+                categorized_menu[cat]["sub_categories"][sub_cat].append(item_data)
+
+        conn.commit()
+        
+        return {
+            "status": "success",
+            "message": f"Lead created successfully for {name}.",
+            "lead_id": lead_id,
+            "menu": categorized_menu,
+            "user_id": user_id
+        }
+
+    except Exception as e:
+        conn.rollback()
+        return {"status": "error", "message": f"Could not create walk-in inquiry: {str(e)}"}
+    finally:
+        conn.close()
