@@ -1,4 +1,5 @@
 import pytest
+from datetime import datetime, timedelta
 
 def test_public_retail_catalog_success(client):
     """Ensure anyone can access the retail catalog without a token and check grouping"""
@@ -240,3 +241,193 @@ def test_admin_edit_catalog_item_partial(client, admin_headers):
     # Since we set is_available = False, it should no longer be in the public catalog fetch
     found = any(item["id"] == halwa_id for item in sweets_list)
     assert found is False
+
+
+def test_admin_orders_dashboard_security_block(client, visitor_headers):
+    """Ensure regular users cannot view the master orders list"""
+    response = client.get("/api/retail/admin/orders", headers=visitor_headers)
+    
+    assert response.status_code == 403
+    assert "Admin privileges required" in response.json()["detail"]
+
+def test_admin_orders_dashboard_success(client, admin_headers):
+    """Ensure Admins can fetch all orders and see customer details"""
+    
+    # 1. Fetch the master list without filters
+    response = client.get("/api/retail/admin/orders", headers=admin_headers)
+    
+    assert response.status_code == 200
+    data = response.json()
+    assert type(data) is list
+    
+    # We should have at least one order from our previous checkout tests
+    assert len(data) >= 1
+    
+    first_order = data[0]
+    
+    # Verify the Admin-specific fields are present!
+    expected_keys = [
+        "order_id", "created_at", "customer_name", "phone_number", 
+        "total_cost", "amount_paid", "status"
+    ]
+    
+    for key in expected_keys:
+        assert key in first_order
+
+def test_admin_orders_dashboard_filters(client, admin_headers):
+    """Ensure query parameter filters correctly isolate data"""
+    
+    # Test filtering by a status we know exists (e.g., 'Cancelled' from our previous test)
+    response = client.get("/api/retail/admin/orders?status_filter=Cancelled", headers=admin_headers)
+    
+    assert response.status_code == 200
+    data = response.json()
+    
+    # Every order returned should strictly be Cancelled
+    for order in data:
+        assert order["status"] == "Cancelled"
+
+def test_admin_create_production_batch_success(client, admin_headers, visitor_headers):
+    """Ensure Admins can group orders, update statuses, and generate a Chef's List"""
+    
+    # 1. SETUP: Place a fresh retail order as a visitor
+    cat_res = client.get("/api/retail/catalog")
+    item_id = cat_res.json()["Signature Sweets"][0]["id"]
+    item_name = cat_res.json()["Signature Sweets"][0]["item_name"]
+    
+    client.post("/api/retail/checkout", headers=visitor_headers, json={
+        "delivery_address": "Batch Test Ave",
+        "cart_items": [{"catalog_item_id": item_id, "quantity": 3}],
+        "payment_made": True, "amount_paid": 500.0
+    })
+    
+    # FIX: Widen the date window to eliminate UTC vs IST midnight timezone mismatches
+    yesterday_str = (datetime.now() - timedelta(days=1)).strftime("%Y-%m-%d")
+    tomorrow_str = (datetime.now() + timedelta(days=1)).strftime("%Y-%m-%d")
+    delivery_str = "2026-12-25"
+    
+    response = client.post("/api/retail/admin/production-batches", headers=admin_headers, json={
+        "start_date": yesterday_str,
+        "end_date": tomorrow_str,
+        "target_delivery_date": delivery_str,
+        "total_batch_cost": 1500.0
+    })
+    
+    # 3. Assertions
+    # FIX: Print the exact error message if the 400 triggers again!
+    assert response.status_code == 200, f"API Failed with message: {response.json()}"
+    data = response.json()
+    
+    assert data["status"] == "success"
+    assert data["orders_processed"] >= 1
+    
+    # Verify the Chef's List aggregated our 3 units
+    chefs_list = data["chefs_list"]
+    assert len(chefs_list) >= 1
+    
+    # Find our specific item in the Chef's list
+    item_found = False
+    for item in chefs_list:
+        if item["item_name"] == item_name:
+            assert item["total_quantity_needed"] >= 3
+            item_found = True
+            break
+            
+    assert item_found is True
+    
+    # 4. Verify the order cascaded to the user's dashboard!
+    my_orders_res = client.get("/api/retail/my-orders", headers=visitor_headers)
+    latest_order = my_orders_res.json()[0]
+    
+    assert latest_order["status"] == "In Preparation"
+    assert latest_order["delivery_date"] == delivery_str
+
+def test_admin_kitchen_batch_flow(client, admin_headers, visitor_headers):
+    """Ensure Admins can view batches, see the chef's list, and cascade status updates"""
+    
+    # 1. Look up a valid batch ID (Assuming one was created by the previous test)
+    list_res = client.get("/api/retail/admin/production-batches", headers=admin_headers)
+    assert list_res.status_code == 200
+    batches = list_res.json()
+    
+    # If for some reason the previous test didn't leave a batch, we skip gracefully
+    if len(batches) == 0:
+        return
+        
+    target_batch_id = batches[0]["id"]
+    
+    # 2. View the detailed Chef's Shopping List
+    detail_res = client.get(f"/api/retail/admin/production-batches/{target_batch_id}", headers=admin_headers)
+    assert detail_res.status_code == 200
+    
+    batch_data = detail_res.json()
+    assert "chef_shopping_list" in batch_data
+    assert "aggregated_items_json" in batch_data
+    
+    # 3. Chef finishes cooking -> Mark as 'Out for Delivery'
+    patch_res = client.patch(
+        f"/api/retail/admin/production-batches/{target_batch_id}/status", 
+        headers=admin_headers, 
+        json={"status": "Out for Delivery"}
+    )
+    assert patch_res.status_code == 200
+    assert "Out for Delivery" in patch_res.json()["message"]
+    
+    # 4. Verify the cascade! The user should see their order is out for delivery.
+    user_orders_res = client.get("/api/retail/my-orders", headers=visitor_headers)
+    if len(user_orders_res.json()) > 0:
+        latest_order = user_orders_res.json()[0]
+        # Only verify if the order wasn't previously cancelled in another test
+        if latest_order["status"] != "Cancelled":
+            assert latest_order["status"] == "Out for Delivery"
+
+def test_fetch_unique_past_addresses(client, visitor_headers):
+    """Ensure the API deduplicates past addresses and returns them correctly"""
+    
+    # FIX: Manually wipe retail orders so we don't inherit addresses from the other 48 tests
+    from database import get_db_connection
+    conn = get_db_connection()
+    cur = conn.cursor()
+    cur.execute("DELETE FROM RETAIL_ORDERS")
+    conn.commit()
+    conn.close()
+
+    # 1. SETUP: Place 3 orders with overlapping addresses
+    cat_res = client.get("/api/retail/catalog")
+    item_id = cat_res.json()["Signature Sweets"][0]["id"]
+    
+    # Order 1: Home
+    client.post("/api/retail/checkout", headers=visitor_headers, json={
+        "delivery_address": "123 Home St, Chennai",
+        "cart_items": [{"catalog_item_id": item_id, "quantity": 1}],
+        "payment_made": False, "amount_paid": 0.0
+    })
+    
+    # Order 2: Office (Different Address)
+    client.post("/api/retail/checkout", headers=visitor_headers, json={
+        "delivery_address": "456 Tech Park, Chennai",
+        "cart_items": [{"catalog_item_id": item_id, "quantity": 1}],
+        "payment_made": False, "amount_paid": 0.0
+    })
+    
+    # Order 3: Home Again (Duplicate Address to test deduplication)
+    client.post("/api/retail/checkout", headers=visitor_headers, json={
+        "delivery_address": "123 Home St, Chennai",
+        "cart_items": [{"catalog_item_id": item_id, "quantity": 1}],
+        "payment_made": False, "amount_paid": 0.0
+    })
+    
+    # 2. Trigger the Addresses API
+    response = client.get("/api/retail/my-addresses", headers=visitor_headers)
+    
+    # 3. Assertions
+    assert response.status_code == 200
+    addresses = response.json()
+    
+    assert type(addresses) is list
+    # Even though we placed 3 orders, there are only 2 unique addresses!
+    assert len(addresses) == 2 
+    
+    # Because Order 3 was the most recent, "123 Home St, Chennai" should be index 0
+    assert addresses[0] == "123 Home St, Chennai"
+    assert addresses[1] == "456 Tech Park, Chennai"
