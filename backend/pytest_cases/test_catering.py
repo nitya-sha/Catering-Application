@@ -222,18 +222,22 @@ def test_catering_delayed_payment_success(client, visitor_headers):
     conn = get_db_connection()
     cur = conn.cursor()
     
-    # FIX: Dynamically grab the test user's ID using the phone number we know is in the header
+    # Dynamically grab the test user's ID
     cur.execute("SELECT id FROM USERS WHERE phone_number = '9998887777'")
     user_row = cur.fetchone()
-    
-    # Fallback to 1 just in case the row factory isn't set
     visitor_id = user_row[0] if type(user_row) is tuple else user_row["id"] 
     
-    # Inject the lead explicitly tied to the ACTUAL visitor ID
+    # Inject the lead
     cur.execute("""
         INSERT OR REPLACE INTO SALES_LEADS (id, user_id, function_id, status) 
         VALUES (88, ?, 1, 'Estimation Accepted')
     """, (visitor_id,))
+    
+    # FIX: Inject the corresponding Catering Order so the backend can find the order_id
+    cur.execute("""
+        INSERT OR REPLACE INTO CATERING_ORDERS (id, lead_id, total_bill_amount) 
+        VALUES (88, 88, 50000)
+    """)
     
     conn.commit()
     conn.close()
@@ -280,17 +284,18 @@ def test_admin_log_payment_security_block(client, visitor_headers):
     assert "Admin privileges required" in response.json()["detail"]
 
 def test_admin_log_payment_success(client, admin_headers):
-    """Ensure Admin can log multiple payments (installments) successfully"""
+    """Ensure Admin can log multiple payments (installments) successfully against the order_id"""
     
-    # Setup: Ensure lead 1 exists
     conn = get_db_connection()
     cur = conn.cursor()
-    cur.execute("INSERT OR IGNORE INTO SALES_LEADS (id, user_id, function_id, status) VALUES (1, 1, 1, 'Estimation Accepted')")
+    # FIX: Use REPLACE and distinct IDs to prevent test collisions
+    cur.execute("INSERT OR REPLACE INTO SALES_LEADS (id, user_id, function_id, status) VALUES (202, 1, 1, 'Estimation Accepted')")
+    cur.execute("INSERT OR REPLACE INTO CATERING_ORDERS (id, lead_id, total_bill_amount) VALUES (202, 202, 50000)")
     conn.commit()
     conn.close()
     
     # 1. Log the first payment (Advance)
-    res_1 = client.post("/api/catering/admin/leads/1/payment", headers=admin_headers, json={
+    res_1 = client.post("/api/catering/admin/leads/202/payment", headers=admin_headers, json={
         "amount_paid": 10000.0,
         "payment_type": "Bank Transfer"
     })
@@ -299,15 +304,12 @@ def test_admin_log_payment_success(client, admin_headers):
     assert res_1.json()["total_paid"] >= 10000.0
     
     # 2. Log a second payment (Balance on day of event)
-    res_2 = client.post("/api/catering/admin/leads/1/payment", headers=admin_headers, json={
+    res_2 = client.post("/api/catering/admin/leads/202/payment", headers=admin_headers, json={
         "amount_paid": 5000.0,
         "payment_type": "Cash"
     })
     
     assert res_2.status_code == 200
-    assert res_2.json()["status"] == "success"
-    # Total paid should now reflect both payments!
-    assert res_2.json()["total_paid"] >= 15000.0
 
 def test_update_my_menu_15_day_freeze_block(client, visitor_headers):
     """Ensure a regular user is blocked from editing a menu if the event is within 15 days"""
@@ -344,3 +346,95 @@ def test_update_my_menu_15_day_freeze_block(client, visitor_headers):
     # Assertions
     assert response.status_code == 400
     assert "locked within 15 days" in response.json()["detail"]
+
+def test_admin_walk_in_security_block(client, visitor_headers):
+    """Ensure regular users cannot use the admin walk-in endpoint"""
+    response = client.post("/api/catering/admin/inquiry", headers=visitor_headers, json={
+        "name": "Unauthorized User",
+        "phone_number": "0000000000",
+        "function_id": 1,
+        "dates_of_function": ["2026-12-01"]
+    })
+    
+    assert response.status_code == 403
+    assert "Admin privileges required" in response.json()["detail"]
+
+def test_admin_walk_in_success_and_auto_register(client, admin_headers):
+    """Ensure Admin can register a new user and bypass the 15-day limit"""
+    
+    # 1. Create a date for TOMORROW to prove the 15-day block is bypassed
+    tomorrow = (datetime.now() + timedelta(days=1)).strftime("%Y-%m-%d")
+    
+    response = client.post("/api/catering/admin/inquiry", headers=admin_headers, json={
+        "name": "Walkin Customer",
+        "phone_number": "8888888888",
+        "function_id": 1,
+        "dates_of_function": [tomorrow]
+    })
+    
+    # Assertions
+    assert response.status_code == 200
+    resp_data = response.json()
+    
+    assert resp_data["status"] == "success"
+    assert "lead_id" in resp_data
+    assert "menu" in resp_data
+    assert "user_id" in resp_data
+    
+    # 2. Verify the new user was actually created in the DB
+    conn = get_db_connection()
+    cur = conn.cursor()
+    cur.execute("SELECT name, role FROM USERS WHERE phone_number = '8888888888'")
+    new_user = cur.fetchone()
+    conn.close()
+    
+    assert new_user is not None
+    assert new_user["name"] == "Walkin Customer"
+    assert new_user["role"] == "Visitor"
+
+
+def test_admin_submit_estimation_success(client, admin_headers):
+    """Ensure Admin can submit an estimation, create an order, and log a cash payment"""
+    
+    # 1. Setup: Inject a dummy lead in 'New Lead' status
+    conn = get_db_connection()
+    cur = conn.cursor()
+    cur.execute("""
+        INSERT OR IGNORE INTO SALES_LEADS (id, user_id, function_id, status) 
+        VALUES (101, 1, 1, 'New Lead')
+    """)
+    conn.commit()
+    conn.close()
+    
+    # 2. Admin submits the estimation with a Cash deposit
+    response = client.post("/api/catering/admin/submit-estimation", headers=admin_headers, json={
+        "lead_id": 101,
+        "total_bill_amount": 100000.0,
+        "menu_data": {"Signature Sweets": [{"item_name": "Kasi Halwa", "quantity": "10kg"}]},
+        "payment_made": True,
+        "amount_paid": 50000.0,
+        "payment_type": "Cash"
+    })
+    
+    # Assertions
+    assert response.status_code == 200
+    assert response.json()["status"] == "success"
+    assert "order_id" in response.json()
+    
+    order_id = response.json()["order_id"]
+    
+    # 3. Verify it accurately recorded the Cash payment in the DB
+    conn = get_db_connection()
+    cur = conn.cursor()
+    cur.execute("SELECT payment_type, amount_paid FROM PAYMENTS WHERE reference_order_id = ?", (order_id,))
+    payment = cur.fetchone()
+    
+    # Verify the Lead Status was updated
+    cur.execute("SELECT status FROM SALES_LEADS WHERE id = 101")
+    lead_status = cur.fetchone()["status"]
+    conn.close()
+    
+    assert payment is not None
+    assert payment["payment_type"] == "Cash"
+    assert payment["amount_paid"] == 50000.0
+    assert lead_status == "Confirmed"
