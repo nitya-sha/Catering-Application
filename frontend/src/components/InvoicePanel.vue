@@ -22,7 +22,7 @@
           class="w-full px-4 py-2.5 rounded-lg border bg-white text-sm text-[#333]
                  focus:outline-none appearance-none cursor-pointer transition-colors">
           <option value="">Choose an order...</option>
-          <option v-for="o in orders" :key="o.id" :value="o.id">
+          <option v-for="o in props.orders.filter(o => o.orderId && (o.status === 'confirmed' || o.status === 'completed'))" :key="o.id" :value="o.id">
             {{ o.id }} — {{ o.customer }} (₹{{ o.amount.toLocaleString('en-IN') }})
           </option>
         </select>
@@ -45,7 +45,7 @@
               <span class="text-[#c47a1e]">Group</span>
             </h2>
             <p class="text-[#777] text-xs mt-1">123 Market Road, Local City</p>
-            <p class="text-[#777] text-xs">GSTIN: 29ABCDE1234F1Z5</p>
+            
           </div>
           <div class="text-right">
             <p class="text-2xl font-bold text-[#1a1a1a] uppercase tracking-widest text-sm">INVOICE</p>
@@ -93,24 +93,57 @@
           </table>
         </div>
 
-        <!-- Totals -->
-        <div class="flex justify-end mb-8">
-          <div class="w-64 space-y-2">
-            <div class="flex justify-between text-sm text-[#777]">
-              <span>Subtotal</span>
-              <span>₹{{ selectedOrder.amount.toLocaleString('en-IN') }}</span>
-            </div>
-            <div class="flex justify-between text-sm text-[#777]">
-              <span>GST (5%)</span>
-              <span>₹{{ gstAmount.toLocaleString('en-IN') }}</span>
-            </div>
-            <div class="h-px bg-[#f0e8de]"></div>
-            <div class="flex justify-between font-bold text-base">
-              <span class="text-[#1a1a1a]">Total</span>
-              <span class="text-[#7a1c2e]">₹{{ grandTotal.toLocaleString('en-IN') }}</span>
-            </div>
-          </div>
-        </div>
+        <!-- Additional Services -->
+<div v-if="selectedOrder.stalls?.length || selectedOrder.services?.length || selectedOrder.seer"
+  class="rounded-lg border border-[#f0e8de] mb-6 overflow-hidden">
+  <div class="bg-[#faf6f0] px-4 py-2.5">
+    <p class="text-xs font-bold uppercase tracking-wider text-[#888]">Additional Services (Quoted Separately)</p>
+  </div>
+  <div class="divide-y divide-[#f5ede4]">
+    <div v-for="stallId in selectedOrder.stalls" :key="stallId"
+      class="flex justify-between px-4 py-2.5 text-sm">
+      <span class="text-[#333]">{{ menuData.addOnStalls?.find(s => s.id === stallId)?.name || stallId }}</span>
+      <span class="text-[#aaa] text-xs self-center">Price on request</span>
+    </div>
+    <div v-for="svcId in selectedOrder.services" :key="svcId"
+      class="flex justify-between px-4 py-2.5 text-sm">
+      <span class="text-[#333]">{{ menuData.outsourcedServices?.find(s => s.id === svcId)?.name || svcId }}</span>
+      <span class="text-[#aaa] text-xs self-center">Price on request</span>
+    </div>
+    <div v-if="selectedOrder.seer" class="flex justify-between px-4 py-2.5 text-sm">
+      <span class="text-[#333]">Seer Bakshanam ({{ selectedOrder.seer }} sets)</span>
+      <span class="text-[#aaa] text-xs self-center">Price on request</span>
+    </div>
+  </div>
+</div>
+
+<!-- Totals -->
+<div class="flex justify-end mb-6">
+  <div class="w-72 space-y-2">
+    <div class="flex justify-between text-sm text-[#777]">
+      <span>Subtotal</span>
+      <span>₹{{ selectedOrder.amount.toLocaleString('en-IN') }}</span>
+    </div>
+    <div v-for="(charge, i) in extraCharges" :key="i" class="flex justify-between text-sm text-[#777]">
+      <span>{{ charge.description || 'Extra charge' }}</span>
+      <span>₹{{ (Number(charge.amount) || 0).toLocaleString('en-IN') }}</span>
+    </div>
+    <div class="h-px bg-[#f0e8de]"></div>
+    <div class="flex justify-between font-bold text-base">
+      <span class="text-[#1a1a1a]">Grand Total</span>
+      <span class="text-[#7a1c2e]">₹{{ grandTotal.toLocaleString('en-IN') }}</span>
+    </div>
+    <div class="h-px bg-[#f0e8de]"></div>
+    <div v-if="discount > 0" class="flex justify-between text-sm text-emerald-600">
+  <span>Discount</span>
+  <span>- ₹{{ (Number(discount) || 0).toLocaleString('en-IN') }}</span>
+</div>
+<div class="flex justify-between text-sm text-emerald-600">
+  <span>Amount Paid</span>
+  <span>₹{{ (selectedOrder.amountPaid || 0).toLocaleString('en-IN') }}</span>
+</div>
+  </div>
+</div>
 
         <!-- Status badge -->
         <div class="flex justify-between items-center">
@@ -128,6 +161,39 @@
         </div>
 
       </div>
+      <!-- Extra Charges Editor (no-print) -->
+      <!-- Extra Charges Editor (no-print) -->
+<div class="px-8 pb-4 no-print">
+  <div class="border-t border-[#f0e8de] pt-4 space-y-4">
+    <!-- Discount -->
+    <div class="flex items-center gap-3">
+      <label class="text-sm font-semibold text-[#444] w-24 flex-shrink-0">Discount (₹)</label>
+      <input v-model.number="discount" type="number" min="0" placeholder="e.g. 500"
+        class="w-48 px-3 py-2 rounded-lg border border-[#ddd] text-sm focus:outline-none focus:border-[#7a1c2e]" />
+    </div>
+    <div class="flex items-center justify-between">
+      <p class="text-sm font-semibold text-[#444]">Extra Charges <span class="text-xs font-normal text-[#aaa]">(UI only, not saved)</span></p>
+      <button @click="addExtraCharge"
+        class="flex items-center gap-1 text-xs text-[#7a1c2e] font-medium hover:underline">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+        </svg>
+        Add Charge
+      </button>
+    </div>
+    <div v-for="(charge, i) in extraCharges" :key="i" class="flex gap-2 mb-2">
+      <input v-model="charge.description" type="text" placeholder="Description"
+        class="flex-1 px-3 py-2 rounded-lg border border-[#ddd] text-sm focus:outline-none focus:border-[#7a1c2e]" />
+      <input v-model.number="charge.amount" type="number" placeholder="Amount"
+        class="w-32 px-3 py-2 rounded-lg border border-[#ddd] text-sm focus:outline-none focus:border-[#7a1c2e]" />
+      <button @click="removeExtraCharge(i)" class="text-red-400 hover:text-red-600">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+  </div>
+</div>
 
       <!-- Print Button (outside invoice-content so it doesn't print) -->
       <div class="px-8 pb-6 flex justify-center no-print">
@@ -159,15 +225,30 @@
 
 <script setup>
 import { ref, computed } from 'vue'
-import { useOrders } from '../composables/useOrders'
+
 
 defineEmits(['back'])
-const { orders } = useOrders()
+const props = defineProps({ orders: { type: Array, default: () => [] } })
+import menuData from '../data/data.json'
+
+// Extra charges (UI only, not saved to DB)
+const extraCharges = ref([])
+const discount = ref(0)
+function addExtraCharge() {
+  extraCharges.value.push({ description: '', amount: 0 })
+}
+function removeExtraCharge(i) {
+  extraCharges.value.splice(i, 1)
+}
+
+const extraTotal = computed(() =>
+  extraCharges.value.reduce((sum, c) => sum + (Number(c.amount) || 0), 0)
+)
 
 const selectedOrderId = ref('')
 
 const selectedOrder = computed(() =>
-  orders.value.find(o => o.id === selectedOrderId.value) || null
+  props.orders.find(o => String(o.id) === String(selectedOrderId.value)) || null
 )
 
 const invoiceDate = computed(() => {
@@ -175,29 +256,40 @@ const invoiceDate = computed(() => {
   return new Date(d).toLocaleDateString('en-IN', { year: 'numeric', month: 'long', day: 'numeric' })
 })
 
+const meals = ['Breakfast', 'Lunch', 'Evening Tiffin', 'Dinner']
+
+function calcMealPrice(meal, count) {
+  if (count === 0) return 0
+  if (meal === 'Breakfast') return count <= 5 ? 200 : 200 + (count - 5) * 30
+  if (meal === 'Lunch') return count <= 19 ? 400 : 400 + (count - 19) * 25
+  if (meal === 'Evening Tiffin') return count <= 4 ? 125 : 125 + (count - 4) * 20
+  if (meal === 'Dinner') return count <= 19 ? 550 : 550 + (count - 19) * 30
+  return 0
+}
+
 const invoiceLines = computed(() => {
-  if (!selectedOrder.value) return []
-  const o = selectedOrder.value
-  // Try to parse items into individual lines
-  const rawItems = o.items || ''
-  if (rawItems.includes('|')) {
-    return rawItems.split('|').map(part => ({
-      desc: part.trim(),
-      amount: Math.round(o.amount / rawItems.split('|').length)
-    }))
-  }
-  // Single line
-  return [{ desc: rawItems || `${o.type} Service`, amount: o.amount }]
+  if (!selectedOrder.value?.days?.length) return []
+  const lines = []
+  selectedOrder.value.days.forEach((day, i) => {
+    const dayLabel = day.name || `Day ${i + 1}`
+    meals.forEach(meal => {
+      const items = day.selectedItems?.[meal] || []
+      const guests = day.mealDetails?.[meal]?.guests || 0
+      if (items.length > 0 && guests > 0) {
+        const rate = calcMealPrice(meal, items.length)
+        lines.push({
+          desc: `${dayLabel} — ${meal} (${items.length} items × ${guests} guests @ ₹${rate}/head)`,
+          amount: rate * guests
+        })
+      }
+    })
+  })
+  return lines
 })
 
-const gstAmount = computed(() =>
-  selectedOrder.value ? Math.round(selectedOrder.value.amount * 0.05) : 0
-)
-
 const grandTotal = computed(() =>
-  selectedOrder.value ? selectedOrder.value.amount + gstAmount.value : 0
+  selectedOrder.value ? selectedOrder.value.amount + extraTotal.value - (Number(discount.value) || 0) : 0
 )
-
 function printInvoice() {
   window.print()
 }
