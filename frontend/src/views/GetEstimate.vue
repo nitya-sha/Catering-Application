@@ -42,6 +42,22 @@
           <h2 class="text-xl font-bold text-[#1a1a1a] mb-6" style="font-family: 'Georgia', serif;">Select Function & Dates</h2>
           <div class="space-y-5">
 
+            <!-- Walk-in customer details -->
+<template v-if="isWalkin">
+  <div>
+    <label class="block text-sm font-medium text-[#444] mb-1.5">Customer Name</label>
+    <input v-model="form.name" type="text" placeholder="Enter customer name"
+      class="w-full px-4 py-3 rounded-lg border border-[#ddd] bg-[#fafafa] text-sm text-[#333]
+             focus:outline-none focus:border-[#7a1c2e]" />
+  </div>
+  <div>
+    <label class="block text-sm font-medium text-[#444] mb-1.5">Customer Phone</label>
+    <input v-model="form.phone" type="text" placeholder="Enter customer phone number"
+      class="w-full px-4 py-3 rounded-lg border border-[#ddd] bg-[#fafafa] text-sm text-[#333]
+             focus:outline-none focus:border-[#7a1c2e]" />
+  </div>
+</template>
+
             <!-- Function Type -->
             <div>
               <label class="block text-sm font-medium text-[#444] mb-1.5">Function Type</label>
@@ -418,6 +434,52 @@
   Save Changes
 </button> 
 </template>
+<template v-else-if="isWalkin">
+  <!-- Walk-in payment box -->
+  <div v-if="showWalkinPayment" class="bg-[#f9f5f0] border border-[#e8ddd0] rounded-xl p-4 mb-4 space-y-3">
+    <p class="text-sm font-semibold text-[#444]">Record Payment</p>
+    <div>
+      <label class="block text-xs font-medium text-[#444] mb-1">Amount Paid (₹)</label>
+      <input v-model.number="walkinPaymentForm.amount_paid" type="number" min="0"
+        class="w-full px-3 py-2 rounded-lg border border-[#ddd] bg-white text-sm focus:outline-none focus:border-[#7a1c2e]" />
+    </div>
+    <div>
+      <label class="block text-xs font-medium text-[#444] mb-1">Payment Type</label>
+      <select v-model="walkinPaymentForm.payment_type"
+        class="w-full px-3 py-2 rounded-lg border border-[#ddd] bg-white text-sm focus:outline-none focus:border-[#7a1c2e]">
+        <option>Cash</option>
+        <option>UPI</option>
+        <option>Bank Transfer</option>
+        <option>Gateway Payment</option>
+      </select>
+    </div>
+    <button @click="confirmOrder"
+      class="w-full py-2.5 bg-gradient-to-r from-[#7a1c2e] to-[#a52840] text-white font-semibold
+             rounded-lg text-sm hover:shadow-md transition-all">
+      Confirm & Save Payment
+    </button>
+    <button @click="showWalkinPayment = false"
+      class="w-full py-2 border border-[#ddd] text-[#555] rounded-lg text-sm hover:bg-[#f9f5f0]">
+      Cancel
+    </button>
+  </div>
+  <template v-else>
+    <button @click="showWalkinPayment = true"
+      class="w-full py-3.5 bg-gradient-to-r from-[#7a1c2e] to-[#a52840] text-white font-semibold
+             rounded-lg hover:shadow-lg transition-all duration-200 text-sm flex items-center justify-center gap-2">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+          d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
+      </svg>
+      Record Payment
+    </button>
+    <button @click="saveDraft"
+      class="w-full py-3 border-2 border-[#ddd] text-[#555] font-semibold rounded-lg
+             hover:bg-[#f9f5f0] transition-all duration-200 text-sm">
+      Save as Draft — Decide Later
+    </button>
+  </template>
+</template>
 <template v-else>
   <button @click="confirmOrder"
     class="w-full py-3.5 bg-gradient-to-r from-[#7a1c2e] to-[#a52840] text-white font-semibold
@@ -445,29 +507,38 @@
           <h2 class="text-2xl font-bold text-[#1a1a1a] mb-2" style="font-family: 'Georgia', serif;">
             {{ isAdmin && editOrderId ? 'Changes Saved!' : isDraft ? 'Draft Saved!' : 'Order Confirmed!' }}
           </h2>
-          <p class="text-[#777] text-sm mb-1">
-            {{ isAdmin && editOrderId ? 'The order has been updated successfully.'
-               : isDraft ? 'Your estimate has been saved as a draft.'
-               : 'Your order has been placed successfully.' }}
-          </p>
-          <p v-if="!isDraft && !(isAdmin && editOrderId)" class="text-[#777] text-sm mb-1">
-            Advance paid: <strong class="text-[#7a1c2e]">₹{{ advanceAmount.toLocaleString('en-IN') }}</strong>
-          </p>
-          <p class="text-[#999] text-sm mb-8">
-            {{ isAdmin && editOrderId ? 'The customer will see the updated menu in their orders.'
-               : isDraft ? 'You can complete your order anytime from My Orders.'
-               : `Our team will contact you at ${form.phone} shortly.` }}
-          </p>
-          <div class="flex flex-col sm:flex-row gap-3 justify-center">
-            <RouterLink :to="isAdmin ? '/admin/dashboard' : '/my-orders'"
-              class="px-6 py-2.5 bg-[#7a1c2e] text-white font-semibold rounded-lg text-sm hover:bg-[#8f2035] transition-colors">
-              {{ isAdmin ? 'Back to Dashboard' : 'View My Orders' }}
-            </RouterLink>
-            <button v-if="!isAdmin" @click="resetForm"
-              class="px-6 py-2.5 border border-[#ddd] rounded-lg text-sm text-[#555] hover:bg-[#f9f5f0] transition-colors">
-              New Estimate
-            </button>
-          </div>
+         <p v-if="!isWalkin" class="text-[#777] text-sm mb-1">
+  {{ isAdmin && editOrderId ? 'The order has been updated successfully.'
+     : isDraft ? 'Your estimate has been saved as a draft.'
+     : 'Your order has been placed successfully.' }}
+</p>
+<p v-if="!isWalkin && !isDraft && !(isAdmin && editOrderId)" class="text-[#777] text-sm mb-1">
+  Advance paid: <strong class="text-[#7a1c2e]">₹{{ advanceAmount.toLocaleString('en-IN') }}</strong>
+</p>
+<p v-if="!isWalkin" class="text-[#999] text-sm mb-8">
+  {{ isAdmin && editOrderId ? 'The customer will see the updated menu in their orders.'
+     : isDraft ? 'You can complete your order anytime from My Orders.'
+     : `Our team will contact you at ${form.phone} shortly.` }}
+</p>
+<p v-if="isWalkin" class="text-[#999] text-sm mb-8">Walk-in order has been recorded successfully.</p>
+         <div class="flex flex-col sm:flex-row gap-3 justify-center">
+  <RouterLink :to="isAdmin ? '/admin/dashboard' : '/my-orders'"
+    class="px-6 py-2.5 bg-[#7a1c2e] text-white font-semibold rounded-lg text-sm hover:bg-[#8f2035] transition-colors">
+    {{ isAdmin ? 'Back to Dashboard' : 'View My Orders' }}
+  </RouterLink>
+  <button v-if="isWalkin" @click="printEstimation"
+    class="px-6 py-2.5 bg-[#2d5a27] text-white font-semibold rounded-lg text-sm hover:bg-[#3a7033] transition-colors flex items-center gap-2">
+    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+        d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+    </svg>
+    Print Estimation
+  </button>
+  <button v-if="!isAdmin" @click="resetForm"
+    class="px-6 py-2.5 border border-[#ddd] rounded-lg text-sm text-[#555] hover:bg-[#f9f5f0] transition-colors">
+    New Estimate
+  </button>
+</div>
         </div>
 
       </div>
@@ -536,6 +607,10 @@ const selectedStalls   = ref([])
 const selectedServices = ref([])
 const editOrderId  = ref(null)
 const hasExistingOrder = ref(false)
+const isWalkin = computed(() => route.query.walkin === 'true')
+const walkinPaymentDone = ref(false)
+const walkinPaymentForm = reactive({ amount_paid: 0, payment_type: 'Cash' })
+const showWalkinPayment = ref(false)
 
 
 // ── API state ──────────────────────────────────────────────
@@ -863,18 +938,23 @@ function getDateRange() {
 async function nextStep() {
   stepError.value = ''
   if (currentStep.value === 1) {
-    if (!form.functionType) { stepError.value = 'Please select a function type.'; return }
-    if (!form.startDate || !form.endDate) { stepError.value = 'Please select both start and end dates.'; return }
-
+     if (isWalkin.value && !form.name) { stepError.value = 'Please enter customer name.'; return }
+if (isWalkin.value && !form.phone) { stepError.value = 'Please enter customer phone.'; return }
+if (!form.functionType) { stepError.value = 'Please select a function type.'; return }
+if (!form.startDate || !form.endDate) { stepError.value = 'Please select both start and end dates.'; return }
     stepLoading.value = true
     try {
-      const res = await authFetch(`${API_BASE}/api/catering/inquiry`, {
+      const inquiryEndpoint = isWalkin.value
+  ? `${API_BASE}/api/catering/admin/inquiry`
+  : `${API_BASE}/api/catering/inquiry`
+
+const inquiryBody = isWalkin.value
+  ? { name: form.name, phone_number: form.phone, function_id: form.functionId, dates_of_function: getDateRange() }
+  : { phone_number: form.phone, function_id: form.functionId, dates_of_function: getDateRange() }
+
+  const res = await authFetch(inquiryEndpoint, {
   method: 'POST',
-  body: JSON.stringify({
-    phone_number:      form.phone,
-    function_id:       form.functionId,
-    dates_of_function: getDateRange(),
-  }),
+  body: JSON.stringify(inquiryBody),
 })
       const data = await res.json()
 
@@ -1008,11 +1088,17 @@ async function confirmOrder() {
     try {
       console.log('grandTotal at submission:', grandTotal.value)
       console.log('advanceAmount:', advanceAmount.value)
-      const submitRes = await authFetch(`${API_BASE}/api/catering/submit-estimation`, {
+      const submitEndpoint = isWalkin.value
+        ? `${API_BASE}/api/catering/admin/submit-estimation`
+        : `${API_BASE}/api/catering/submit-estimation`
+      const submitRes = await authFetch(submitEndpoint, {
         method:  'POST',
         body:    JSON.stringify({
           lead_id: leadId.value, total_bill_amount: grandTotal.value,
-          menu_data: buildMenuData(), payment_made: isAdmin ? false : true, amount_paid: isAdmin ? 0 : advanceAmount.value,
+          menu_data: buildMenuData(),
+          payment_made: isWalkin.value ? walkinPaymentForm.amount_paid > 0 : isAdmin ? false : true,
+          amount_paid: isWalkin.value ? walkinPaymentForm.amount_paid : isAdmin ? 0 : advanceAmount.value,
+          payment_type: isWalkin.value ? walkinPaymentForm.payment_type : undefined,
         }),
       })
 const submitData = await submitRes?.json()
@@ -1057,7 +1143,10 @@ async function saveDraft() {
 
   if (!editOrderId.value || !hasExistingOrder.value) {
     try {
-      const submitRes = await authFetch(`${API_BASE}/api/catering/submit-estimation`, {
+    const submitEndpoint = isWalkin.value
+  ? `${API_BASE}/api/catering/admin/submit-estimation`
+  : `${API_BASE}/api/catering/submit-estimation`
+const submitRes = await authFetch(submitEndpoint, {
   method: 'POST',
   body: JSON.stringify({
     lead_id: leadId.value, total_bill_amount: grandTotal.value,
@@ -1100,5 +1189,67 @@ function resetForm() {
   const session = JSON.parse(localStorage.getItem('sricaterers_session') || '{}')
   form.name  = session.name  || ''
   form.phone = session.phone || ''
+}
+function printEstimation() {
+  const printContent = `
+    <html>
+    <head>
+      <title>Estimation — ${form.name}</title>
+      <style>
+        body { font-family: Georgia, serif; padding: 30px; color: #1a1a1a; }
+        h1 { font-size: 24px; margin-bottom: 4px; }
+        p { font-size: 13px; color: #666; margin: 2px 0; }
+        .section { margin-top: 20px; border: 1px solid #e8ddd0; border-radius: 8px; overflow: hidden; }
+        .section-header { background: #f9f5f0; padding: 10px 16px; font-size: 13px; font-weight: bold; }
+        .section-body { padding: 12px 16px; font-size: 12px; }
+        .meal { margin-bottom: 8px; }
+        .meal-name { color: #7a1c2e; font-weight: bold; }
+        .row { display: flex; justify-content: space-between; font-size: 12px; margin: 4px 0; }
+        .total { font-size: 16px; font-weight: bold; margin-top: 16px; }
+        .divider { border-top: 1px solid #e8ddd0; margin: 12px 0; }
+      </style>
+    </head>
+    <body>
+      <h1>Sri Caterers — Estimation</h1>
+      <p>Customer: <strong>${form.name}</strong> · ${form.phone}</p>
+      <p>Function: ${form.functionType}</p>
+      <p>Date: ${form.startDate}${form.endDate !== form.startDate ? ' → ' + form.endDate : ''}</p>
+      
+      ${days.value.map((day, i) => `
+        <div class="section">
+          <div class="section-header">${day.name || 'Day ' + (i + 1)}</div>
+          <div class="section-body">
+            ${meals.filter(meal => day.selectedItems?.[meal]?.length > 0).map(meal => `
+              <div class="meal">
+                <span class="meal-name">${meal}</span>
+                ${day.mealDetails?.[meal]?.address ? ` · ${day.mealDetails[meal].address}` : ''}
+                ${day.mealDetails?.[meal]?.time ? ` · ${day.mealDetails[meal].time}` : ''}
+                ${day.mealDetails?.[meal]?.guests ? ` · ${day.mealDetails[meal].guests} guests` : ''}
+                <br/>
+                ${day.selectedItems[meal].map(id => allMealItems.value[id]?.name || id).join(', ')}
+              </div>
+            `).join('')}
+            ${day.comments ? `<p style="font-style:italic;color:#888;">📝 ${day.comments}</p>` : ''}
+          </div>
+        </div>
+      `).join('')}
+
+      <div class="divider"></div>
+      <div class="row"><span>Estimate Total</span><span>₹${grandTotal.value.toLocaleString('en-IN')}</span></div>
+      ${walkinPaymentForm.amount_paid > 0 ? `
+        <div class="row"><span>Amount Paid (${walkinPaymentForm.payment_type})</span><span>₹${walkinPaymentForm.amount_paid.toLocaleString('en-IN')}</span></div>
+        <div class="row"><span>Remaining</span><span>₹${(grandTotal.value - walkinPaymentForm.amount_paid).toLocaleString('en-IN')}</span></div>
+      ` : ''}
+    </body>
+    </html>
+  `
+  const printWindow = window.open('', '_blank')
+  printWindow.document.write(printContent)
+  printWindow.document.close()
+  printWindow.focus()
+  setTimeout(() => {
+    printWindow.print()
+    printWindow.close()
+  }, 500)
 }
 </script>

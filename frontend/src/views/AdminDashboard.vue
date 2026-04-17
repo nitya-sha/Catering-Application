@@ -95,8 +95,18 @@
 
         <!-- Orders Table -->
         <div v-if="activeTab === 'orders'" class="bg-white rounded-xl border border-[#e8ddd0] shadow-sm overflow-hidden">
-          <div class="px-6 py-4 border-b border-[#f0e8de] flex items-center justify-between">
-            <h2 class="text-lg font-semibold text-[#1a1a1a]" style="font-family: 'Georgia', serif;">All Service Requests</h2>
+        <div class="px-6 py-4 border-b border-[#f0e8de] flex items-center justify-between gap-4">
+           <div class="flex items-center justify-between w-full">
+  <h2 class="text-lg font-semibold text-[#1a1a1a]" style="font-family: 'Georgia', serif;">All Service Requests</h2>
+  <RouterLink to="/estimate?walkin=true"
+    class="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white
+           bg-[#7a1c2e] rounded-lg hover:bg-[#8f2035] transition-colors">
+    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+    </svg>
+    New Walk-in Order
+  </RouterLink>
+</div> 
             <div class="flex gap-2">
               <button v-for="filter in ['All', 'Catering', 'Snacks']" :key="filter"
                 @click="activeFilter = filter"
