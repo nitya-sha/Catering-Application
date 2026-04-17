@@ -1,6 +1,6 @@
 from database import get_db_connection
 from datetime import datetime, timedelta, timezone
-
+import json
 # Define IST Timezone for consistent order tracking
 IST = timezone(timedelta(hours=5, minutes=30))
 
@@ -500,3 +500,318 @@ def modify_retail_catalog_item(
     finally:
         conn.close()
 
+def get_all_retail_orders_admin(
+    start_date: str = None, 
+    end_date: str = None, 
+    status_filter: str = None
+) -> dict:
+    """
+    Fetches all retail orders for the Admin dashboard.
+    Supports dynamic filtering by date range and order status.
+    """
+    conn = get_db_connection()
+    cur = conn.cursor()
+    
+    try:
+        # Base query joining Orders, Users, and Payments
+        query = """
+            SELECT 
+                o.id as order_id, 
+                o.created_at, 
+                o.delivery_date, 
+                o.total_cost, 
+                o.status,
+                u.name as customer_name,
+                u.phone_number,
+                COALESCE(p.total_paid, 0) as amount_paid
+            FROM RETAIL_ORDERS o
+            JOIN USERS u ON o.user_id = u.id
+            LEFT JOIN (
+                SELECT reference_order_id, SUM(amount_paid) as total_paid
+                FROM PAYMENTS
+                WHERE order_type = 'Retail'
+                GROUP BY reference_order_id
+            ) p ON o.id = p.reference_order_id
+            WHERE 1=1
+        """
+        params = []
+        
+        # Dynamically append filters if they exist
+        if start_date:
+            query += " AND o.created_at >= ?"
+            params.append(f"{start_date} 00:00:00")
+            
+        if end_date:
+            query += " AND o.created_at <= ?"
+            params.append(f"{end_date} 23:59:59")
+            
+        if status_filter:
+            query += " AND o.status = ?"
+            params.append(status_filter)
+            
+        # Newest orders at the top!
+        query += " ORDER BY o.created_at DESC"
+        
+        cur.execute(query, params)
+        orders = cur.fetchall()
+
+        order_list = []
+        for row in orders:
+            order_list.append({
+                "order_id": row["order_id"],
+                "created_at": row["created_at"],
+                "delivery_date": row["delivery_date"],
+                "customer_name": row["customer_name"],
+                "phone_number": row["phone_number"],
+                "total_cost": float(row["total_cost"]),
+                "amount_paid": float(row["amount_paid"]),
+                "payment_made": float(row["amount_paid"]) > 0,
+                "status": row["status"]
+            })
+
+        return {
+            "status": "success",
+            "data": order_list
+        }
+        
+    except Exception as e:
+        return {"status": "error", "message": f"Could not fetch admin orders: {str(e)}"}
+    finally:
+        conn.close()
+
+
+def create_production_batch(
+    start_date: str, 
+    end_date: str, 
+    target_delivery_date: str, 
+    total_batch_cost: float = 0.0
+) -> dict:
+    """
+    Groups a date range of retail orders into a Production Batch.
+    Updates the delivery date/status for all affected orders.
+    Saves the aggregated JSON and a formatted text list to the exact DB schema.
+    """
+    conn = get_db_connection()
+    cur = conn.cursor()
+    
+    try:
+        start_datetime = f"{start_date} 00:00:00"
+        end_datetime = f"{end_date} 23:59:59"
+        
+        # 1. Check if there are actually any pending orders in this range
+        cur.execute("""
+            SELECT id FROM RETAIL_ORDERS 
+            WHERE created_at >= ? AND created_at <= ? 
+            AND status IN ('Pending', 'Order Placed', 'Confirmed')
+        """, (start_datetime, end_datetime))
+        
+        eligible_orders = cur.fetchall()
+        
+        if not eligible_orders:
+            return {
+                "status": "error", 
+                "message": f"No pending orders found between {start_date} and {end_date}."
+            }
+
+        order_count = len(eligible_orders)
+
+        # 2. Generate the Chef's List using SQL Aggregation across these specific orders
+        cur.execute("""
+            SELECT c.item_name, c.unit_measure, SUM(roi.quantity) as total_quantity
+            FROM RETAIL_ORDERS o
+            JOIN RETAIL_ORDER_ITEMS roi ON o.id = roi.retail_order_id
+            JOIN RETAIL_PRODUCTS_CATALOG c ON roi.catalog_item_id = c.id
+            WHERE o.created_at >= ? AND o.created_at <= ? 
+            AND o.status IN ('Pending', 'Order Placed', 'Confirmed')
+            GROUP BY c.id
+            ORDER BY c.category, c.item_name
+        """, (start_datetime, end_datetime))
+        
+        chef_list_raw = cur.fetchall()
+        
+        # 3. Format the data for your specific schema columns
+        chefs_list_dicts = []
+        shopping_list_lines = ["--- CHEF'S PRODUCTION LIST ---"]
+        
+        for row in chef_list_raw:
+            item_name = row["item_name"]
+            qty = row["total_quantity"]
+            measure = row["unit_measure"]
+            
+            chefs_list_dicts.append({
+                "item_name": item_name,
+                "unit_measure": measure,
+                "total_quantity_needed": qty
+            })
+            shopping_list_lines.append(f"- {qty}x {measure} of {item_name}")
+
+        aggregated_json = json.dumps(chefs_list_dicts)
+        chef_shopping_list_text = "\n".join(shopping_list_lines)
+
+        # 4. Create the Batch Record using your EXACT schema
+        cur.execute("""
+            INSERT INTO RETAIL_PRODUCTION_BATCHES 
+            (date_range_start, date_range_end, aggregated_items_json, chef_shopping_list, total_batch_cost, target_delivery_date, status)
+            VALUES (?, ?, ?, ?, ?, ?, 'In Preparation')
+        """, (start_date, end_date, aggregated_json, chef_shopping_list_text, total_batch_cost, target_delivery_date))
+        
+        batch_id = cur.lastrowid
+
+        # 5. Cascade Updates to all affected Orders (Updates the Customer's Frontend!)
+        cur.execute("""
+            UPDATE RETAIL_ORDERS 
+            SET status = 'In Preparation', delivery_date = ?
+            WHERE created_at >= ? AND created_at <= ? 
+            AND status IN ('Pending', 'Order Placed', 'Confirmed')
+        """, (target_delivery_date, start_datetime, end_datetime))
+
+        conn.commit()
+        
+        return {
+            "status": "success",
+            "message": f"Batch {batch_id} created. {order_count} orders updated.",
+            "batch_id": batch_id,
+            "target_delivery_date": target_delivery_date,
+            "orders_processed": order_count,
+            "chefs_list": chefs_list_dicts
+        }
+
+    except Exception as e:
+        conn.rollback()
+        return {"status": "error", "message": f"Could not create production batch: {str(e)}"}
+    finally:
+        conn.close()
+
+def get_all_production_batches(status_filter: str = None) -> dict:
+    """Fetches a high-level list of all production batches for the Kitchen Dashboard."""
+    conn = get_db_connection()
+    cur = conn.cursor()
+    
+    try:
+        query = """
+            SELECT id, date_range_start, date_range_end, target_delivery_date, status, total_batch_cost 
+            FROM RETAIL_PRODUCTION_BATCHES 
+            WHERE 1=1
+        """
+        params = []
+        if status_filter:
+            query += " AND status = ?"
+            params.append(status_filter)
+            
+        query += " ORDER BY id DESC"
+        
+        cur.execute(query, params)
+        batches = cur.fetchall()
+        
+        return {"status": "success", "data": [dict(b) for b in batches]}
+    except Exception as e:
+        return {"status": "error", "message": f"Could not fetch batches: {str(e)}"}
+    finally:
+        conn.close()
+
+def get_production_batch_details(batch_id: int) -> dict:
+    """Fetches the detailed Chef's Shopping list for a specific batch."""
+    conn = get_db_connection()
+    cur = conn.cursor()
+    
+    try:
+        cur.execute("SELECT * FROM RETAIL_PRODUCTION_BATCHES WHERE id = ?", (batch_id,))
+        batch = cur.fetchone()
+        
+        if not batch:
+            return {"status": "not_found", "message": f"Batch ID {batch_id} not found."}
+            
+        batch_dict = dict(batch)
+        # Parse the JSON string back into a Python list so the frontend can render it nicely
+        if batch_dict.get("aggregated_items_json"):
+            import json
+            batch_dict["aggregated_items_json"] = json.loads(batch_dict["aggregated_items_json"])
+            
+        return {"status": "success", "data": batch_dict}
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+    finally:
+        conn.close()
+
+def update_production_batch_status(batch_id: int, new_status: str) -> dict:
+    """
+    Updates the status of a batch (e.g., 'Completed', 'Out for Delivery') 
+    and automatically cascades that status to all corresponding retail orders.
+    """
+    conn = get_db_connection()
+    cur = conn.cursor()
+    
+    try:
+        # 1. Fetch the batch to get the date range
+        cur.execute("SELECT date_range_start, date_range_end FROM RETAIL_PRODUCTION_BATCHES WHERE id = ?", (batch_id,))
+        batch = cur.fetchone()
+        
+        if not batch:
+            return {"status": "not_found", "message": "Batch not found."}
+            
+        # 2. Update the Batch Status
+        cur.execute("UPDATE RETAIL_PRODUCTION_BATCHES SET status = ? WHERE id = ?", (new_status, batch_id))
+        
+        # 3. Cascade the status to the individual RETAIL_ORDERS
+        start_datetime = f"{batch['date_range_start']} 00:00:00"
+        end_datetime = f"{batch['date_range_end']} 23:59:59"
+        
+        cur.execute("""
+            UPDATE RETAIL_ORDERS 
+            SET status = ? 
+            WHERE created_at >= ? AND created_at <= ? 
+            AND status NOT IN ('Cancelled', 'Pending') 
+        """, (new_status, start_datetime, end_datetime))
+        
+        orders_updated = cur.rowcount
+        conn.commit()
+        
+        return {
+            "status": "success", 
+            "message": f"Batch {batch_id} marked as '{new_status}'. {orders_updated} customer orders updated!"
+        }
+    except Exception as e:
+        conn.rollback()
+        return {"status": "error", "message": str(e)}
+    finally:
+        conn.close()
+
+def get_user_delivery_addresses(phone_number: str) -> dict:
+    """
+    Fetches a unique list of past delivery addresses for a user.
+    Deduplicates using SQL GROUP BY and orders by the most recently used.
+    """
+    conn = get_db_connection()
+    cur = conn.cursor()
+    
+    try:
+        # 1. Fetch user ID
+        cur.execute("SELECT id FROM USERS WHERE phone_number = ?", (phone_number,))
+        user = cur.fetchone()
+        if not user:
+            return {"status": "error", "message": "User not found."}
+        
+        user_id = user["id"]
+
+        # 2. Fetch unique addresses, ordered by the most recent order date
+        cur.execute("""
+            SELECT delivery_address 
+            FROM RETAIL_ORDERS 
+            WHERE user_id = ? 
+              AND delivery_address IS NOT NULL 
+              AND TRIM(delivery_address) != ''
+            GROUP BY delivery_address 
+            ORDER BY MAX(id) DESC  -- FIX: Changed from MAX(created_at) to MAX(id)
+        """, (user_id,))
+        
+        rows = cur.fetchall()
+        
+        # 3. Extract just the strings into a flat list for the frontend
+        addresses = [row["delivery_address"] for row in rows]
+        
+        return {"status": "success", "data": addresses}
+        
+    except Exception as e:
+        return {"status": "error", "message": f"Could not fetch addresses: {str(e)}"}
+    finally:
+        conn.close()

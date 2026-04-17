@@ -8,6 +8,25 @@ from services.retail_service import get_user_retail_order_details
 from services.retail_service import cancel_user_retail_order
 from services.retail_service import add_retail_catalog_item
 from services.retail_service import modify_retail_catalog_item
+from services.retail_service import get_all_retail_orders_admin
+from services.retail_service import create_production_batch
+from services.retail_service import (
+    get_all_production_batches, 
+    get_production_batch_details, 
+    update_production_batch_status
+)
+from services.retail_service import get_user_delivery_addresses
+
+# --- Pydantic Model for Batch Creation ---
+
+class BatchStatusUpdateRequest(BaseModel):
+    status: str
+
+class ProductionBatchRequest(BaseModel):
+    start_date: str  # Format: YYYY-MM-DD
+    end_date: str    # Format: YYYY-MM-DD
+    target_delivery_date: str # Format: YYYY-MM-DD
+    total_batch_cost: float = 0.0
 
 
 # --- UPDATED: Pydantic Models ---
@@ -212,3 +231,95 @@ def edit_catalog_item(item_id: int, request: RetailItemUpdate):
         )
         
     return result
+
+@router.get("/admin/orders", dependencies=[Depends(require_admin)])
+def view_all_retail_orders(
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+    status_filter: Optional[str] = None
+):
+    """
+    API Endpoint for the Admin Orders Dashboard.
+    Supports filtering via query parameters: ?start_date=YYYY-MM-DD&status_filter=Pending
+    LOCKED: Only users with a valid Admin token can access this.
+    """
+    result = get_all_retail_orders_admin(
+        start_date=start_date,
+        end_date=end_date,
+        status_filter=status_filter
+    )
+    
+    if result["status"] == "error":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=result["message"]
+        )
+        
+    return result["data"]
+
+@router.post("/admin/production-batches", dependencies=[Depends(require_admin)])
+def create_retail_batch(request: ProductionBatchRequest):
+    """
+    API Endpoint for Admins to group orders into a production batch.
+    Cascades delivery dates to users and returns an aggregated Chef's List.
+    LOCKED: Only users with a valid Admin token can access this.
+    """
+    result = create_production_batch(
+        start_date=request.start_date,
+        end_date=request.end_date,
+        target_delivery_date=request.target_delivery_date,
+        total_batch_cost=request.total_batch_cost
+    )
+    
+    if result["status"] == "error":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=result["message"]
+        )
+        
+    return result
+
+@router.get("/admin/production-batches", dependencies=[Depends(require_admin)])
+def view_all_batches(status_filter: Optional[str] = None):
+    """API for Kitchen/Admin to view a high-level list of all batches."""
+    result = get_all_production_batches(status_filter)
+    if result["status"] == "error":
+        raise HTTPException(status_code=400, detail=result["message"])
+    return result["data"]
+
+@router.get("/admin/production-batches/{batch_id}", dependencies=[Depends(require_admin)])
+def view_batch_details(batch_id: int):
+    """API for the Chef to view the exact ingredients and shopping list."""
+    result = get_production_batch_details(batch_id)
+    if result["status"] == "not_found":
+        raise HTTPException(status_code=404, detail=result["message"])
+    elif result["status"] == "error":
+        raise HTTPException(status_code=400, detail=result["message"])
+    return result["data"]
+
+@router.patch("/admin/production-batches/{batch_id}/status", dependencies=[Depends(require_admin)])
+def update_batch_status_endpoint(batch_id: int, request: BatchStatusUpdateRequest):
+    """API to update a batch status and cascade the update to the customers."""
+    result = update_production_batch_status(batch_id, request.status)
+    if result["status"] == "not_found":
+        raise HTTPException(status_code=404, detail=result["message"])
+    elif result["status"] == "error":
+        raise HTTPException(status_code=400, detail=result["message"])
+    return result
+
+@router.get("/my-addresses")
+def fetch_my_past_addresses(current_user: dict = Depends(verify_token)):
+    """
+    API Endpoint to fetch a unique list of a user's past delivery addresses.
+    Used to populate the checkout address dropdown.
+    LOCKED: Requires valid user token.
+    """
+    result = get_user_delivery_addresses(current_user["phone_number"])
+    
+    if result["status"] == "error":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, 
+            detail=result["message"]
+        )
+        
+    return result["data"]

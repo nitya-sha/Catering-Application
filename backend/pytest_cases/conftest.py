@@ -9,6 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 
+
 @pytest.fixture(scope="module")
 def client():
     """Provides the FastAPI TestClient"""
