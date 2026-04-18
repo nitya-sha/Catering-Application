@@ -952,8 +952,8 @@ if (!form.startDate || !form.endDate) { stepError.value = 'Please select both st
     stepLoading.value = true
     try {
       let res
-if (leadId.value && !isWalkin.value) {
-  // Lead already exists — update dates instead of creating new
+if (leadId.value) {
+  // Lead already exists — update dates instead of creating new (both customer and walk-in)
   res = await authFetch(`${API_BASE}/api/catering/leads/${leadId.value}`, {
     method: 'PUT',
     body: JSON.stringify({
@@ -998,7 +998,10 @@ if (data.status === 'warning') {
   return
 } else {
   inquiryWarning.value = null
-  leadId.value = data.lead_id ?? data.data?.lead_id ?? null
+  // For PUT (existing lead), leadId is already set — only update for POST
+  if (!leadId.value) {
+    leadId.value = data.lead_id ?? data.data?.lead_id ?? null
+  }
   // Skip availability step, go directly to customize
   goToCustomize()
   return
