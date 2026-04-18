@@ -40,13 +40,14 @@
         <!-- Invoice Header -->
         <div class="flex items-start justify-between mb-8">
           <div>
-            <h2 class="text-2xl font-bold" style="font-family: 'Georgia', serif;">
-              <span class="text-[#1a1a1a]">VR </span>
-              <span class="text-[#c47a1e]">Group</span>
-            </h2>
-            <p class="text-[#777] text-xs mt-1">123 Market Road, Local City</p>
-            
-          </div>
+  <h2 class="text-2xl font-bold" style="font-family: 'Georgia', serif;">
+    <span class="text-[#7a1c2e]">Sri </span>
+    <span class="text-[#1a1a1a]">Caterers</span>
+  </h2>
+  <p class="text-[#777] text-xs mt-0.5 italic">Catering That Cares</p>
+  <p class="text-[#777] text-xs mt-1">Nanganallur, Chennai</p>
+  <p class="text-[#777] text-xs">+91 97898 99971 / +91 86672 93539</p>
+</div>
           <div class="text-right">
             <p class="text-2xl font-bold text-[#1a1a1a] uppercase tracking-widest text-sm">INVOICE</p>
             <p class="text-[#7a1c2e] font-semibold mt-1">#{{ selectedOrder.id }}</p>
@@ -148,7 +149,7 @@
         <!-- Status badge -->
         <div class="flex justify-between items-center">
           <p class="text-xs text-[#aaa] text-center flex-1">
-            Thank you for your business! • info@vrgroup.in • +91 98765 43210
+            Thank you for your business! • Nanganallur, Chennai • +91 97898 99971
           </p>
           <span :class="{
             'bg-amber-100 text-amber-700': selectedOrder.status === 'pending',
