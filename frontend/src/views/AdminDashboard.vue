@@ -121,10 +121,10 @@
               <thead>
                 <tr class="bg-[#faf6f0] border-b border-[#f0e8de]">
                   <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">ID</th>
+                  <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Event Date</th>
                   <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Customer</th>
                   <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Type</th>
                   <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Amount</th>
-                  <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Date</th>
                   <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Status</th>
                   <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Action</th>
                 </tr>
@@ -132,6 +132,10 @@
               <tbody class="divide-y divide-[#f5ede4]">
                 <tr v-for="req in filteredRequests" :key="req.id" class="hover:bg-[#fdf9f5] transition-colors">
                   <td class="px-4 py-4 font-medium text-[#333]">{{ req.id }}</td>
+                  <td class="px-4 py-4 text-[#777]">
+                    {{ req.startDate }}
+                    <span v-if="req.endDate && req.endDate !== req.startDate" class="text-xs text-[#aaa]"> → {{ req.endDate }}</span>
+                  </td>
                   <td class="px-4 py-4">
                     <p class="font-medium text-[#333]">{{ req.customer }}</p>
                     <p class="text-xs text-[#999] mt-0.5">{{ req.phone }}</p>
@@ -141,7 +145,6 @@
                       class="px-2.5 py-1 rounded-md text-xs font-semibold">{{ req.type }}</span>
                   </td>
                   <td class="px-4 py-4 font-semibold text-[#333]">₹{{ req.amount.toLocaleString('en-IN') }}</td>
-                  <td class="px-4 py-4 text-[#777]">{{ req.date }}</td>
                   <td class="px-4 py-4">
                     <span :class="{
                       'bg-gray-100 text-gray-600':       req.status === 'draft',
@@ -215,19 +218,16 @@
                         Procurement
                    </button>
                       <!-- Payment button — confirmed/completed orders where payment not yet logged -->
-                    <button v-if="req.type === 'Catering' && req.orderId && (req.status === 'pending' || req.status === 'confirmed' || req.status === 'completed')"
-  @click="!req.paymentMade && openAdminPayment(req)"
-  :title="req.paymentMade ? 'Payment already logged — ₹' + (req.amountPaid || 0).toLocaleString('en-IN') + ' received' : 'Log payment'"
-  :class="req.paymentMade
-    ? 'text-emerald-600 border-emerald-300 bg-emerald-50 cursor-default opacity-70'
-    : 'text-[#3a5a8a] border-[#3a5a8a]/30 hover:bg-[#3a5a8a]/5 cursor-pointer'"
-  class="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium border rounded-lg transition-colors whitespace-nowrap"> 
+                     <button v-if="req.type === 'Catering' && req.orderId && (req.status === 'pending' || req.status === 'confirmed' || req.status === 'completed')"
+  @click="openAdminPayment(req)"
+  class="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#3a5a8a]
+         border border-[#3a5a8a]/30 rounded-lg hover:bg-[#3a5a8a]/5 transition-colors whitespace-nowrap cursor-pointer">
   <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
       d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
   </svg>
-  {{ req.paymentMade ? 'Paid' : 'Payment' }}
-</button> 
+  Payment
+</button>
                     </div>
                   </td>
                 </tr>
