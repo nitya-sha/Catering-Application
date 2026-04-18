@@ -1061,8 +1061,8 @@ function buildPayload(status) {
 }
 function buildMenuData() {
   return {
-    stalls:   selectedStalls.value,
-    services: selectedServices.value,
+    stalls:   selectedStalls.value.map(id => menuData.addOnStalls?.find(s => s.id === id)?.name || id),
+    services: selectedServices.value.map(id => menuData.outsourcedServices?.find(s => s.id === id)?.name || id),
     seer:     seerCount.value,
     days: days.value.map(day => ({
       name:        day.name,
