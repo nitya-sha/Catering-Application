@@ -1,6 +1,6 @@
 <template>
   <div class="min-h-screen bg-[#f5f0e8]">
-    <div class="max-w-7xl mx-auto px-6 py-8">
+    <div class="max-w-screen-2xl mx-auto px-6 py-8">
 
       <AnalyticsPanel v-if="activeTab === 'analytics'" :orders="allOrders" @back="activeTab = 'orders'" />
       <InvoicePanel v-else-if="activeTab === 'invoice'" :orders="allOrders" @back="activeTab = 'orders'" />
@@ -133,9 +133,9 @@
                 <tr v-for="req in filteredRequests" :key="req.id" class="hover:bg-[#fdf9f5] transition-colors">
                   <td class="px-4 py-4 font-medium text-[#333]">{{ req.id }}</td>
                   <td class="px-4 py-4 text-[#777]">
-                    {{ req.startDate }}
-                    <span v-if="req.endDate && req.endDate !== req.startDate" class="text-xs text-[#aaa]"> → {{ req.endDate }}</span>
-                  </td>
+  {{ req.startDate }}
+  <span v-if="req.endDate && req.endDate !== req.startDate"> → {{ req.endDate }}</span>
+</td>
                   <td class="px-4 py-4">
                     <p class="font-medium text-[#333]">{{ req.customer }}</p>
                     <p class="text-xs text-[#999] mt-0.5">{{ req.phone }}</p>
