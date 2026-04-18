@@ -210,7 +210,7 @@
     <p class="text-blue-600 text-xs mt-0.5">Want to change your menu or pay via Cash / UPI? Call us directly.</p>
     
   </div>
-  <a href="tel:+919876543210"
+  <a href="tel:+919789899971"
     class="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 text-white text-xs font-semibold rounded-lg hover:bg-blue-700 transition-colors flex-shrink-0 ml-3">
     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"

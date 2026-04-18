@@ -73,14 +73,14 @@
           About Sri Caterers
         </h2>
         <p class="text-[#666] leading-relaxed mb-4">
-          For over 15 years, Sri Caterers has been the trusted choice for families across Tamil Nadu.
-          We specialize in traditional South Indian cuisine prepared with the finest ingredients and
-          served with warmth and care.
-        </p>
-        <p class="text-[#666] leading-relaxed">
-          Whether it's a grand wedding for 1000 guests or an intimate family gathering, our experienced
-          team ensures every detail is perfect — from menu planning to on-time service.
-        </p>
+  At Sri Caterers, we specialize in authentic vegetarian catering, blending tradition with uncompromising quality. Established on 20th February 2021, our journey is rooted in a passion for serving pure, flavorful cuisine that reflects heritage and excellence.
+</p>
+<p class="text-[#666] leading-relaxed mb-4">
+  With a growing base of over 100 delighted customers across Chennai, we are known for crafting elegant and memorable dining experiences. From grand celebrations to intimate gatherings, every event is thoughtfully curated — from carefully designed menus to seamless, timely service.
+</p>
+<p class="text-[#666] leading-relaxed">
+  At Sri Caterers, we don't just serve food — we create experiences defined by taste, tradition, and trust.
+</p>
       </div>
     </section>
 
@@ -193,7 +193,7 @@
             <h3 class="font-bold text-lg" style="font-family: 'Georgia', serif;">Sri Caterers</h3>
           </div>
           <p class="text-[#888] text-sm leading-relaxed">
-            Crafting unforgettable culinary experiences for weddings, celebrations, and corporate events since 1985.
+            Crafting unforgettable culinary experiences for weddings, celebrations, and corporate events since 2021.
           </p>
         </div>
 
@@ -217,7 +217,7 @@
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                   d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
               </svg>
-              +91 98765 43210
+              +91 97898 99971
             </div>
             <div class="flex items-center gap-3 text-[#888] text-sm">
               <svg class="w-4 h-4 text-[#c47a1e] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -232,7 +232,7 @@
                   d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
               </svg>
-              Chennai, Tamil Nadu
+              Nanganallur, Chennai
             </div>
           </div>
         </div>
@@ -269,16 +269,15 @@ const services = [
   { icon: '🛍️', title: 'Sweets & Savouries', desc: 'Premium handcrafted sweets, murukku, mixture & more' },
   { icon: '⭐', title: 'Custom Menus', desc: 'Build your perfect menu with our interactive estimate builder' },
   { icon: '👥', title: 'Any Scale', desc: 'From intimate gatherings of 50 to grand events of 5000+' },
-  { icon: '🏆', title: '40+ Years', desc: 'Trusted tradition of excellence in South Indian cuisine' },
+  { icon: '🏆', title: '5+ Years', desc: 'Trusted tradition of excellence in authentic vegetarian cuisine since 2021' },
 ]
 
 const stats = [
-  { value: '40+', label: 'Years of Service' },
-  { value: '10K+', label: 'Events Catered' },
-  { value: '50K+', label: 'Happy Guests' },
+  { value: '5+', label: 'Years of Service' },
+  { value: '150+', label: 'Events Catered' },
+  { value: '1000+', label: 'Happy Customers' },
   { value: '100%', label: 'Satisfaction' },
 ]
-
 const footerLinks = [
   { label: 'Get Estimate', to: '/estimate' },
   { label: 'Sweets & Savouries', to: '/snacks' },
