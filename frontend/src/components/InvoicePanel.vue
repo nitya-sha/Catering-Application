@@ -161,7 +161,7 @@
         </div>
 
       </div>
-      <!-- Extra Charges Editor (no-print) -->
+    
       <!-- Extra Charges Editor (no-print) -->
 <div class="px-8 pb-4 no-print">
   <div class="border-t border-[#f0e8de] pt-4 space-y-4">
@@ -172,15 +172,25 @@
         class="w-48 px-3 py-2 rounded-lg border border-[#ddd] text-sm focus:outline-none focus:border-[#7a1c2e]" />
     </div>
     <div class="flex items-center justify-between">
-      <p class="text-sm font-semibold text-[#444]">Extra Charges <span class="text-xs font-normal text-[#aaa]">(UI only, not saved)</span></p>
-      <button @click="addExtraCharge"
-        class="flex items-center gap-1 text-xs text-[#7a1c2e] font-medium hover:underline">
-        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
-        </svg>
-        Add Charge
-      </button>
-    </div>
+  <p class="text-sm font-semibold text-[#444]">Extra Charges <span class="text-xs font-normal text-[#aaa]">(UI only, not saved)</span></p>
+  <div class="flex items-center gap-3">
+    <button v-if="selectedOrder?.stalls?.length || selectedOrder?.services?.length || selectedOrder?.seer"
+      @click="loadAdditionalServices"
+      class="flex items-center gap-1 text-xs text-[#2d5a27] font-medium hover:underline">
+      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+      </svg>
+      Load Additional Services
+    </button>
+    <button @click="addExtraCharge"
+      class="flex items-center gap-1 text-xs text-[#7a1c2e] font-medium hover:underline">
+      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+      </svg>
+      Add Charge
+    </button>
+  </div>
+</div>
     <div v-for="(charge, i) in extraCharges" :key="i" class="flex gap-2 mb-2">
       <input v-model="charge.description" type="text" placeholder="Description"
         class="flex-1 px-3 py-2 rounded-lg border border-[#ddd] text-sm focus:outline-none focus:border-[#7a1c2e]" />
@@ -241,6 +251,41 @@ function removeExtraCharge(i) {
   extraCharges.value.splice(i, 1)
 }
 
+function loadAdditionalServices() {
+  const order = selectedOrder.value
+  if (!order) return
+  
+  const newCharges = []
+  
+  // Add stalls
+  order.stalls?.forEach(stall => {
+    const name = typeof stall === 'string' && !stall.startsWith('st') 
+      ? stall 
+      : menuData.addOnStalls?.find(s => s.id === stall)?.name || stall
+    newCharges.push({ description: name, amount: 0 })
+  })
+  
+  // Add services
+  order.services?.forEach(svc => {
+    const name = typeof svc === 'string' && !svc.startsWith('os')
+      ? svc
+      : menuData.outsourcedServices?.find(s => s.id === svc)?.name || svc
+    newCharges.push({ description: name, amount: 0 })
+  })
+  
+  // Add seer bakshanam
+  if (order.seer) {
+    newCharges.push({ description: `Seer Bakshanam (${order.seer} sets)`, amount: 0 })
+  }
+  
+  // Merge with existing charges (avoid duplicates)
+  const existingDescs = extraCharges.value.map(c => c.description)
+  newCharges.forEach(c => {
+    if (!existingDescs.includes(c.description)) {
+      extraCharges.value.push(c)
+    }
+  })
+}
 const extraTotal = computed(() =>
   extraCharges.value.reduce((sum, c) => sum + (Number(c.amount) || 0), 0)
 )
