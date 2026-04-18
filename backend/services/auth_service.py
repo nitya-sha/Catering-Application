@@ -68,7 +68,8 @@ def authenticate_user(phone_number: str, password: str) -> dict:
     return {
         "status": "success",
         "message": "Login successful.",
-        "role": user["role"]
+        "role": user["role"],
+        "name": user["name"]
     }
 
 def update_user_profile(phone_number: str, new_name: str) -> dict:

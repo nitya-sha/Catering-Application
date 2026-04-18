@@ -15,7 +15,8 @@ from services.catering_service import (
     delete_catering_order,
     add_menu_item,
     update_catalog_item,
-    update_customer_menu
+    update_customer_menu,
+    update_function_inquiry
 )
 from services.catering_service import get_analytics_data
 from services.catering_service import get_full_catalog
@@ -611,4 +612,31 @@ def admin_submit_lead_estimation(request: AdminEstimationRequest):
             detail=result["message"]
         )
         
+    return result
+
+
+@router.put("/leads/{lead_id}", dependencies=[Depends(verify_token)])
+def update_inquiry(lead_id: int, request: InquiryRequest):
+    """
+    API Endpoint to update an existing lead's dates or function type.
+    Re-runs availability checks and returns the appropriate pre-configured menu.
+    """
+    result = update_function_inquiry(
+        lead_id=lead_id,
+        phone_number=request.phone_number,
+        function_id=request.function_id,
+        dates_list=request.dates_of_function
+    )
+    
+    # INTERCEPTOR: Map specific service layer responses to HTTP status codes
+    if result["status"] == "error":
+        if "not found" in result["message"].lower():
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=result["message"])
+        else:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=result["message"])
+    elif result["status"] == "warning":
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=result["message"])
+    elif result["status"] == "unavailable":
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=result["message"])
+         
     return result
