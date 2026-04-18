@@ -1339,3 +1339,131 @@ def process_admin_walk_in_inquiry(
         return {"status": "error", "message": f"Could not create walk-in inquiry: {str(e)}"}
     finally:
         conn.close()
+
+def update_function_inquiry(lead_id: int, phone_number: str, function_id: int, dates_list: list) -> dict:
+    """
+    Updates an existing lead instead of creating a new one.
+    Re-runs the 15-day rule, checks availability, and regenerates the menu.
+    """
+    conn = get_db_connection()
+    cur = conn.cursor()
+    
+    try:
+        # 1. Verify User & Lead Ownership
+        cur.execute("SELECT id FROM USERS WHERE phone_number = ?", (phone_number,))
+        user = cur.fetchone()
+        if not user:
+            return {"status": "error", "message": "User not found. Please log in first."}
+        user_id = user["id"]
+
+        cur.execute("SELECT status FROM SALES_LEADS WHERE id = ? AND user_id = ?", (lead_id, user_id))
+        lead = cur.fetchone()
+        
+        if not lead:
+            return {"status": "error", "message": "Lead not found or does not belong to this user."}
+            
+        # Optional safeguard: Prevent them from changing dates if the order is already locked in
+        if lead["status"] not in ["New Lead", "Estimation Accepted"]:
+             return {"status": "error", "message": "Cannot modify an order that is already confirmed or frozen."}
+
+        # 2. Parse Dates & Check the 15-Day Rule
+        parsed_dates = []
+        try:
+            for date_str in dates_list:
+                parsed_dates.append(datetime.strptime(date_str, "%Y-%m-%d").date())
+        except ValueError:
+            return {"status": "error", "message": "Invalid date format. Please use YYYY-MM-DD."}
+
+        earliest_date = min(parsed_dates)
+        today = datetime.now(IST).date()
+        
+        if (earliest_date - today).days <= 15:
+            return {
+                "status": "warning",
+                "message": "Sri Caterers cannot provide an instant online estimate for functions starting within the next 15 days. Please contact +919789899971 for a Direct Service Alignment Session."
+            }
+
+        # 3. Check Availability (CRITICAL: Ignore the current lead_id to prevent self-collision)
+        cur.execute("SELECT event_details FROM SALES_LEADS WHERE status = 'Confirmed' AND id != ?", (lead_id,))
+        confirmed_leads = cur.fetchall()
+
+        confirmed_dates_set = set()
+        for conf_lead in confirmed_leads:
+            details = conf_lead["event_details"]
+            if details:
+                try:
+                    events = json.loads(details)
+                    for event in events:
+                        if "event_date" in event:
+                            confirmed_dates_set.add(event["event_date"])
+                except json.JSONDecodeError:
+                    continue
+
+        requested_dates_set = set(dates_list)
+        if requested_dates_set.intersection(confirmed_dates_set):
+            return {
+                "status": "unavailable",
+                "message": "We are so sorry, but Sri Caterers is already fully booked on one or more of your requested dates. We would love to serve you on a different occasion!"
+            }
+
+        # 4. Update the existing Lead
+        event_details_list = [{"event_name": f"Day {i+1}", "event_date": d} for i, d in enumerate(dates_list)]
+        event_details_json = json.dumps(event_details_list)
+        
+        cur.execute("""
+            UPDATE SALES_LEADS 
+            SET function_id = ?, event_details = ?
+            WHERE id = ?
+        """, (function_id, event_details_json, lead_id))
+
+        # 5. Fetch Function Name and Menu
+        cur.execute("SELECT function_name FROM CATERING_FUNCTIONS WHERE id = ?", (function_id,))
+        func_row = cur.fetchone()
+        function_name = func_row["function_name"] if func_row else "your event"
+
+        cur.execute("""
+            SELECT c.id, c.item_name, c.course_category, c.sub_category, c.price, c.is_mandatory, m.is_default_selection
+            FROM CATERING_MENU_CATALOG c
+            JOIN FUNCTION_MENU_MAPPING m ON c.id = m.menu_item_id
+            WHERE m.function_id = ?
+        """, (function_id,))
+        menu_items = cur.fetchall()
+
+        # 6. Format the Menu Safely for the Frontend
+        categorized_menu = {}
+        for item in menu_items:
+            cat = item["course_category"]
+            sub_cat = item["sub_category"]
+
+            if cat not in categorized_menu:
+                categorized_menu[cat] = {"items": [], "sub_categories": {}}
+
+            item_data = {
+                "id": item["id"],
+                "item_name": item["item_name"],
+                "price": item["price"],
+                "is_mandatory": bool(item["is_mandatory"]),
+                "is_default_selection": bool(item["is_default_selection"])
+            }
+
+            if not sub_cat or sub_cat.strip() == "":
+                categorized_menu[cat]["items"].append(item_data)
+            else:
+                if sub_cat not in categorized_menu[cat]["sub_categories"]:
+                    categorized_menu[cat]["sub_categories"][sub_cat] = []
+                categorized_menu[cat]["sub_categories"][sub_cat].append(item_data)
+
+        conn.commit()
+
+        return {
+            "status": "success",
+            "message": f"Details updated successfully for your {function_name}!",
+            "lead_id": lead_id,
+            "menu": categorized_menu
+        }
+
+    except Exception as e:
+        conn.rollback()
+        return {"status": "error", "message": f"An error occurred: {str(e)}"}
+    finally:
+        conn.close()

@@ -438,3 +438,113 @@ def test_admin_submit_estimation_success(client, admin_headers):
     assert payment["payment_type"] == "Cash"
     assert payment["amount_paid"] == 50000.0
     assert lead_status == "Confirmed"
+
+
+def test_update_inquiry_success(client, visitor_headers):
+    """Ensure a user can successfully update their own lead's dates"""
+    
+    # FIX: Clean up to prevent state leakage
+    from database import get_db_connection
+    conn = get_db_connection()
+    cur = conn.cursor()
+    cur.execute("DELETE FROM SALES_LEADS")
+    conn.commit()
+    conn.close()
+
+    # 1. SETUP: Create an initial lead (30 days out)
+    initial_date = (datetime.now() + timedelta(days=30)).strftime("%Y-%m-%d")
+    post_res = client.post("/api/catering/inquiry", headers=visitor_headers, json={
+        "phone_number": "9998887777",
+        "function_id": 1,
+        "dates_of_function": [initial_date]
+    })
+    
+    assert post_res.status_code == 200
+    lead_id = post_res.json()["lead_id"]
+    
+    # 2. ACTION: Update the lead to a new date (40 days out) and new function
+    new_date = (datetime.now() + timedelta(days=40)).strftime("%Y-%m-%d")
+    put_res = client.put(f"/api/catering/leads/{lead_id}", headers=visitor_headers, json={
+        "phone_number": "9998887777",
+        "function_id": 2, # Changed function
+        "dates_of_function": [new_date]
+    })
+    
+    # 3. ASSERTIONS
+    assert put_res.status_code == 200
+    data = put_res.json()
+    assert data["status"] == "success"
+    assert data["lead_id"] == lead_id # ID must remain the exact same!
+    assert "updated successfully" in data["message"]
+
+
+def test_update_inquiry_ownership_rejection(client, visitor_headers):
+    """Ensure a user cannot update a lead they do not own"""
+    
+    # 1. SETUP: Inject a lead owned by a DIFFERENT user (user_id = 999)
+    from database import get_db_connection
+    conn = get_db_connection()
+    cur = conn.cursor()
+    cur.execute("""
+        INSERT INTO SALES_LEADS (id, user_id, function_id, status, event_details) 
+        VALUES (9999, 999, 1, 'New Lead', '[]')
+    """)
+    conn.commit()
+    conn.close()
+    
+    # 2. ACTION: Our standard test visitor tries to update it
+    future_date = (datetime.now() + timedelta(days=30)).strftime("%Y-%m-%d")
+    put_res = client.put("/api/catering/leads/9999", headers=visitor_headers, json={
+        "phone_number": "9998887777",
+        "function_id": 1,
+        "dates_of_function": [future_date]
+    })
+    
+    # 3. ASSERTION: Must be rejected with a 404 Not Found (or 400 depending on exact message mapping)
+    assert put_res.status_code in [404, 400]
+    assert "not found or does not belong" in put_res.json()["detail"].lower()
+
+
+def test_update_inquiry_availability_conflict(client, visitor_headers):
+    """Ensure a user cannot update their lead to a date that is already Confirmed by someone else"""
+    
+    from database import get_db_connection
+    target_date = (datetime.now() + timedelta(days=50)).strftime("%Y-%m-%d")
+    
+    # 1. SETUP: Inject a CONFIRMED lead for a completely different user (user_id = 999)
+    conn = get_db_connection()
+    cur = conn.cursor()
+    
+    # Create the JSON event details exactly as the system expects
+    conf_event_json = f'[{{"event_name": "Day 1", "event_date": "{target_date}"}}]'
+    
+    cur.execute("""
+        INSERT INTO SALES_LEADS (id, user_id, function_id, status, event_details) 
+        VALUES (8888, 999, 1, 'Confirmed', ?)
+    """, (conf_event_json,))
+    conn.commit()
+    
+    # 2. SETUP: Create a pending 'New Lead' for our current test user (say, 60 days out)
+    safe_date = (datetime.now() + timedelta(days=60)).strftime("%Y-%m-%d")
+    post_res = client.post("/api/catering/inquiry", headers=visitor_headers, json={
+        "phone_number": "9998887777",
+        "function_id": 1,
+        "dates_of_function": [safe_date]
+    })
+    lead_id = post_res.json()["lead_id"]
+    
+    # 3. ACTION: The test user tries to update their lead to the blocked target_date
+    put_res = client.put(f"/api/catering/leads/{lead_id}", headers=visitor_headers, json={
+        "phone_number": "9998887777",
+        "function_id": 1,
+        "dates_of_function": [target_date]
+    })
+    
+    # Clean up the injected data
+    cur.execute("DELETE FROM SALES_LEADS WHERE id = 8888")
+    conn.commit()
+    conn.close()
+    
+    # 4. ASSERTION: Must be rejected with a 409 Conflict due to unavailability!
+    assert put_res.status_code == 409
+    assert "already fully booked" in put_res.json()["detail"].lower()
