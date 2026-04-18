@@ -273,10 +273,10 @@
   <p class="text-xs text-[#aaa] mb-4">All stalls are quoted separately and not included in the estimate.</p>
   <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
     <label v-for="stall in menuData.addOnStalls" :key="stall.id"
-      :class="selectedStalls.includes(stall.id) ? 'border-[#7a1c2e] bg-[#fdf8f5]' : 'border-[#e0d8d0] bg-white'"
+      :class="days[activeDay].selectedStalls?.includes(stall.id) ? 'border-[#7a1c2e] bg-[#fdf8f5]' : 'border-[#e0d8d0] bg-white'"
       class="flex items-center justify-between px-3 py-2.5 rounded-lg border cursor-pointer hover:border-[#7a1c2e]/50 transition-all">
       <div class="flex items-center gap-2">
-        <input type="checkbox" :value="stall.id" v-model="selectedStalls" class="accent-[#7a1c2e] w-4 h-4" />
+        <input type="checkbox" :value="stall.id" v-model="days[activeDay].selectedStalls" class="accent-[#7a1c2e] w-4 h-4" />
         <span class="text-xs text-[#333]">{{ stall.name }}</span>
       </div>
       <span class="text-xs font-semibold text-[#aaa]">Quoted separately</span>
@@ -288,7 +288,7 @@
 <div v-if="activeMeal === 'Seer Bakshanam'" class="mb-5">
   <p class="text-xs text-[#aaa] mb-4">Quoted separately and not included in the estimate.</p>
   <div class="relative w-48">
-    <select v-model="seerCount"
+    <select v-model="days[activeDay].seerCount"
       class="w-full px-3 py-2.5 rounded-lg border border-[#ddd] bg-[#fafafa] text-sm text-[#333]
              focus:outline-none focus:border-[#7a1c2e] appearance-none">
       <option value="">Select count (optional)</option>
@@ -306,9 +306,9 @@
   <p class="text-xs text-[#aaa] mb-4">All services are quoted separately and not included in the estimate.</p>
   <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
     <label v-for="svc in menuData.outsourcedServices" :key="svc.id"
-      :class="selectedServices.includes(svc.id) ? 'border-[#7a1c2e] bg-[#fdf8f5]' : 'border-[#e0d8d0] bg-white'"
+    :class="days[activeDay].selectedServices?.includes(svc.id) ? 'border-[#7a1c2e] bg-[#fdf8f5]' : 'border-[#e0d8d0] bg-white'"
       class="flex items-start gap-2 px-3 py-2.5 rounded-lg border cursor-pointer hover:border-[#7a1c2e]/50 transition-all">
-      <input type="checkbox" :value="svc.id" v-model="selectedServices" class="accent-[#7a1c2e] w-4 h-4 mt-0.5" />
+      <input type="checkbox" :value="svc.id" v-model="days[activeDay].selectedServices" class="accent-[#7a1c2e] w-4 h-4 mt-0.5" />
       <div>
         <p class="text-xs font-medium text-[#333]">{{ svc.name }}</p>
         <p class="text-[10px] text-[#aaa]">Quoted separately</p>
@@ -395,19 +395,28 @@
               <span class="font-bold text-[#1a1a1a]">₹{{ grandTotal.toLocaleString('en-IN') }}</span>
             </div>
           </div>
-          <template v-if="selectedStalls.length > 0 || selectedServices.length > 0" class="block mt-4">
+          <template v-if="days.some(d => d.selectedStalls?.length > 0 || d.selectedServices?.length > 0 || d.seerCount)" class="block mt-4">
   <div class="h-px bg-[#e8ddd0] mt-4"></div>
   <p class="text-xs font-semibold text-[#7a1c2e] uppercase tracking-wide mt-4">
   Additional Services <span class="normal-case font-normal text-[#888]">(Quoted Separately)</span>
 </p>
-  <div v-for="stallId in selectedStalls" :key="stallId" class="flex justify-between text-sm mt-2">
-    <span class="text-[#777]">{{ menuData.addOnStalls.find(s => s.id === stallId)?.name }}</span>
-    <span class="text-xs text-[#aaa] self-center">Price on request</span>
-  </div>
-  <div v-for="svcId in selectedServices" :key="svcId" class="flex justify-between text-sm">
-    <span class="text-[#777]">{{ menuData.outsourcedServices.find(s => s.id === svcId)?.name }}</span>
-    <span class="text-xs text-[#aaa] self-center">Price on request</span>
-  </div>
+  <template v-for="(day, i) in days" :key="i">
+  <template v-if="day.selectedStalls?.length > 0 || day.selectedServices?.length > 0 || day.seerCount">
+    <p class="text-xs text-[#aaa] mt-2">{{ day.name || 'Day ' + (i+1) }}</p>
+    <div v-for="stallId in day.selectedStalls" :key="stallId" class="flex justify-between text-sm mt-1">
+      <span class="text-[#777]">{{ menuData.addOnStalls.find(s => s.id === stallId)?.name }}</span>
+      <span class="text-xs text-[#aaa] self-center">Price on request</span>
+    </div>
+    <div v-for="svcId in day.selectedServices" :key="svcId" class="flex justify-between text-sm">
+      <span class="text-[#777]">{{ menuData.outsourcedServices.find(s => s.id === svcId)?.name }}</span>
+      <span class="text-xs text-[#aaa] self-center">Price on request</span>
+    </div>
+    <div v-if="day.seerCount" class="flex justify-between text-sm">
+      <span class="text-[#777]">Seer Bakshanam ({{ day.seerCount }} sets)</span>
+      <span class="text-xs text-[#aaa] self-center">Price on request</span>
+    </div>
+  </template>
+</template>
 </template>
 
           <div v-if="!(isAdmin && editOrderId) && !editOrderId"
@@ -603,9 +612,6 @@ const orderPlaced  = ref(false)
 const isDraft      = ref(false)
 const activeMeal   = ref('Breakfast')
 const activeDay    = ref(0)
-const seerCount    = ref('')
-const selectedStalls   = ref([])
-const selectedServices = ref([])
 const editOrderId  = ref(null)
 const hasExistingOrder = ref(false)
 const isWalkin = computed(() => route.query.walkin === 'true')
@@ -777,6 +783,9 @@ try {
     days.value = order.days.map(d => ({
   name:     d.name     || '',
   comments: d.comments || '',
+  selectedStalls:   d.selectedStalls   || [],
+  selectedServices: d.selectedServices || [],
+  seerCount:        d.seerCount        || '',
   selectedItems: {
     Breakfast:        restoreIds(d.selectedItems?.Breakfast),
     Lunch:            restoreIds(d.selectedItems?.Lunch),
@@ -790,20 +799,13 @@ try {
     Dinner:           d.mealDetails?.Dinner           || { guests: null, address: '', time: '' },
   }
 }))
-    // Restore stalls and services
-if (order.stalls) selectedStalls.value = order.stalls
-if (order.services) selectedServices.value = order.services
-if (order.seer) seerCount.value = order.seer
+    
   } else {
     // No days data — create fresh days based on date range
     const count = Math.min(calculatedDays.value || 1, 10)
     for (let i = 0; i < count; i++) days.value.push(createDay())
   }
 
-  // Restore stalls and services
-if (order.stalls?.length) selectedStalls.value = order.stalls
-if (order.services?.length) selectedServices.value = order.services
-if (order.seer) seerCount.value = order.seer
 
   await nextTick()
   isRestoring.value = false
@@ -842,7 +844,10 @@ function createDay() {
       Lunch:           { guests: null, address: '', time: '' },
       'Evening Tiffin': { guests: null, address: '', time: '' },
       Dinner:          { guests: null, address: '', time: '' },
-    }
+    },
+    selectedStalls:   [],
+    selectedServices: [],
+    seerCount:        ''
   }
 }
 watch(calculatedDays, (n) => {
@@ -1073,14 +1078,21 @@ function buildPayload(status) {
   }
 }
 function buildMenuData() {
+  // Collect unique stalls/services across all days
+  const allStalls = [...new Set(days.value.flatMap(d => d.selectedStalls || []))]
+  const allServices = [...new Set(days.value.flatMap(d => d.selectedServices || []))]
+  const allSeer = days.value.find(d => d.seerCount)?.seerCount || ''
   return {
-    stalls:   selectedStalls.value.map(id => menuData.addOnStalls?.find(s => s.id === id)?.name || id),
-    services: selectedServices.value.map(id => menuData.outsourcedServices?.find(s => s.id === id)?.name || id),
-    seer:     seerCount.value,
+    stalls:   allStalls.map(id => menuData.addOnStalls?.find(s => s.id === id)?.name || id),
+    services: allServices.map(id => menuData.outsourcedServices?.find(s => s.id === id)?.name || id),
+    seer:     allSeer,
     days: days.value.map(day => ({
-      name:        day.name,
-      comments:    day.comments,
-      mealDetails: day.mealDetails,
+  name:             day.name,
+  comments:         day.comments,
+  mealDetails:      day.mealDetails,
+  selectedStalls:   day.selectedStalls || [],
+  selectedServices: day.selectedServices || [],
+  seerCount:        day.seerCount || '',
       selectedItems: Object.fromEntries(
         Object.entries(day.selectedItems).map(([meal, ids]) => [
           meal,
@@ -1201,8 +1213,7 @@ isDraft.value = true; orderPlaced.value = true
 
 function resetForm() {
   Object.assign(form, { name: '', phone: '', functionType: '', functionId: null, startDate: '', endDate: '' })
-  days.value = []; selectedStalls.value = []; selectedServices.value = []
-  seerCount.value = ''; activeDay.value = 0; activeMeal.value = 'Breakfast'
+  days.value = []; activeDay.value = 0; activeMeal.value = 'Breakfast'
   currentStep.value = 1; orderPlaced.value = false; isDraft.value = false
   editOrderId.value = null; leadId.value = null; inquiryWarning.value = null
   // Re-fill from session
