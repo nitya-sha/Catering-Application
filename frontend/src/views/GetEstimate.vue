@@ -957,16 +957,17 @@ if (!form.startDate || !form.endDate) { stepError.value = 'Please select both st
     stepLoading.value = true
     try {
       let res
-if (leadId.value) {
+ if (leadId.value) {
   // Lead already exists — update dates instead of creating new (both customer and walk-in)
   res = await authFetch(`${API_BASE}/api/catering/leads/${leadId.value}`, {
     method: 'PUT',
     body: JSON.stringify({
+      phone_number: form.phone,
       function_id: form.functionId,
       dates_of_function: getDateRange()
     })
   })
-} else {
+}else {
   const inquiryEndpoint = isWalkin.value
     ? `${API_BASE}/api/catering/admin/inquiry`
     : `${API_BASE}/api/catering/inquiry`
