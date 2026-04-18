@@ -951,18 +951,28 @@ if (!form.functionType) { stepError.value = 'Please select a function type.'; re
 if (!form.startDate || !form.endDate) { stepError.value = 'Please select both start and end dates.'; return }
     stepLoading.value = true
     try {
-      const inquiryEndpoint = isWalkin.value
-  ? `${API_BASE}/api/catering/admin/inquiry`
-  : `${API_BASE}/api/catering/inquiry`
-
-const inquiryBody = isWalkin.value
-  ? { name: form.name, phone_number: form.phone, function_id: form.functionId, dates_of_function: getDateRange() }
-  : { phone_number: form.phone, function_id: form.functionId, dates_of_function: getDateRange() }
-
-  const res = await authFetch(inquiryEndpoint, {
-  method: 'POST',
-  body: JSON.stringify(inquiryBody),
-})
+      let res
+if (leadId.value && !isWalkin.value) {
+  // Lead already exists — update dates instead of creating new
+  res = await authFetch(`${API_BASE}/api/catering/leads/${leadId.value}`, {
+    method: 'PUT',
+    body: JSON.stringify({
+      function_id: form.functionId,
+      dates_of_function: getDateRange()
+    })
+  })
+} else {
+  const inquiryEndpoint = isWalkin.value
+    ? `${API_BASE}/api/catering/admin/inquiry`
+    : `${API_BASE}/api/catering/inquiry`
+  const inquiryBody = isWalkin.value
+    ? { name: form.name, phone_number: form.phone, function_id: form.functionId, dates_of_function: getDateRange() }
+    : { phone_number: form.phone, function_id: form.functionId, dates_of_function: getDateRange() }
+  res = await authFetch(inquiryEndpoint, {
+    method: 'POST',
+    body: JSON.stringify(inquiryBody),
+  })
+}
       const data = await res.json()
 
 // Handle 409 — already booked
