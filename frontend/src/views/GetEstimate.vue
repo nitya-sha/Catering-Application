@@ -100,9 +100,10 @@
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                       d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                   </svg>
-                  <input v-model="form.endDate" type="date"
-                    class="w-full pl-10 pr-3 py-3 rounded-lg border border-[#ddd] bg-[#fafafa] text-sm text-[#333]
-                           focus:outline-none focus:border-[#7a1c2e]" />
+                  <input v-model="form.endDate" type="date" :min="form.startDate"
+  :disabled="!form.startDate"
+  class="w-full pl-10 pr-3 py-3 rounded-lg border border-[#ddd] bg-[#fafafa] text-sm text-[#333]
+         focus:outline-none focus:border-[#7a1c2e] disabled:opacity-50 disabled:cursor-not-allowed" />
                 </div>
               </div>
             </div>
@@ -851,6 +852,12 @@ watch(calculatedDays, (n) => {
   if (count > current) for (let i = current; i < count; i++) days.value.push(createDay())
   else days.value = days.value.slice(0, count)
   if (activeDay.value >= count) activeDay.value = 0
+})
+
+watch(() => form.startDate, (newDate) => {
+  if (form.endDate && form.endDate < newDate) {
+    form.endDate = newDate
+  }
 })
 
 // ── Menu helpers ───────────────────────────────────────────
