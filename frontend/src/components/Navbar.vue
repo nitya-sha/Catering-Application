@@ -1,5 +1,5 @@
 <template>
-  <nav class="bg-white border-b border-[#e8ddd0] sticky top-0 z-50 shadow-sm">
+  <nav class="bg-[#f0e8de] border-b border-[#e0d4c4] sticky top-0 z-50 shadow-sm">
     <div class="max-w-7xl mx-auto px-6">
       <div class="flex items-center justify-between h-16">
 
@@ -13,7 +13,7 @@
             <p class="text-[#7a1c2e] font-bold text-base tracking-tight" style="font-family: 'Georgia', serif;">
               Sri Caterers
             </p>
-            <p class="text-[#aaa] text-[10px] uppercase tracking-widest font-medium">Catering That Cares</p>
+            <p class="text-[#666] text-[10px] uppercase tracking-widest font-medium">Catering That Cares</p>
           </div>
         </RouterLink>
 
