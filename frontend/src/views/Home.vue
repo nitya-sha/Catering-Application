@@ -6,7 +6,7 @@
       <!-- Background image using a warm food photo from unsplash -->
       <div class="absolute inset-0 z-0">
         <img
-          :src="'/herofood.jpg'"
+          :src="'/h6.jpg'"
           alt="Sri Caterers spread"
           class="w-full h-full object-cover"
         />
