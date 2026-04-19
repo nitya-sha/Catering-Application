@@ -4,7 +4,8 @@
 
       <AnalyticsPanel v-if="activeTab === 'analytics'" :orders="allOrders" @back="activeTab = 'orders'" />
       <InvoicePanel v-else-if="activeTab === 'invoice'" :orders="allOrders" @back="activeTab = 'orders'" />
-      <MenuPanel      v-else-if="activeTab === 'menu'" @back="activeTab = 'orders'" />
+      <MenuPanel           v-else-if="activeTab === 'menu'"           @back="activeTab = 'orders'" />
+      <SnacksCatalogPanel  v-else-if="activeTab === 'snacks-catalog'" @back="activeTab = 'orders'" />
 
       <template v-else>
         <!-- Header -->
@@ -158,8 +159,8 @@
                   </td>
                   <td class="px-4 py-4">
                     <div class="flex items-center gap-2">
-                      <!-- View button -->
-                      <button @click="viewOrder(req)"
+                      <!-- View button — catering only (popup shows catering-specific day/meal data) -->
+                      <button v-if="req.type === 'Catering'" @click="viewOrder(req)"
                         class="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#555]
                                border border-[#ddd] rounded-lg hover:bg-[#f5f0e8] transition-colors whitespace-nowrap">
                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -168,8 +169,12 @@
                         </svg>
                         View
                       </button>
-                      <!-- Status dropdown -->
-                      <select :value="req.status" @change="handleStatusUpdate(req.id, $event.target.value)"
+                      <!-- Items summary for snacks rows -->
+                      <span v-if="req.type === 'Snacks'" class="text-xs text-[#777] max-w-[200px] truncate" :title="req.items">
+                        {{ req.items || '—' }}
+                      </span>
+                      <!-- Status dropdown — catering only -->
+                      <select v-if="req.type === 'Catering'" :value="req.status" @change="handleStatusUpdate(req.id, $event.target.value)"
                         class="text-xs px-2 py-1.5 rounded-lg border border-[#ddd] bg-white text-[#555]
                                focus:outline-none focus:border-[#7a1c2e] cursor-pointer">
                         <option value="draft">Draft</option>
@@ -217,8 +222,19 @@
                         </svg>
                         Procurement
                    </button>
-                      <!-- Payment button — confirmed/completed orders where payment not yet logged -->
+                      <!-- Payment button — catering orders -->
                      <button v-if="req.type === 'Catering' && req.orderId && (req.status === 'pending' || req.status === 'confirmed' || req.status === 'completed')"
+  @click="openAdminPayment(req)"
+  class="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#3a5a8a]
+         border border-[#3a5a8a]/30 rounded-lg hover:bg-[#3a5a8a]/5 transition-colors whitespace-nowrap cursor-pointer">
+  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+      d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
+  </svg>
+  Payment
+</button>
+                      <!-- Payment button — snacks orders (unpaid only) -->
+                      <button v-if="req.type === 'Snacks' && !req.paymentMade && req.status !== 'cancelled'"
   @click="openAdminPayment(req)"
   class="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#3a5a8a]
          border border-[#3a5a8a]/30 rounded-lg hover:bg-[#3a5a8a]/5 transition-colors whitespace-nowrap cursor-pointer">
@@ -480,6 +496,7 @@ import { useAuth } from '../composables/useAuth'
 import AnalyticsPanel from '../components/AnalyticsPanel.vue'
 import InvoicePanel from '../components/InvoicePanel.vue'
 import MenuPanel from '../components/MenuPanel.vue'
+import SnacksCatalogPanel from '../components/SnacksCatalogPanel.vue'
 import menuData from '../data/data.json'
 const API_BASE = 'http://127.0.0.1:8000'
 
@@ -490,21 +507,59 @@ const { logout, authFetch } = useAuth()
 const activeFilter   = ref('All')
 const activeTab      = ref('orders')
 const backendOrders  = ref([])
+const retailOrders   = ref([])
 const loading        = ref(false)
 const backendLoaded  = ref(false)
 
 const actionTabs = [
-  { key: 'orders',    label: '📋 Orders'    },
-  { key: 'analytics', label: '📊 Analytics' },
-  { key: 'invoice',   label: '🧾 Invoice'   },
-  { key: 'menu',      label: '🍽️ Menu'      },
+  { key: 'orders',          label: '📋 Orders'          },
+  { key: 'analytics',       label: '📊 Analytics'       },
+  { key: 'invoice',         label: '🧾 Invoice'         },
+  { key: 'menu',            label: '🍽️ Menu'            },
+  { key: 'snacks-catalog',  label: '🍬 Snacks Catalog'  },
 ]
+
+function normalizeRetailOrder(o) {
+  const rawStatus = o.status || ''
+  const status = rawStatus === 'Order Placed' ? 'pending'
+    : rawStatus === 'Delivered'  ? 'completed'
+    : rawStatus === 'Cancelled'  ? 'cancelled'
+    : 'pending'
+  return {
+    id:           o.order_id,
+    customer:     o.customer_name || '',
+    phone:        o.phone_number  || '',
+    type:         'Snacks',
+    functionType: 'Snacks Order',
+    items:        o.items_summary || '—',
+    amount:       o.total_cost    || 0,
+    amountPaid:   o.amount_paid   || 0,
+    paymentMade:  o.payment_made  || false,
+    date:         o.created_at?.split(' ')[0] || '',
+    startDate:    o.delivery_date || '',
+    endDate:      o.delivery_date || '',
+    status,
+    orderId:      null,
+    days:         [],
+    guests:       0,
+  }
+}
 
 // ── Fetch all leads from backend ───────────────────────────
 onMounted(async () => {
   loading.value = true
   try {
-    const res = await authFetch(`${API_BASE}/api/catering/admin/leads`)
+    const [cateringRes, retailRes] = await Promise.all([
+      authFetch(`${API_BASE}/api/catering/admin/leads`),
+      authFetch(`${API_BASE}/api/retail/admin/orders`),
+    ])
+
+    const retailData = await retailRes?.json()
+    if (retailRes?.ok && Array.isArray(retailData)) {
+      retailOrders.value = retailData.map(normalizeRetailOrder)
+    }
+
+    const res = cateringRes
     const data = await res.json()
     if (res.ok && data.data) {
   backendLoaded.value = true
@@ -606,7 +661,9 @@ seer:      o.menu_data?.seer     || '',
 
 // ── Use backend orders if available, else localStorage ─────
 const allOrders = computed(() =>
-  backendLoaded.value ? backendOrders.value : orders.value
+  backendLoaded.value
+    ? [...backendOrders.value, ...retailOrders.value]
+    : orders.value
 )
 
 // ── Stats ──────────────────────────────────────────────────
@@ -620,7 +677,7 @@ const uniqueCustomers = computed(() => new Set(allOrders.value.map(o => o.phone)
 const filteredRequests = computed(() => {
   if (activeFilter.value === 'All')      return allOrders.value
   if (activeFilter.value === 'Catering') return allOrders.value.filter(o => o.type === 'Catering')
-  return allOrders.value.filter(o => o.type === 'Snack')
+  return allOrders.value.filter(o => o.type === 'Snacks')
 })
 async function handleStatusUpdate(leadId, newStatus) {
   const statusMap = {
@@ -808,21 +865,27 @@ async function submitAdminPayment() {
   adminPaymentLoading.value = true
   adminPaymentError.value   = ''
   try {
-    const res = await authFetch(`${API_BASE}/api/catering/admin/leads/${adminPaymentOrder.value.id}/payment`, {
+    const o = adminPaymentOrder.value
+    const endpoint = o.type === 'Snacks'
+      ? `${API_BASE}/api/retail/admin/orders/${o.id}/pay`
+      : `${API_BASE}/api/catering/admin/leads/${o.id}/payment`
+
+    const res = await authFetch(endpoint, {
       method: 'POST',
       body: JSON.stringify(adminPaymentForm.value)
     })
     if (res && res.ok) {
       adminPaymentSuccess.value = true
-      const order = backendOrders.value.find(o => o.id === adminPaymentOrder.value.id)
-      if (order) {
-        order.paymentMade = true
-        order.amountPaid  = adminPaymentForm.value.amount_paid
+      // Update local state so UI reflects change immediately
+      const target = (o.type === 'Snacks' ? retailOrders : backendOrders).value.find(r => r.id === o.id)
+      if (target) {
+        target.paymentMade = true
+        target.amountPaid  = adminPaymentForm.value.amount_paid
       }
       setTimeout(() => { adminPaymentOrder.value = null }, 2000)
     } else {
-      const data = await res.json()
-      adminPaymentError.value = data.detail || 'Failed to log payment.'
+      const data = await res?.json()
+      adminPaymentError.value = data?.detail || 'Failed to log payment.'
     }
   } catch (e) {
     adminPaymentError.value = 'Could not connect to server.'

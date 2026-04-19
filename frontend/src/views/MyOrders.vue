@@ -287,6 +287,124 @@
         </div>
       </div>
 
+      <!-- Snacks Orders Tab -->
+      <div v-if="activeTab === 'snacks'">
+        <div v-if="retailLoading" class="flex justify-center py-16">
+          <svg class="w-7 h-7 animate-spin text-[#7a1c2e]" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"></path>
+          </svg>
+        </div>
+        <div v-else-if="!retailOrders.length" class="bg-white rounded-xl border border-[#e8ddd0] p-10 text-center shadow-sm">
+          <div class="w-12 h-12 rounded-full bg-[#f5f0e8] flex items-center justify-center mx-auto mb-3">
+            <svg class="w-6 h-6 text-[#ccc]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
+            </svg>
+          </div>
+          <p class="text-[#aaa] text-sm mb-3">No snacks orders yet.</p>
+          <RouterLink to="/snacks" class="text-sm text-[#7a1c2e] font-semibold hover:underline">
+            Browse Sweets & Savouries →
+          </RouterLink>
+        </div>
+        <div v-else class="space-y-4">
+          <div v-for="order in retailOrders" :key="order.order_id"
+            class="bg-white rounded-xl border border-[#e8ddd0] shadow-sm overflow-hidden hover:shadow-md transition-shadow">
+            <!-- Status bar — 'Order Placed' shows as Pending -->
+            <div class="px-5 py-3 border-b flex items-center justify-between" :class="{
+              'bg-amber-50 border-amber-200':     order.status === 'Order Placed',
+              'bg-blue-50 border-blue-200':       order.status === 'In Preparation',
+              'bg-purple-50 border-purple-200':   order.status === 'Out for Delivery',
+              'bg-emerald-50 border-emerald-200': order.status === 'Delivered',
+              'bg-red-50 border-red-200':         order.status === 'Cancelled',
+            }">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full" :class="{
+                  'bg-amber-100 text-amber-700':     order.status === 'Order Placed',
+                  'bg-blue-100 text-blue-700':       order.status === 'In Preparation',
+                  'bg-purple-100 text-purple-700':   order.status === 'Out for Delivery',
+                  'bg-emerald-100 text-emerald-700': order.status === 'Delivered',
+                  'bg-red-100 text-red-700':         order.status === 'Cancelled',
+                }">
+                  {{ order.status === 'Order Placed' ? 'Pending' : order.status }}
+                </span>
+                <span class="text-xs text-[#aaa]">Order #{{ order.order_id }}</span>
+              </div>
+              <RouterLink :to="`/retail/my-orders/${order.order_id}`"
+                class="text-xs text-[#7a1c2e] font-medium hover:underline">
+                View Receipt →
+              </RouterLink>
+            </div>
+            <!-- Order body -->
+            <div class="p-5">
+              <div class="flex items-start justify-between mb-2">
+                <div>
+                  <p class="text-sm text-[#555] font-medium">
+                    {{ Array.isArray(order.items_summary) ? order.items_summary.join(', ') : order.items_summary }}
+                  </p>
+                  <p class="text-xs text-[#aaa] mt-1 flex items-center gap-1">
+                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                    </svg>
+                    Ordered {{ order.created_at?.split(' ')[0] }}
+                    <span v-if="order.delivery_date"> · Expected {{ order.delivery_date }}</span>
+                  </p>
+                </div>
+                <p class="font-bold text-[#7a1c2e] text-lg" style="font-family: 'Georgia', serif;">
+                  ₹{{ order.total_cost?.toLocaleString('en-IN') }}
+                </p>
+              </div>
+              <p class="text-xs text-[#777] mb-3 flex items-start gap-1">
+                <svg class="w-3 h-3 mt-0.5 shrink-0 text-[#7a1c2e]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                </svg>
+                {{ order.delivery_address }}
+              </p>
+              <div class="flex items-center justify-between">
+                <span class="text-xs px-2.5 py-1 rounded-full font-medium"
+                  :class="order.payment_made ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'">
+                  {{ order.payment_made ? 'Paid' : 'Payment Pending' }}
+                </span>
+                <button v-if="isRetailCancellable(order)" @click="promptRetailCancel(order)"
+                  class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-red-500 border border-red-200 rounded-lg hover:bg-red-50 transition-colors">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                  Cancel
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Retail Cancel Modal -->
+      <div v-if="retailOrderToCancel" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center px-4">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 text-center">
+          <div class="w-12 h-12 rounded-full bg-red-100 flex items-center justify-center mx-auto mb-4">
+            <svg class="w-6 h-6 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+            </svg>
+          </div>
+          <h3 class="text-lg font-bold text-[#1a1a1a] mb-1" style="font-family: 'Georgia', serif;">Cancel Order?</h3>
+          <p class="text-sm text-[#888] mb-2">This action cannot be undone.</p>
+          <p v-if="retailCancelError" class="text-xs text-red-500 mb-3">{{ retailCancelError }}</p>
+          <div class="flex gap-3">
+            <button @click="confirmRetailCancel" :disabled="retailCancelling"
+              class="flex-1 py-2.5 bg-red-500 text-white font-semibold rounded-lg text-sm hover:bg-red-600 transition-colors disabled:opacity-60">
+              {{ retailCancelling ? 'Cancelling...' : 'Yes, Cancel' }}
+            </button>
+            <button @click="retailOrderToCancel = null"
+              class="flex-1 py-2.5 border border-[#ddd] text-[#555] rounded-lg text-sm hover:bg-[#f9f5f0]">
+              Keep Order
+            </button>
+          </div>
+        </div>
+      </div>
+
       <!-- Complete Order Modal -->
       <div v-if="selectedDraft" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center px-4">
         <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6">
@@ -510,10 +628,12 @@
 import { ref, computed, onMounted, reactive } from 'vue'
 import { useAuth } from '../composables/useAuth'
 import { useOrders } from '../composables/useOrders'
+import { useRoute } from 'vue-router'
 import menuData from '../data/data.json'
 
 const API_BASE = 'http://127.0.0.1:8000'
 
+const route = useRoute()
 const { currentUser, authFetch } = useAuth()
 const { updateOrderStatus } = useOrders()
 
@@ -535,7 +655,7 @@ const allMenuItems = (() => {
 })()
 
 // ── State ──
-const activeTab     = ref('estimates')
+const activeTab     = ref(route.query.tab === 'snacks' ? 'snacks' : 'estimates')
 const selectedDraft = ref(null)
 const orderToCancel = ref(null)
 const viewingOrderDay = ref(null) // { order, day, idx }
@@ -586,6 +706,11 @@ async function submitPayment() {
 }
 const backendOrders = ref([])
 const loading       = ref(false)
+const retailOrders  = ref([])
+const retailLoading = ref(false)
+const retailOrderToCancel = ref(null)
+const retailCancelling    = ref(false)
+const retailCancelError   = ref('')
 // ── Change password state ──
 const showChangePassword = ref(false)
 const passwordForm = reactive({ current: '', newPass: '', confirm: '' })
@@ -636,6 +761,9 @@ async function handleChangePassword() {
 // ── Fetch orders from backend ──
 onMounted(async () => {
   loading.value = true
+  retailLoading.value = true
+
+  // Fetch catering orders
   try {
     const res = await authFetch(`${API_BASE}/api/catering/my-orders`)
     const data = await res.json()
@@ -674,6 +802,17 @@ if (s === 'new lead' || s === 'new_lead') return o.payment_made ? 'confirmed' : 
   } finally {
     loading.value = false
   }
+
+  // Fetch retail/snacks orders
+  try {
+    const res = await authFetch(`${API_BASE}/api/retail/my-orders`)
+    const data = await res.json()
+    retailOrders.value = Array.isArray(data) ? data : []
+  } catch (e) {
+    console.warn('Could not load retail orders', e)
+  } finally {
+    retailLoading.value = false
+  }
 })
 
 // ── Use backend orders if available, else fall back to localStorage ──
@@ -691,8 +830,9 @@ const myEstimates = computed(() => myOrders.value.filter(o => o.type === 'Cateri
 const myHistory   = computed(() => myOrders.value.filter(o => o.type === 'Snack' || o.status === 'completed'))
 
 const tabs = computed(() => [
-  { key: 'estimates', label: 'Saved Estimates', count: myEstimates.value.length },
-  { key: 'history',   label: 'Order History',   count: myHistory.value.length   },
+  { key: 'estimates', label: 'Catering Estimates', count: myEstimates.value.length },
+  { key: 'history',   label: 'Order History',      count: myHistory.value.length   },
+  { key: 'snacks',    label: 'Snacks Orders',       count: retailOrders.value.length },
 ])
 
 // ── helpers ──────────────────────────────────────────────
@@ -753,6 +893,38 @@ function daysUntilEvent(startDate) {
   const eventDate = new Date(startDate)
   eventDate.setHours(0, 0, 0, 0)
   return Math.ceil((eventDate - today) / (1000 * 60 * 60 * 24))
+}
+
+// ── Retail order cancel helpers ───────────────────────────
+function isRetailCancellable(order) {
+  return order.status === 'Order Placed' && !order.payment_made
+}
+
+function promptRetailCancel(order) {
+  retailOrderToCancel.value = order
+  retailCancelError.value = ''
+}
+
+async function confirmRetailCancel() {
+  if (!retailOrderToCancel.value) return
+  retailCancelling.value = true
+  retailCancelError.value = ''
+  try {
+    const res = await authFetch(
+      `${API_BASE}/api/retail/my-orders/${retailOrderToCancel.value.order_id}/cancel`,
+      { method: 'PATCH' }
+    )
+    if (!res || !res.ok) {
+      const err = await res?.json()
+      throw new Error(err?.detail || 'Cancellation failed.')
+    }
+    retailOrders.value = retailOrders.value.filter(o => o.order_id !== retailOrderToCancel.value.order_id)
+    retailOrderToCancel.value = null
+  } catch (e) {
+    retailCancelError.value = e.message
+  } finally {
+    retailCancelling.value = false
+  }
 }
 
 function promptCancel(order) { orderToCancel.value = order }

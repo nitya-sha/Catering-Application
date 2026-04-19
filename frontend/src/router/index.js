@@ -42,8 +42,7 @@ const routes = [
   },
   {
     path: '/retail/my-orders',
-    component: () => import('../views/RetailMyOrders.vue'),
-    beforeEnter: requireAuth,
+    redirect: '/my-orders?tab=snacks',
   },
   {
     path: '/retail/my-orders/:id',

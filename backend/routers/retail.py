@@ -16,6 +16,7 @@ from services.retail_service import (
     update_production_batch_status
 )
 from services.retail_service import get_user_delivery_addresses
+from services.retail_service import log_retail_payment, get_all_retail_catalog_admin, log_retail_payment_admin
 
 # --- Pydantic Model for Batch Creation ---
 
@@ -40,6 +41,10 @@ class CheckoutRequest(BaseModel):
     payment_made: bool = False  # NEW: Defaults to False for Pay Later
     amount_paid: float = 0.0    # NEW: Defaults to 0.0
 
+
+class RetailPaymentRequest(BaseModel):
+    amount_paid: float
+    payment_type: str = "Gateway Payment"
 
 class RetailItemCreate(BaseModel):
     category: str
@@ -173,6 +178,47 @@ def cancel_retail_order(order_id: int, current_user: dict = Depends(verify_token
         )
         
     return result
+
+
+@router.post("/my-orders/{order_id}/pay")
+def pay_retail_order(order_id: int, request: RetailPaymentRequest, current_user: dict = Depends(verify_token)):
+    """
+    Logs a payment for a retail order. Used for testing until a real payment
+    gateway is integrated.
+    """
+    result = log_retail_payment(
+        phone_number=current_user["phone_number"],
+        order_id=order_id,
+        amount_paid=request.amount_paid,
+        payment_type=request.payment_type
+    )
+    if result["status"] == "error":
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=result["message"])
+    return result
+
+
+@router.post("/admin/orders/{order_id}/pay", dependencies=[Depends(require_admin)])
+def admin_log_retail_payment(order_id: int, request: RetailPaymentRequest):
+    """Admin endpoint to log a payment for any retail order (e.g. cash on delivery)."""
+    result = log_retail_payment_admin(
+        order_id=order_id,
+        amount_paid=request.amount_paid,
+        payment_type=request.payment_type,
+    )
+    if result["status"] == "not_found":
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=result["message"])
+    if result["status"] == "error":
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=result["message"])
+    return result
+
+
+@router.get("/admin/catalog", dependencies=[Depends(require_admin)])
+def fetch_admin_catalog():
+    """Returns ALL retail catalog items (incl. unavailable) for admin management."""
+    result = get_all_retail_catalog_admin()
+    if result["status"] == "error":
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=result["message"])
+    return result["data"]
 
 
 @router.post("/admin/catalog", dependencies=[Depends(require_admin)])

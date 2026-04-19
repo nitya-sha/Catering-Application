@@ -513,17 +513,18 @@ def get_all_retail_orders_admin(
     cur = conn.cursor()
     
     try:
-        # Base query joining Orders, Users, and Payments
+        # Base query joining Orders, Users, Payments, and item names
         query = """
-            SELECT 
-                o.id as order_id, 
-                o.created_at, 
-                o.delivery_date, 
-                o.total_cost, 
+            SELECT
+                o.id as order_id,
+                o.created_at,
+                o.delivery_date,
+                o.total_cost,
                 o.status,
                 u.name as customer_name,
                 u.phone_number,
-                COALESCE(p.total_paid, 0) as amount_paid
+                COALESCE(p.total_paid, 0) as amount_paid,
+                GROUP_CONCAT(c.item_name || ' (' || CAST(CAST(i.quantity AS INTEGER) AS TEXT) || 'x)', ', ') as items_summary
             FROM RETAIL_ORDERS o
             JOIN USERS u ON o.user_id = u.id
             LEFT JOIN (
@@ -532,26 +533,28 @@ def get_all_retail_orders_admin(
                 WHERE order_type = 'Retail'
                 GROUP BY reference_order_id
             ) p ON o.id = p.reference_order_id
+            LEFT JOIN RETAIL_ORDER_ITEMS i ON i.retail_order_id = o.id
+            LEFT JOIN RETAIL_PRODUCTS_CATALOG c ON c.id = i.catalog_item_id
             WHERE 1=1
         """
         params = []
-        
+
         # Dynamically append filters if they exist
         if start_date:
             query += " AND o.created_at >= ?"
             params.append(f"{start_date} 00:00:00")
-            
+
         if end_date:
             query += " AND o.created_at <= ?"
             params.append(f"{end_date} 23:59:59")
-            
+
         if status_filter:
             query += " AND o.status = ?"
             params.append(status_filter)
-            
-        # Newest orders at the top!
-        query += " ORDER BY o.created_at DESC"
-        
+
+        # Group by order and sort newest first
+        query += " GROUP BY o.id ORDER BY o.created_at DESC"
+
         cur.execute(query, params)
         orders = cur.fetchall()
 
@@ -566,7 +569,8 @@ def get_all_retail_orders_admin(
                 "total_cost": float(row["total_cost"]),
                 "amount_paid": float(row["amount_paid"]),
                 "payment_made": float(row["amount_paid"]) > 0,
-                "status": row["status"]
+                "status": row["status"],
+                "items_summary": row["items_summary"] or "—"
             })
 
         return {
@@ -813,5 +817,93 @@ def get_user_delivery_addresses(phone_number: str) -> dict:
         
     except Exception as e:
         return {"status": "error", "message": f"Could not fetch addresses: {str(e)}"}
+    finally:
+        conn.close()
+
+
+def get_all_retail_catalog_admin() -> dict:
+    """
+    Returns ALL catalog items (including unavailable) for admin management.
+    """
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("""
+            SELECT id, category, sku_code, item_name, description, price, unit_measure, is_available
+            FROM RETAIL_PRODUCTS_CATALOG
+            ORDER BY category, item_name
+        """)
+        rows = cur.fetchall()
+        items = [{
+            "id":           row["id"],
+            "category":     row["category"],
+            "sku_code":     row["sku_code"],
+            "item_name":    row["item_name"],
+            "description":  row["description"] or "",
+            "price":        float(row["price"]),
+            "unit_measure": row["unit_measure"],
+            "is_available": bool(row["is_available"]),
+        } for row in rows]
+        return {"status": "success", "data": items}
+    except Exception as e:
+        return {"status": "error", "message": f"Could not fetch catalog: {str(e)}"}
+    finally:
+        conn.close()
+
+
+def log_retail_payment(phone_number: str, order_id: int, amount_paid: float, payment_type: str = "Gateway Payment") -> dict:
+    """
+    Logs a payment entry for a retail order.
+    Used for testing/manual payments until a real gateway is connected.
+    """
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("SELECT id FROM USERS WHERE phone_number = ?", (phone_number,))
+        user = cur.fetchone()
+        if not user:
+            return {"status": "error", "message": "User not found."}
+        user_id = user["id"]
+
+        cur.execute("SELECT id, total_cost FROM RETAIL_ORDERS WHERE id = ? AND user_id = ?", (order_id, user_id))
+        order = cur.fetchone()
+        if not order:
+            return {"status": "error", "message": "Order not found or access denied."}
+
+        now_ist = datetime.now(IST)
+        cur.execute("""
+            INSERT INTO PAYMENTS (order_type, reference_order_id, amount_paid, payment_type, payment_date)
+            VALUES ('Retail', ?, ?, ?, ?)
+        """, (order_id, amount_paid, payment_type, now_ist.strftime("%Y-%m-%d %H:%M:%S")))
+
+        conn.commit()
+        return {"status": "success", "message": "Payment logged successfully.", "amount_paid": amount_paid}
+    except Exception as e:
+        conn.rollback()
+        return {"status": "error", "message": f"Could not log payment: {str(e)}"}
+    finally:
+        conn.close()
+
+
+def log_retail_payment_admin(order_id: int, amount_paid: float, payment_type: str = "Cash") -> dict:
+    """Admin-only: logs a payment for any retail order without ownership check."""
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("SELECT id FROM RETAIL_ORDERS WHERE id = ?", (order_id,))
+        if not cur.fetchone():
+            return {"status": "not_found", "message": "Retail order not found."}
+
+        now_ist = datetime.now(IST)
+        cur.execute("""
+            INSERT INTO PAYMENTS (order_type, reference_order_id, amount_paid, payment_type, payment_date)
+            VALUES ('Retail', ?, ?, ?, ?)
+        """, (order_id, amount_paid, payment_type, now_ist.strftime("%Y-%m-%d %H:%M:%S")))
+
+        conn.commit()
+        return {"status": "success", "message": "Payment logged.", "amount_paid": amount_paid}
+    except Exception as e:
+        conn.rollback()
+        return {"status": "error", "message": f"Could not log payment: {str(e)}"}
     finally:
         conn.close()

@@ -3,7 +3,7 @@
         <div class="max-w-2xl mx-auto px-6 py-8">
 
             <!-- Back -->
-            <button @click="router.push('/retail/my-orders')"
+            <button @click="router.push('/my-orders?tab=snacks')"
                 class="flex items-center gap-1.5 text-sm text-[#555] hover:text-[#7a1c2e] transition-colors mb-6">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -25,94 +25,109 @@
                 <p class="text-[#aaa] text-sm">Order not found.</p>
             </div>
 
-            <!-- Digital Receipt -->
-            <div v-else class="bg-white rounded-2xl border border-[#e8ddd0] shadow-sm overflow-hidden">
+            <!-- Receipt card -->
+            <div v-else class="bg-white rounded-xl border border-[#e8ddd0] shadow-sm overflow-hidden">
 
-                <!-- Receipt header -->
-                <div class="bg-[#7a1c2e] text-white px-6 py-6 text-center relative overflow-hidden">
-                    <div class="absolute inset-0 opacity-10"
-                        style="background-image: repeating-linear-gradient(45deg, #fff 0, #fff 1px, transparent 0, transparent 50%); background-size: 12px 12px;">
+                <!-- Status bar — mirrors catering card header -->
+                <div :class="{
+                    'bg-amber-50 border-amber-200':     statusLabel === 'Pending',
+                    'bg-blue-50 border-blue-200':       statusLabel === 'In Preparation',
+                    'bg-purple-50 border-purple-200':   statusLabel === 'Out for Delivery',
+                    'bg-emerald-50 border-emerald-200': statusLabel === 'Delivered',
+                    'bg-red-50 border-red-200':         statusLabel === 'Cancelled',
+                }" class="border-b px-6 py-3 flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <span :class="{
+                            'bg-amber-100 text-amber-700':     statusLabel === 'Pending',
+                            'bg-blue-100 text-blue-700':       statusLabel === 'In Preparation',
+                            'bg-purple-100 text-purple-700':   statusLabel === 'Out for Delivery',
+                            'bg-emerald-100 text-emerald-700': statusLabel === 'Delivered',
+                            'bg-red-100 text-red-700':         statusLabel === 'Cancelled',
+                        }" class="px-2.5 py-0.5 rounded-full text-xs font-semibold">
+                            {{ statusLabel }}
+                        </span>
+                        <span class="text-xs text-[#aaa]">Order #{{ order.order_id }}</span>
                     </div>
-                    <div class="relative z-10">
-                        <p class="text-xs text-[#e8b86d] font-bold uppercase tracking-widest mb-1">Sri Caterers</p>
-                        <h1 class="text-2xl font-bold" style="font-family: 'Georgia', serif;">Order Receipt</h1>
-                        <p class="text-white/70 text-sm mt-1">#{{ order.id }}</p>
-                    </div>
+                    <p class="font-bold text-[#7a1c2e] text-lg" style="font-family: 'Georgia', serif;">
+                        ₹{{ order.total_cost?.toLocaleString('en-IN') }}
+                    </p>
                 </div>
 
                 <div class="p-6 space-y-5">
 
-                    <!-- Status + dates -->
-                    <div class="flex items-center justify-between">
-                        <span class="text-xs font-semibold px-3 py-1 rounded-full capitalize" :class="{
-                            'bg-amber-100 text-amber-700': order.status === 'Pending',
-                            'bg-blue-100 text-blue-700': order.status === 'In Preparation',
-                            'bg-purple-100 text-purple-700': order.status === 'Out for Delivery',
-                            'bg-emerald-100 text-emerald-700': order.status === 'Delivered',
-                            'bg-red-100 text-red-700': order.status === 'Cancelled',
-                        }">
-                            {{ order.status }}
+                    <!-- Dates -->
+                    <div class="flex items-center gap-4 text-xs text-[#777]">
+                        <span class="flex items-center gap-1">
+                            <svg class="w-3.5 h-3.5 text-[#7a1c2e]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                            </svg>
+                            Ordered: {{ orderDate }}
                         </span>
-                        <div class="text-right text-xs text-[#aaa]">
-                            <p>Ordered: {{ order.created_at?.split('T')[0] || order.order_date }}</p>
-                            <p v-if="order.expected_delivery_date">Delivery: {{ order.expected_delivery_date }}</p>
-                        </div>
+                        <span v-if="order.delivery_date" class="flex items-center gap-1">
+                            <svg class="w-3.5 h-3.5 text-[#7a1c2e]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4" />
+                            </svg>
+                            Expected delivery: {{ order.delivery_date }}
+                        </span>
                     </div>
 
                     <!-- Delivery address -->
                     <div class="bg-[#f9f5f0] rounded-xl p-4">
-                        <p class="text-xs font-semibold text-[#7a1c2e] uppercase tracking-wide mb-1">Delivery Address
-                        </p>
+                        <p class="text-xs font-semibold text-[#7a1c2e] uppercase tracking-wide mb-1.5">Delivery Address</p>
                         <p class="text-sm text-[#555]">{{ order.delivery_address }}</p>
                     </div>
 
                     <!-- Items breakdown -->
                     <div>
                         <p class="text-xs font-semibold text-[#999] uppercase tracking-wide mb-3">Items Ordered</p>
-                        <div class="space-y-2">
-                            <div v-for="item in order.items" :key="item.catalog_item_id"
-                                class="flex items-center justify-between py-2.5 border-b border-[#f0e8de] last:border-0">
+                        <div class="rounded-xl border border-[#e8ddd0] overflow-hidden">
+                            <div v-for="(item, idx) in order.items" :key="item.sku_code"
+                                class="flex items-center justify-between px-4 py-3 text-sm"
+                                :class="idx < order.items.length - 1 ? 'border-b border-[#f0e8de]' : ''">
                                 <div>
-                                    <p class="text-sm font-medium text-[#333]">{{ item.item_name }}</p>
-                                    <p class="text-xs text-[#aaa]">
-                                        ₹{{ item.price_at_purchase?.toLocaleString('en-IN') }} × {{ item.quantity }} {{
-                                        item.unit_measure }}
+                                    <p class="font-medium text-[#333]">{{ item.item_name }}</p>
+                                    <p class="text-xs text-[#aaa] mt-0.5">
+                                        ₹{{ item.price_at_order?.toLocaleString('en-IN') }} × {{ item.quantity }} {{ item.unit_measure }}
                                     </p>
                                 </div>
-                                <p class="text-sm font-bold text-[#333]">
-                                    ₹{{ (item.price_at_purchase * item.quantity).toLocaleString('en-IN') }}
+                                <p class="font-bold text-[#333]">
+                                    ₹{{ item.line_total?.toLocaleString('en-IN') }}
                                 </p>
                             </div>
                         </div>
                     </div>
 
-                    <!-- Payment summary -->
-                    <div class="bg-[#f9f5f0] rounded-xl p-4 space-y-2">
-                        <p class="text-xs font-semibold text-[#999] uppercase tracking-wide mb-1">Payment</p>
-                        <div class="flex justify-between text-sm text-[#666]">
-                            <span>Subtotal</span>
-                            <span>₹{{ order.total_amount?.toLocaleString('en-IN') }}</span>
+                    <!-- Payment summary — 3-box grid matching catering style -->
+                    <div class="grid grid-cols-3 gap-2">
+                        <div class="bg-[#f9f5f0] rounded-lg p-3 text-center">
+                            <p class="text-xs text-[#999] mb-0.5">Total</p>
+                            <p class="font-bold text-sm text-[#1a1a1a]">₹{{ order.total_cost?.toLocaleString('en-IN') }}</p>
                         </div>
-                        <div class="flex justify-between text-sm text-[#666]">
-                            <span>Amount Paid</span>
-                            <span :class="order.amount_paid > 0 ? 'text-[#2d5a27] font-semibold' : 'text-[#aaa]'">
+                        <div class="bg-emerald-50 border border-emerald-200 rounded-lg p-3 text-center">
+                            <p class="text-xs text-emerald-600 mb-0.5">Amount Paid</p>
+                            <p class="font-bold text-sm text-emerald-700">
                                 ₹{{ (order.amount_paid || 0).toLocaleString('en-IN') }}
-                            </span>
+                            </p>
                         </div>
-                        <div class="border-t border-[#e8ddd0] pt-2 flex justify-between font-bold text-[#1a1a1a]">
-                            <span>Balance Due</span>
-                            <span class="text-[#7a1c2e]">
-                                ₹{{ Math.max(0, (order.total_amount || 0) - (order.amount_paid ||
-                                0)).toLocaleString('en-IN') }}
-                            </span>
+                        <div class="bg-amber-50 border border-amber-200 rounded-lg p-3 text-center">
+                            <p class="text-xs text-amber-600 mb-0.5">Balance Due</p>
+                            <p class="font-bold text-sm text-amber-700">
+                                ₹{{ Math.max(0, (order.total_cost || 0) - (order.amount_paid || 0)).toLocaleString('en-IN') }}
+                            </p>
                         </div>
-                        <div class="pt-1">
-                            <span class="text-xs px-2.5 py-1 rounded-full font-medium" :class="order.payment_status === 'Paid'
-                                ? 'bg-emerald-100 text-emerald-700'
-                                : 'bg-amber-100 text-amber-700'">
-                                {{ order.payment_status || 'Payment Pending' }}
-                            </span>
-                        </div>
+                    </div>
+
+                    <!-- Payment status badge -->
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs px-2.5 py-1 rounded-full font-medium"
+                            :class="order.payment_made ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'">
+                            {{ order.payment_made ? 'Paid' : 'Payment Pending' }}
+                        </span>
+                        <!-- Payment is confirmed by admin only -->
+                        <span v-if="!order.payment_made && statusLabel !== 'Cancelled'"
+                            class="text-xs text-[#999] italic">Payment collected on delivery</span>
                     </div>
 
                     <!-- Contact note -->
@@ -123,11 +138,12 @@
                 </div>
             </div>
         </div>
+
     </div>
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuth } from '../composables/useAuth'
 
@@ -142,7 +158,20 @@ if (!isLoggedIn()) {
 }
 
 const loading = ref(true)
-const order = ref(null)
+const order   = ref(null)
+
+// ── Derived status label (maps DB value to UI label) ──────
+const statusLabel = computed(() => {
+    const s = order.value?.status || ''
+    if (s === 'Order Placed') return 'Pending'
+    return s
+})
+
+// ── Formatted order date (backend uses space not T) ────────
+const orderDate = computed(() =>
+    order.value?.created_at?.split(' ')[0] || order.value?.created_at?.split('T')[0] || '—'
+)
+
 
 onMounted(async () => {
     try {
