@@ -1,5 +1,5 @@
 <template>
-  <nav class="bg-white border-b border-[#e8ddd0] sticky top-0 z-50 shadow-sm">
+  <nav class="bg-[#f0e8de] border-b border-[#e0d4c4] sticky top-0 z-50 shadow-sm">
     <div class="max-w-7xl mx-auto px-6">
       <div class="flex items-center justify-between h-16">
 
@@ -13,7 +13,7 @@
             <p class="text-[#7a1c2e] font-bold text-base tracking-tight" style="font-family: 'Georgia', serif;">
               Sri Caterers
             </p>
-            <p class="text-[#aaa] text-[10px] uppercase tracking-widest font-medium">Catering That Cares</p>
+            <p class="text-[#666] text-[10px] uppercase tracking-widest font-medium">Catering That Cares</p>
           </div>
         </RouterLink>
 
@@ -59,7 +59,7 @@
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
               d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
           </svg>
-          <span class="font-medium">+91 98765 43210</span>
+          <span class="font-medium">+91 97898 99971</span>
         </div>
 
         <!-- Mobile menu button -->

@@ -142,40 +142,37 @@
               </div>
 
               <!-- ── DAY-WISE BREAKDOWN ── -->
-              <div v-if="order.days && order.days.length > 0" class="mb-4">
-                <p class="text-xs font-semibold uppercase tracking-wider text-[#bbb] mb-2">Day-wise Plan</p>
-                <div class="space-y-2">
-                  <div v-for="(day, idx) in order.days" :key="idx"
-                    class="rounded-xl border border-[#ede5da] overflow-hidden">
-                    <!-- Day header -->
-                    <div class="bg-[#f9f5f0] px-3 py-2 flex items-center justify-between">
-                      <div class="flex items-center gap-2">
-                        <span class="w-5 h-5 rounded-full bg-[#7a1c2e] text-white text-[10px] font-bold flex items-center justify-center flex-shrink-0">
-                          {{ idx + 1 }}
-                        </span>
-                        <span class="font-semibold text-sm text-[#1a1a1a]">{{ day.name || 'Day ' + (idx + 1) }}</span>
-                      </div>
-                      <!-- Per-day guest count -->
-                      <span class="flex items-center gap-1 text-xs font-medium text-[#7a1c2e] bg-[#7a1c2e]/8 px-2 py-0.5 rounded-full">
-                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                            d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
-                        </svg>
-                        {{ day.guests || 0 }} guests
-                      </span>
-                    </div>
-                    <!-- Meals -->
-                    <div class="px-3 py-2.5 bg-white flex flex-wrap gap-1.5">
-                      <template v-for="(mealItems, mealName) in dayMeals(day)" :key="mealName">
-                        <span class="px-2 py-1 bg-[#faf7f3] border border-[#e8ddd0] text-[#555] text-xs rounded-lg">
-                          <span class="font-semibold text-[#7a1c2e]">{{ mealName }}:</span> {{ mealItems }}
-                        </span>
-                      </template>
-                      <span v-if="!hasMeals(day)" class="text-xs text-[#ccc] italic py-1">No meals selected</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
+<div v-if="order.days && order.days.length > 0" class="mb-4">
+  <p class="text-xs font-semibold uppercase tracking-wider text-[#bbb] mb-2">Day-wise Plan</p>
+  <div class="space-y-2">
+    <div v-for="(day, idx) in order.days" :key="idx"
+      class="rounded-xl border border-[#ede5da] overflow-hidden">
+      <!-- Day header -->
+      <div class="bg-[#f9f5f0] px-3 py-2 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="w-5 h-5 rounded-full bg-[#7a1c2e] text-white text-[10px] font-bold flex items-center justify-center flex-shrink-0">
+            {{ idx + 1 }}
+          </span>
+          <span class="font-semibold text-sm text-[#1a1a1a]">{{ day.name || 'Day ' + (idx + 1) }}</span>
+        </div>
+        <button @click="viewingOrderDay = { order, day, idx }"
+          class="flex items-center gap-1 text-xs font-medium text-[#7a1c2e] hover:underline">
+          View Details →
+        </button>
+      </div>
+      <!-- Minimal meal names only -->
+      <div class="px-3 py-2 bg-white flex flex-wrap gap-1.5">
+        <template v-for="meal in ['Breakfast', 'Lunch', 'Evening Tiffin', 'Dinner']" :key="meal">
+          <span v-if="day.selectedItems?.[meal]?.length > 0"
+            class="px-2 py-0.5 bg-[#7a1c2e]/8 text-[#7a1c2e] text-xs rounded-full font-medium">
+            {{ meal }}
+          </span>
+        </template>
+        <span v-if="!hasMeals(day)" class="text-xs text-[#ccc] italic py-1">No meals selected</span>
+      </div>
+    </div>
+  </div>
+</div>
 
               <!-- Fallback tags for old orders without day data -->
               <div v-else class="flex flex-wrap gap-2 mb-4">
@@ -193,65 +190,74 @@
                   <p class="font-bold text-sm text-[#1a1a1a]">₹{{ order.amount.toLocaleString('en-IN') }}</p>
                 </div>
                 <div class="bg-emerald-50 border border-emerald-200 rounded-lg p-3 text-center">
-                  <p class="text-xs text-emerald-600 mb-0.5">Advance Paid</p>
-                  <p class="font-bold text-sm text-emerald-700">
-                    ₹{{ Math.round(order.amount * 0.2).toLocaleString('en-IN') }}
-                  </p>
-                </div>
-                <div class="bg-amber-50 border border-amber-200 rounded-lg p-3 text-center">
-                  <p class="text-xs text-amber-600 mb-0.5">Remaining</p>
-                  <p class="font-bold text-sm text-amber-700">
-                    ₹{{ (order.status === 'completed' ? 0 : Math.round(order.amount * 0.8)).toLocaleString('en-IN') }}
-                  </p>
-                </div>
+  <p class="text-xs text-emerald-600 mb-0.5">Advance Paid</p>
+  <p class="font-bold text-sm text-emerald-700">
+    ₹{{ order.paymentMade ? (order.amountPaid || Math.round(order.amount * 0.2)).toLocaleString('en-IN') : '0' }}
+  </p>
+</div>
+<div class="bg-amber-50 border border-amber-200 rounded-lg p-3 text-center">
+  <p class="text-xs text-amber-600 mb-0.5">Remaining</p>
+  <p class="font-bold text-sm text-amber-700">
+    ₹{{ order.status === 'completed' ? '0' : order.paymentMade ? (order.amount - (order.amountPaid || Math.round(order.amount * 0.2))).toLocaleString('en-IN') : order.amount.toLocaleString('en-IN') }}
+  </p>
+</div>
               </div>
-
-              <!-- ── CALL ADMIN BANNER (confirmed orders) ── -->
-              <div v-if="order.status === 'confirmed'"
-                class="bg-blue-50 border border-blue-200 rounded-lg px-4 py-3 flex items-center justify-between mb-1">
-                <div>
-                  <p class="text-blue-800 text-xs font-semibold">Want to change your menu?</p>
-                  <p class="text-blue-600 text-xs mt-0.5">Your order is confirmed. Please call us to make changes.</p>
-                </div>
-                <a href="tel:+919876543210"
-                  class="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 text-white text-xs font-semibold rounded-lg hover:bg-blue-700 transition-colors flex-shrink-0 ml-3">
-                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                      d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
-                  </svg>
-                  Call Admin
-                </a>
-              </div>
-            </div>
+</div>
+                <div v-if="order.status === 'confirmed'"
+  class="bg-blue-50 border border-blue-200 rounded-lg px-4 py-3 flex items-center justify-between mb-1">
+  <div>
+    <p class="text-blue-800 text-xs font-semibold">Need help with your order?</p>
+    <p class="text-blue-600 text-xs mt-0.5">Want to change your menu or pay via Cash / UPI? Call us directly.</p>
+    
+  </div>
+  <a href="tel:+919789899971"
+    class="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 text-white text-xs font-semibold rounded-lg hover:bg-blue-700 transition-colors flex-shrink-0 ml-3">
+    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+        d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
+    </svg>
+    Call Admin
+  </a>
+</div>
 
             <!-- Card Footer actions -->
-            <div class="border-t border-[#f0e8de] px-5 py-3 flex items-center justify-between bg-[#fdfaf7]">
-              <!-- Edit Menu — for pending AND draft -->
-              <RouterLink v-if="order.status === 'pending' || order.status === 'draft'"
-                :to="`/estimate?edit=${order.id}`"
-                class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#7a1c2e]
-                       border border-[#7a1c2e]/30 rounded-lg hover:bg-[#7a1c2e]/5 transition-colors">
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                    d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                </svg>
-                Edit Menu
-              </RouterLink>
-              <div v-else></div>
-
-              <!-- Cancel — only for draft and pending -->
-              <button v-if="order.status === 'draft' || order.status === 'pending'"
-                @click="promptCancel(order)"
-                class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-red-500
-                       border border-red-200 rounded-lg hover:bg-red-50 transition-colors">
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-                </svg>
-                Cancel Order
-              </button>
-            </div>
-
-          </div>
+<div class="border-t border-[#f0e8de] px-5 py-3 flex items-center justify-between bg-[#fdfaf7]">
+  <div class="flex items-center gap-2">
+    <!-- Edit Menu — for pending AND draft -->
+    <RouterLink v-if="order.status === 'pending' || order.status === 'draft' || (order.status === 'confirmed' && daysUntilEvent(order.startDate) > 20)"
+  :to="`/estimate?edit=${order.id}`"
+      class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#7a1c2e]
+             border border-[#7a1c2e]/30 rounded-lg hover:bg-[#7a1c2e]/5 transition-colors">
+      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+          d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+      </svg>
+      Edit Menu
+    </RouterLink>
+    <!-- Pay Now — for pending orders where payment not made AND has order_id -->
+<button v-if="order.status === 'pending' && !order.paymentMade && order.orderId"
+  @click="openPayment(order)"
+  class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-emerald-600
+         border border-emerald-300 rounded-lg hover:bg-emerald-50 transition-colors">
+  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+      d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
+  </svg>
+  Pay Now
+</button>
+  </div>
+    <!-- Cancel — this is MISSING, add it back -->
+  <button v-if="(order.status === 'draft' || order.status === 'pending') && order.orderId"
+  @click="promptCancel(order)"
+    class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-red-500
+           border border-red-200 rounded-lg hover:bg-red-50 transition-colors">
+    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+    </svg>
+    Cancel Order
+  </button>
+</div>
+           </div>
         </div>
       </div>
 
@@ -399,6 +405,103 @@
         </div>
       </div>
     </div>
+    <!-- ── VIEW DAY DETAILS POPUP ── -->
+<div v-if="viewingOrderDay" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center px-4">
+  <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[80vh] overflow-y-auto">
+    <div class="flex items-center justify-between px-6 py-4 border-b border-[#f0e8de] sticky top-0 bg-white">
+      <div>
+        <h3 class="text-lg font-bold text-[#1a1a1a]" style="font-family: 'Georgia', serif;">
+          {{ viewingOrderDay.day.name || 'Day ' + (viewingOrderDay.idx + 1) }}
+        </h3>
+        <p class="text-xs text-[#999] mt-0.5">{{ viewingOrderDay.order.functionType }}</p>
+      </div>
+      <button @click="viewingOrderDay = null" class="w-8 h-8 flex items-center justify-center rounded-full hover:bg-[#f5f0e8]">
+        <svg class="w-5 h-5 text-[#777]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+    <div class="p-6 space-y-4">
+      <!-- Meal wise details -->
+      <div v-for="meal in ['Breakfast', 'Lunch', 'Evening Tiffin', 'Dinner']" :key="meal">
+        <div v-if="viewingOrderDay.day.selectedItems?.[meal]?.length > 0"
+          class="rounded-xl border border-[#e8ddd0] overflow-hidden">
+          <div class="bg-[#f9f5f0] px-4 py-2.5 flex items-center justify-between">
+            <span class="font-semibold text-sm text-[#7a1c2e]">{{ meal }}</span>
+            <div class="flex items-center gap-3 text-xs text-[#777]">
+              <span v-if="viewingOrderDay.day.mealDetails?.[meal]?.time">
+                🕐 {{ viewingOrderDay.day.mealDetails[meal].time }}
+              </span>
+              <span v-if="viewingOrderDay.day.mealDetails?.[meal]?.guests">
+                👥 {{ viewingOrderDay.day.mealDetails[meal].guests }} guests
+              </span>
+            </div>
+          </div>
+          <div class="px-4 py-3 bg-white space-y-1.5">
+            <p v-if="viewingOrderDay.day.mealDetails?.[meal]?.address"
+              class="text-xs text-[#777] flex items-center gap-1">
+              📍 {{ viewingOrderDay.day.mealDetails[meal].address }}
+            </p>
+            <p class="text-xs text-[#555]">
+              {{ viewingOrderDay.day.selectedItems[meal].join(', ') }}
+            </p>
+          </div>
+        </div>
+      </div>
+      <!-- Comments -->
+      <div v-if="viewingOrderDay.day.comments"
+        class="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
+        <p class="text-xs font-semibold text-amber-700 mb-1">📝 Special Instructions</p>
+        <p class="text-xs text-amber-600">{{ viewingOrderDay.day.comments }}</p>
+      </div>
+    </div>
+  </div>
+</div>
+<!-- ── PAYMENT POPUP ── -->
+<div v-if="paymentOrder" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center px-4">
+  <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6">
+    <div class="flex items-center justify-between mb-5">
+      <h3 class="text-lg font-bold text-[#1a1a1a]" style="font-family: 'Georgia', serif;">Pay Advance</h3>
+      <button @click="paymentOrder = null" class="w-8 h-8 flex items-center justify-center rounded-full hover:bg-[#f5f0e8]">
+        <svg class="w-5 h-5 text-[#777]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+    <div class="bg-[#f9f5f0] rounded-xl p-4 mb-4 space-y-2 text-sm">
+  <div class="flex flex-col gap-0.5">
+    <span class="text-[#777]">Function</span>
+    <span class="font-medium">{{ paymentOrder.functionType }}</span>
+  </div>
+      <div class="flex justify-between">
+        <span class="text-[#777]">Total Amount</span>
+        <span class="font-medium">₹{{ paymentOrder.amount.toLocaleString('en-IN') }}</span>
+      </div>
+    </div>
+    <div class="space-y-4">
+      <div>
+        <label class="block text-sm font-medium text-[#444] mb-1.5">Amount to Pay (₹)</label>
+        <input v-model.number="paymentForm.amount_paid" type="number" min="0"
+          class="w-full px-3 py-2.5 rounded-lg border border-[#ddd] bg-[#fafafa] text-sm
+                 focus:outline-none focus:border-[#7a1c2e]" />
+      </div>
+      <input type="hidden" v-model="paymentForm.payment_type" value="Gateway Payment" />
+      <p v-if="paymentError" class="text-red-500 text-xs">{{ paymentError }}</p>
+      <p v-if="paymentSuccess" class="text-green-600 text-xs">Payment successful! Order confirmed.</p>
+      <div class="flex gap-3">
+        <button @click="submitPayment" :disabled="paymentLoading"
+          class="flex-1 py-2.5 bg-gradient-to-r from-[#7a1c2e] to-[#a52840] text-white font-semibold
+                 rounded-lg text-sm hover:shadow-md transition-all disabled:opacity-60">
+          {{ paymentLoading ? 'Processing...' : 'Confirm Payment' }}
+        </button>
+        <button @click="paymentOrder = null"
+          class="px-4 py-2.5 border border-[#ddd] text-[#555] rounded-lg text-sm hover:bg-[#f9f5f0]">
+          Cancel
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
   </div>
 </template>
 
@@ -435,6 +538,52 @@ const allMenuItems = (() => {
 const activeTab     = ref('estimates')
 const selectedDraft = ref(null)
 const orderToCancel = ref(null)
+const viewingOrderDay = ref(null) // { order, day, idx }
+const paymentOrder  = ref(null)
+const paymentForm   = reactive({ amount_paid: 0, payment_type: 'Gateway Payment' })
+const paymentLoading = ref(false)
+const paymentError  = ref('')
+const paymentSuccess = ref(false)
+
+function openPayment(order) {
+  paymentOrder.value  = order
+  paymentForm.amount_paid = Math.round(order.amount * 0.2)
+  paymentForm.payment_type = 'Gateway Payment'
+  paymentError.value  = ''
+  paymentSuccess.value = false
+}
+
+async function submitPayment() {
+  paymentLoading.value = true
+  paymentError.value   = ''
+  try {
+    const res = await authFetch(`${API_BASE}/api/catering/leads/${paymentOrder.value.id}/pay`, {
+      method: 'POST',
+      body: JSON.stringify({
+        amount_paid:  paymentForm.amount_paid,
+        payment_type: paymentForm.payment_type
+      })
+    })
+    if (res && res.ok) {
+      paymentSuccess.value = true
+      // Update local state
+      const order = backendOrders.value.find(o => o.id === paymentOrder.value.id)
+      if (order) {
+        order.paymentMade = true
+        order.amountPaid  = paymentForm.amount_paid
+        order.status      = 'confirmed'
+      }
+      setTimeout(() => { paymentOrder.value = null }, 2000)
+    } else {
+      const data = await res.json()
+      paymentError.value = data.detail || 'Payment failed.'
+    }
+  } catch (e) {
+    paymentError.value = 'Could not connect to server.'
+  } finally {
+    paymentLoading.value = false
+  }
+}
 const backendOrders = ref([])
 const loading       = ref(false)
 // ── Change password state ──
@@ -491,8 +640,8 @@ onMounted(async () => {
     const res = await authFetch(`${API_BASE}/api/catering/my-orders`)
     const data = await res.json()
     if (res.ok && data.data) {
-      // Map backend fields to what the template expects
-      backendOrders.value = data.data.map(o => ({
+  backendOrders.value = data.data
+    .map(o => ({
         id:           o.id || o.lead_id,
         customer:     o.customer_name || currentUser.value?.name || '',
         phone:        o.phone_number  || currentUser.value?.phone || '',
@@ -500,18 +649,22 @@ onMounted(async () => {
         functionType: o.function_name || o.function_type || '',
         startDate:    o.start_date    || o.dates_of_function?.[0] || '',
         endDate:      o.end_date      || o.dates_of_function?.at(-1) || '',
-        amount:       o.total_bill_amount || 0,
+        amount:      o.total_estimate || o.total_amount || o.total_bill_amount || 0,
+amountPaid:  o.amount_paid || 0,
+paymentMade: o.payment_made || false,
         date:         o.created_at?.split('T')[0] || o.start_date || '',
         status: (() => {
   const s = o.status?.toLowerCase() || ''
-  if (s === 'new lead' || s === 'new_lead') return 'pending'
+if (s === 'new lead' || s === 'new_lead') return o.payment_made ? 'confirmed' : 'pending'
+  if (s === 'estimation submitted') return o.payment_made ? 'confirmed' : 'draft'
   if (s === 'confirmed') return 'confirmed'
   if (s === 'completed') return 'completed'
   if (s === 'cancelled') return 'cancelled'
   if (s === 'draft') return 'draft'
   return 'pending'
 })(),
-        days:         o.days || [],
+        days:         o.menu_data?.days || o.days || [],
+        orderId:      o.order_id || null,
         items:        o.items || '',
         guests:       o.guests || 0,
       }))
@@ -562,7 +715,7 @@ function totalGuests(order) {
 
 function dayMeals(day) {
   const result = {}
-  const mealKeys = ['Breakfast', 'Lunch', 'Tiffin', 'Dinner']
+  const mealKeys = ['Breakfast', 'Lunch', 'Evening Tiffin', 'Dinner']
   for (const meal of mealKeys) {
     const ids = day.selectedItems?.[meal] ?? []
     if (ids.length > 0) {
@@ -593,8 +746,16 @@ function confirmDraftOrder() {
   selectedDraft.value = null
 }
 
-function promptCancel(order) { orderToCancel.value = order }
+function daysUntilEvent(startDate) {
+  if (!startDate) return 999
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  const eventDate = new Date(startDate)
+  eventDate.setHours(0, 0, 0, 0)
+  return Math.ceil((eventDate - today) / (1000 * 60 * 60 * 24))
+}
 
+function promptCancel(order) { orderToCancel.value = order }
 async function confirmCancel() {
   if (!orderToCancel.value) return
   const order = orderToCancel.value
@@ -605,12 +766,20 @@ async function confirmCancel() {
   // Cancel on backend if numeric ID
   if (!String(order.id).startsWith('SR')) {
     try {
-      await authFetch(`${API_BASE}/api/catering/my-orders/${order.id}`, {
-  method: 'DELETE'
-})
+      if (order.orderId) {
+        await authFetch(`${API_BASE}/api/catering/my-orders/${order.orderId}`, {
+          method: 'DELETE'
+        })
+      } else {
+        await authFetch(`${API_BASE}/api/catering/my-orders/${order.id}`, {
+          method: 'DELETE'
+        })
+      }
     } catch (e) { console.warn('Cancel API unavailable', e) }
   }
 
+  // Remove from UI immediately
+  backendOrders.value = backendOrders.value.filter(o => o.id !== order.id)
   orderToCancel.value = null
 }
 </script>
