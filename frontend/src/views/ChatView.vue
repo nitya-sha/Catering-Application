@@ -191,6 +191,10 @@ async function sendMessage() {
 </script>
 
 <style>
+.prose table { width: 100%; border-collapse: collapse; margin: 12px 0; }
+.prose th { background: #f9f5f0; color: #7a1c2e; font-weight: 600; text-align: left; padding: 10px 16px; border: 1px solid #e8ddd0; }
+.prose td { padding: 8px 16px; border: 1px solid #e8ddd0; color: #333; }
+.prose tr:nth-child(even) { background: #faf6f0; }
 .prose h1, .prose h2, .prose h3 { color: #1a1a1a; font-family: 'Georgia', serif; margin-bottom: 8px; margin-top: 12px; }
 .prose h2 { font-size: 1rem; font-weight: 700; }
 .prose h3 { font-size: 0.9rem; font-weight: 600; }
