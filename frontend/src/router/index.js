@@ -21,7 +21,7 @@ function requireAdmin() {
 
 // ── Routes ─────────────────────────────────────────────────
 const routes = [
-  // ── Public ──────────────────────────────────────────────
+  { path: '/chat', component: () => import('../views/ChatView.vue') },
   { path: '/', component: Home },
   { path: '/login', component: Login },
   { path: '/register', component: Register },
