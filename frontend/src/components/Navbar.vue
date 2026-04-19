@@ -129,7 +129,7 @@ const navLinks = computed(() => {
   return [
     { label: 'Home',            to: '/'                },
     { label: 'Admin Dashboard', to: '/admin/dashboard' },
-    { label: 'Chat',            to: '/chat'            },
+    { label: 'Co-Pilot', to: '/chat' },
   ]
 }
   return [

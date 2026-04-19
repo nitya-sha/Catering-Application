@@ -3,15 +3,17 @@
 
     <!-- Header -->
     <div class="bg-white border-b border-[#e8ddd0] px-6 py-4 flex items-center gap-3">
-      <div class="w-8 h-8 rounded-full bg-[#7a1c2e] flex items-center justify-center">
-        <span class="text-white text-xs font-bold" style="font-family: 'Georgia', serif;">SC</span>
-      </div>
-      <div>
-        <p class="font-bold text-[#1a1a1a] text-sm" style="font-family: 'Georgia', serif;">Sri Caterers Assistant</p>
-        <p class="text-[10px] text-[#aaa] uppercase tracking-widest">Ask me anything about catering</p>
-      </div>
-    </div>
-
+  <div class="w-9 h-9 rounded-full bg-gradient-to-br from-[#7a1c2e] to-[#3a5a8a] flex items-center justify-center shadow-sm">
+    <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+        d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+    </svg>
+  </div>
+  <div>
+    <p class="font-bold text-[#1a1a1a] text-sm" style="font-family: 'Georgia', serif;">Sri Caterers Co-Pilot</p>
+    <p class="text-[10px] text-[#aaa] uppercase tracking-widest">Operate faster. Decide better.</p>
+  </div>
+</div>
     <!-- Messages -->
     <div class="flex-1 overflow-y-auto px-4 py-6 space-y-6 max-w-3xl mx-auto w-full" ref="messagesContainer">
 
@@ -23,8 +25,9 @@
               d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
           </svg>
         </div>
-        <h2 class="text-2xl font-bold text-[#1a1a1a] mb-2" style="font-family: 'Georgia', serif;">How can I help you?</h2>
-        <p class="text-[#888] text-sm">Ask me about menus, pricing, availability, or anything about Sri Caterers.</p>
+        <h2 class="text-2xl font-bold text-[#1a1a1a] mb-2" style="font-family: 'Georgia', serif;">Sri Caterers Co-Pilot</h2>
+<p class="text-[#888] text-sm">Operate faster. Decide better.</p>
+        
 
         <!-- Suggestion chips -->
         <div class="flex flex-wrap gap-2 justify-center mt-6">
@@ -124,10 +127,9 @@ const inputRef = ref(null)
 const sessionId = ref(null)
 
 const suggestions = [
-  'What meals do you offer?',
-  'How much does catering cost?',
-  'Do you cater for weddings?',
-  'How do I place an order?',
+  'Give me all of the Menu Items in my Catering Catalog',
+  'Give me all of the Menu Items in my Retail Catalog',
+  'Show me all the leads which are not confirmed yet',
 ]
 
 function renderMarkdown(text) {
