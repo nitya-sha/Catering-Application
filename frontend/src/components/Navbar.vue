@@ -120,18 +120,18 @@ const adminUser = computed(() => isAdmin())
 const navLinks = computed(() => {
   if (!loggedIn.value) {
     return [
-      { label: 'Chat', to: '/chat' },
       { label: 'Home',            to: '/'        },
       { label: 'Get Estimate',    to: '/estimate' },
       { label: 'Snacks & Sweets', to: '/snacks'   },
     ]
   }
   if (adminUser.value) {
-    return [
-      { label: 'Home',            to: '/'                },
-      { label: 'Admin Dashboard', to: '/admin/dashboard' },
-    ]
-  }
+  return [
+    { label: 'Home',            to: '/'                },
+    { label: 'Admin Dashboard', to: '/admin/dashboard' },
+    { label: 'Chat',            to: '/chat'            },
+  ]
+}
   return [
     { label: 'Home',            to: '/'         },
     { label: 'Get Estimate',    to: '/estimate' },

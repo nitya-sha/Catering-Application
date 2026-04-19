@@ -112,12 +112,16 @@
 <script setup>
 import { ref, nextTick } from 'vue'
 import { marked } from 'marked'
+import { useAuth } from '../composables/useAuth'
+const { authFetch } = useAuth()
 
+const API_BASE = 'http://127.0.0.1:8000'
 const messages = ref([])
 const inputText = ref('')
 const loading = ref(false)
 const messagesContainer = ref(null)
 const inputRef = ref(null)
+const sessionId = ref(null)
 
 const suggestions = [
   'What meals do you offer?',
@@ -147,30 +151,6 @@ async function sendSuggestion(text) {
   await sendMessage()
 }
 
-// Mock API — replace with real API call later
-async function mockApiCall(userMessage) {
-  await new Promise(resolve => setTimeout(resolve, 1000))
-  return `## Thank you for your message!
-
-I received: **"${userMessage}"**
-
-Here's some information about **Sri Caterers**:
-
-- 🍽️ We specialize in **authentic vegetarian catering**
-- 📅 Established on **20th February 2021**
-- 📍 Based in **Nanganallur, Chennai**
-- ☎️ Contact us at **+91 97898 99971**
-
-### Our Services
-1. Wedding Catering
-2. Corporate Events
-3. Birthday Celebrations
-4. Religious Ceremonies
-
-> *"We don't just serve food — we create experiences defined by taste, tradition, and trust."*
-
-Feel free to [get an estimate](/estimate) or call us directly!`
-}
 
 async function sendMessage() {
   const text = inputText.value.trim()
@@ -182,10 +162,25 @@ async function sendMessage() {
   await scrollToBottom()
 
   try {
-    const response = await mockApiCall(text)
-    messages.value.push({ role: 'assistant', content: response })
+    const res = await authFetch(`${API_BASE}/api/admin/agent/chat`, {
+  method: 'POST',
+  body: JSON.stringify({
+    message:    text,
+    session_id: sessionId.value
+  })
+})
+
+    if (res.status === 500) {
+      messages.value.push({ role: 'assistant', content: 'Could not Connect with Admin Agent due to LLM Rate Limitations' })
+      return
+    }
+
+    const data = await res.json()
+    // Store session_id from first response onwards
+    if (data.session_id) sessionId.value = data.session_id
+    messages.value.push({ role: 'assistant', content: data.response || data.message || 'No response received.' })
   } catch (e) {
-    messages.value.push({ role: 'assistant', content: 'Sorry, something went wrong. Please try again.' })
+    messages.value.push({ role: 'assistant', content: 'Could not Connect with Admin Agent due to LLM Rate Limitations' })
   } finally {
     loading.value = false
     await scrollToBottom()
