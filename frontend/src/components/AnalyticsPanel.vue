@@ -142,17 +142,26 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useOrders } from '../composables/useOrders'
+import { useAuth } from '../composables/useAuth'
 import Chart from 'chart.js/auto'
 
-defineEmits(['back'])
-const { orders } = useOrders()
+const API_BASE = 'http://127.0.0.1:8000'
+const { authFetch } = useAuth()
 
+defineEmits(['back'])
+const props = defineProps({ orders: { type: Array, default: () => [] } })
+const { orders: localOrders } = useOrders()
+const orders = computed(() => props.orders.length > 0 ? props.orders : localOrders.value)
 const revenueChartRef = ref(null)
 const enquiryChartRef = ref(null)
 const typeChartRef = ref(null)
 const statusChartRef = ref(null)
 
 let charts = []
+
+const analyticsMonths   = ref([])
+const analyticsRevenue  = ref([])
+const analyticsEnquiries = ref([])
 
 const totalRevenue = computed(() => orders.value.reduce((s, o) => s + o.amount, 0))
 const completedRevenue = computed(() => orders.value.filter(o => o.status === 'completed').reduce((s, o) => s + o.amount, 0))
@@ -209,20 +218,13 @@ const revenueByFunction = computed(() => {
     .sort((a, b) => b.amount - a.amount)
 })
 
-const months = ['Sep', 'Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar']
-const revenueValues = [450000, 520000, 780000, 1250000, 980000, 560000, 0]
-const enquiryValues = [14, 18, 22, 42, 28, 15, 0]
-
 function buildCharts() {
   destroyCharts()
 
-  // Add current month data from real orders
-  const rv = [...revenueValues]
-  const ev = [...enquiryValues]
-  orders.value.forEach(o => {
-    if (o.date?.startsWith('2026-03')) { rv[6] += o.amount; ev[6]++ }
-  })
-
+  // Use real API data if available, else empty
+  const months = analyticsMonths.value.length > 0 ? analyticsMonths.value : ['No data']
+  const rv = analyticsRevenue.value.length > 0 ? analyticsRevenue.value : [0]
+  const ev = analyticsEnquiries.value.length > 0 ? analyticsEnquiries.value : [0]
   charts.push(new Chart(revenueChartRef.value, {
     type: 'bar',
     data: {
@@ -285,7 +287,29 @@ function destroyCharts() {
   charts = []
 }
 
-onMounted(() => setTimeout(buildCharts, 150))
+onMounted(async () => {
+  try {
+    const res = await authFetch(`${API_BASE}/api/catering/analytics`)
+    const data = await res.json()
+    if (res.ok) {
+      // Build months list from both revenue and enquiries
+      const allMonths = new Set([
+        ...(data.monthly_revenue || []).map(d => d.month),
+        ...(data.monthly_enquiries || []).map(d => d.month),
+      ])
+      analyticsMonths.value = [...allMonths].sort()
+      analyticsRevenue.value = analyticsMonths.value.map(m => {
+        const found = (data.monthly_revenue || []).find(d => d.month === m)
+        return found?.amount || 0
+      })
+      analyticsEnquiries.value = analyticsMonths.value.map(m => {
+        const found = (data.monthly_enquiries || []).find(d => d.month === m)
+        return found?.count || 0
+      })
+    }
+  } catch (e) { console.warn('Analytics API unavailable', e) }
+  setTimeout(buildCharts, 150)
+})
 onUnmounted(() => destroyCharts())
 watch(orders, () => { destroyCharts(); setTimeout(buildCharts, 150) })
 </script>

@@ -24,13 +24,17 @@ def init_db():
     )
     """)
 
+    # UPDATED: Added category, removed stock_quantity
     cur.execute("""
     CREATE TABLE IF NOT EXISTS RETAIL_PRODUCTS_CATALOG (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
+        category TEXT NOT NULL,
         sku_code TEXT UNIQUE NOT NULL,
         item_name TEXT NOT NULL,
+        description TEXT,
         price REAL NOT NULL,
         unit_measure TEXT NOT NULL,
+        image_base64 TEXT,  -- NEW COLUMN FOR BASE64 IMAGES
         is_available BOOLEAN DEFAULT 1
     )
     """)
@@ -47,7 +51,6 @@ def init_db():
     )
     """)
 
-    # Updated Table Schema
     cur.execute("""
     CREATE TABLE IF NOT EXISTS CATERING_FUNCTIONS (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -69,6 +72,7 @@ def init_db():
     )
     """)
 
+    # UPDATED: Added created_at
     cur.execute("""
     CREATE TABLE IF NOT EXISTS SALES_LEADS (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -76,6 +80,7 @@ def init_db():
         function_id INTEGER NOT NULL,
         event_details TEXT,
         status TEXT NOT NULL,
+        created_at TEXT DEFAULT CURRENT_TIMESTAMP,
         FOREIGN KEY (user_id) REFERENCES USERS(id),
         FOREIGN KEY (function_id) REFERENCES CATERING_FUNCTIONS(id)
     )
@@ -102,16 +107,19 @@ def init_db():
     )
     """)
 
+    # UPDATED: Added delivery_status
     cur.execute("""
     CREATE TABLE IF NOT EXISTS ORDER_PROCUREMENT (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         order_id INTEGER NOT NULL UNIQUE,
         shopping_list_text TEXT,
         total_material_cost REAL,
+        delivery_status TEXT DEFAULT 'Pending', -- NEW COLUMN
         FOREIGN KEY (order_id) REFERENCES CATERING_ORDERS(id) ON DELETE CASCADE
     )
     """)
 
+    # UPDATED: Added target_delivery_date
     cur.execute("""
     CREATE TABLE IF NOT EXISTS RETAIL_PRODUCTION_BATCHES (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -120,15 +128,18 @@ def init_db():
         aggregated_items_json TEXT,
         chef_shopping_list TEXT,
         total_batch_cost REAL,
+        target_delivery_date TEXT,
         status TEXT NOT NULL
     )
     """)
 
+    # UPDATED: Added created_at
     cur.execute("""
     CREATE TABLE IF NOT EXISTS RETAIL_ORDERS (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         user_id INTEGER NOT NULL,
         batch_id INTEGER,
+        created_at TEXT DEFAULT CURRENT_TIMESTAMP,
         delivery_date TEXT NOT NULL,
         delivery_address TEXT,
         total_cost REAL,
@@ -162,7 +173,7 @@ def init_db():
     """)
 
     # ==========================================
-    # 2. INSERT USERS & FUNCTIONS
+    # 2. INSERT USERS, RETAIL PRODUCTS & FUNCTIONS
     # ==========================================
 
     users_data = [
@@ -173,7 +184,34 @@ def init_db():
     ]
     cur.executemany("INSERT OR IGNORE INTO USERS (name, phone_number, role, password_hash, is_verified) VALUES (?, ?, ?, ?, ?)", users_data)
 
-    # Updated Functions Data (name, is_multi_day, remarks)
+    # NEW: Mock Data for Sweets and Savouries
+    placeholder_img = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII="
+
+    retail_products_data = [
+        # Signature Sweets
+        ('Signature Sweets', 'SWT-001', 'Kasi Halwa', 'Traditional ash gourd halwa rich in pure ghee and saffron.', 350.0, '250g', placeholder_img, True),
+        ('Signature Sweets', 'SWT-002', 'Pure Ghee Mysore Pak', 'Melt-in-your-mouth classic sweet made with premium desi ghee.', 280.0, '250g', placeholder_img, True),
+        ('Signature Sweets', 'SWT-003', 'Motichoor Laddu', 'Soft, tiny gram flour pearls bound together with sugar and nuts.', 220.0, '250g', placeholder_img, True),
+        ('Signature Sweets', 'SWT-004', 'Badam Halwa', 'Rich and dense almond fudge slowly cooked in milk and ghee.', 450.0, '250g', placeholder_img, True),
+        ('Signature Sweets', 'SWT-005', 'Jangiri', 'Intricately piped urad dal batter, deep-fried and soaked in rose syrup.', 200.0, '250g', placeholder_img, True),
+        
+        # Savouries
+        ('Savouries', 'SAV-001', 'Madras Mixture', 'A crunchy, spicy blend of sev, boondi, roasted peanuts, and curry leaves.', 180.0, '250g', placeholder_img, True),
+        ('Savouries', 'SAV-002', 'Kai Murukku', 'Hand-twisted traditional crunchy snack made from rice flour and butter.', 220.0, '250g', placeholder_img, True),
+        ('Savouries', 'SAV-003', 'Poondu Karasev (Garlic)', 'Spicy, thick gram flour strings infused with a punchy garlic flavor.', 160.0, '250g', placeholder_img, True),
+        ('Savouries', 'SAV-004', 'Ribbon Pakoda', 'Thin, crispy, ribbon-shaped snacks flavored with mild spices.', 150.0, '250g', placeholder_img, True),
+        ('Savouries', 'SAV-005', 'Thattai', 'Crispy, deep-fried flat rice flour discs with subtle hints of chili and dal.', 170.0, '250g', placeholder_img, True),
+        
+        # Festive Combos
+        ('Festive Combos', 'CMB-001', 'Diwali Grand Sweets Box', 'An assorted 1kg collection of our premium signature sweets perfect for gifting.', 950.0, '1 Box (1kg)', placeholder_img, True),
+        ('Festive Combos', 'CMB-002', 'Classic Savoury Sampler', 'A 750g mix of all our top-selling traditional crunchy savouries.', 650.0, '1 Box (750g)', placeholder_img, True)
+    ]
+    
+    cur.execute("SELECT COUNT(*) FROM RETAIL_PRODUCTS_CATALOG")
+    if cur.fetchone()[0] == 0:
+        # UPDATED INSERT: Added image_base64
+        cur.executemany("INSERT INTO RETAIL_PRODUCTS_CATALOG (category, sku_code, item_name, description, price, unit_measure, image_base64, is_available) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", retail_products_data)
+
     functions_data = [
         # Multi-Day Events
         ('Wedding', True, 'A beautiful union of two souls and the coming together of two families in joyous celebration.\nFrom vibrant traditional rituals to heartfelt vows, every moment is crafted to create lifelong memories.\nCapture the magic, love, and tradition of your special day with a seamless, elegant experience.'),
