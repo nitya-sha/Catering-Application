@@ -8,6 +8,7 @@ import Menu from '../views/Menu.vue'
 import Snacks from '../views/Snacks.vue'
 
 const routes = [
+  { path: '/chat', component: () => import('../views/ChatView.vue') },
   { path: '/', component: Home },
   { path: '/login', component: Login },
   { path: '/register', component: Register },
