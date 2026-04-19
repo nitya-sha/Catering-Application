@@ -71,6 +71,8 @@
               <div v-for="item in visibleItems" :key="item.catalog_item_id"
                 class="px-4 py-3 rounded-xl bg-[#faf6f0] border border-[#f0e8de] hover:border-[#7a1c2e]/20 transition-colors">
                 <div class="flex items-start justify-between gap-2 mb-1">
+                  <img v-if="item.image_base64" :src="item.image_base64" :alt="item.item_name"
+                    class="w-full h-28 object-cover rounded-lg mb-2" />
                   <span class="text-sm font-medium text-[#333]">{{ item.item_name }}</span>
                   <span class="text-sm font-bold text-[#7a1c2e] flex-shrink-0">
                     ₹{{ item.price.toLocaleString('en-IN') }}
@@ -248,8 +250,25 @@ onMounted(async () => {
   try {
     const res = await fetch(`${API_BASE}/api/retail/catalog`)
     const data = await res.json()
-    // API returns array of { catalog_item_id, category, item_name, price, unit_measure, ... }
-    catalog.value = Array.isArray(data) ? data.filter(i => i.is_available !== false) : []
+    console.log('raw catalog response:', JSON.stringify(data).slice(0, 500))
+
+    // API returns { "Category Name": [items...], ... }
+    const items = []
+    for (const [category, categoryItems] of Object.entries(data)) {
+      for (const item of categoryItems) {
+        items.push({
+          catalog_item_id: item.id,
+          category,
+          item_name: item.item_name,
+          price: item.price,
+          unit_measure: item.unit_measure,
+          description: item.description,
+          image_base64: item.image_base64 || null,
+          is_available: item.is_available !== false && item.is_available !== 0,
+        })
+      }
+    }
+    catalog.value = items.filter(i => i.is_available)
   } catch (e) {
     console.warn('Retail catalog unavailable, using fallback', e)
     // Fallback static data so page isn't broken during dev

@@ -152,12 +152,18 @@
                             </div>
                             <div class="flex justify-between text-[#666]">
                                 <span>Delivery</span>
-                                <span class="text-[#2d5a27] font-medium">Free</span>
+                                <span class="text-amber-600 font-medium">Applicable</span>
                             </div>
                             <div class="border-t border-[#f0e8de] pt-2 flex justify-between font-bold text-[#1a1a1a]">
-                                <span>Total</span>
+                                <span>Total (excl. delivery)</span>
                                 <span class="text-[#7a1c2e]">₹{{ subtotal.toLocaleString('en-IN') }}</span>
                             </div>
+                        </div>
+
+                        <!-- Delivery charges notice -->
+                        <div class="bg-amber-50 border border-amber-200 rounded-lg px-3 py-2.5 text-xs text-amber-800">
+                            <p class="font-semibold mb-0.5">Delivery charges apply</p>
+                            <p class="text-amber-700 leading-snug">Delivery charges will be calculated based on your location and communicated before dispatch.</p>
                         </div>
 
                         <div class="space-y-2 text-xs text-[#888]">
@@ -284,9 +290,9 @@ async function placeOrder() {
             throw new Error(err?.detail || 'Checkout failed.')
         }
 
-        // Success — clear cart and redirect to order history
+        // Success — clear cart and redirect to order history (snacks tab)
         clearCart()
-        router.push('/retail/my-orders')
+        router.push('/my-orders?tab=snacks')
     } catch (e) {
         submitError.value = e.message || 'Could not connect to server. Please try again.'
     } finally {
