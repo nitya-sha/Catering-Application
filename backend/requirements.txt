@@ -7,3 +7,5 @@ pyyaml
 python-dotenv
 pytest
 httpx
+litellm
+google-adk
