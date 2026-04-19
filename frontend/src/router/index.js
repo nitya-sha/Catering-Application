@@ -7,38 +7,88 @@ import GetEstimate from '../views/GetEstimate.vue'
 import Menu from '../views/Menu.vue'
 import Snacks from '../views/Snacks.vue'
 
+// ── Auth guard helpers ─────────────────────────────────────
+function requireAuth() {
+  if (!localStorage.getItem('sricaterers_session')) return '/login'
+}
+
+function requireAdmin() {
+  const session = localStorage.getItem('sricaterers_session')
+  if (!session) return '/login'
+  const user = JSON.parse(session)
+  if (user.role?.toLowerCase() !== 'admin') return '/'
+}
+
+// ── Routes ─────────────────────────────────────────────────
 const routes = [
+  // ── Public ──────────────────────────────────────────────
   { path: '/', component: Home },
   { path: '/login', component: Login },
   { path: '/register', component: Register },
-  { path: '/estimate', component: GetEstimate },
   { path: '/menu', component: Menu },
   { path: '/customize-menu', redirect: '/menu' },
+
+  // ── Catering estimate (requires auth — handled inside the component) ──
+  { path: '/estimate', component: GetEstimate },
+
+  // ── Retail storefront — PUBLIC browsing, auth only at checkout ──
   { path: '/snacks', component: Snacks },
+
+  // ── Retail: Phase 2 — customer auth required ─────────────
   {
-    path: '/admin/dashboard',
-    component: AdminDashboard,
-    beforeEnter: () => {
-      const session = localStorage.getItem('sricaterers_session')
-      if (!session) return '/login'
-      const user = JSON.parse(session)
-      // Fix: case-insensitive role check
-      if (user.role?.toLowerCase() !== 'admin') return '/'
-    }
+    path: '/retail/checkout',
+    component: () => import('../views/RetailCheckout.vue'),
+    beforeEnter: requireAuth,
   },
+  {
+    path: '/retail/my-orders',
+    component: () => import('../views/RetailMyOrders.vue'),
+    beforeEnter: requireAuth,
+  },
+  {
+    path: '/retail/my-orders/:id',
+    component: () => import('../views/RetailOrderDetail.vue'),
+    beforeEnter: requireAuth,
+  },
+
+  // ── Catering customer dashboard ──────────────────────────
   {
     path: '/my-orders',
     component: () => import('../views/MyOrders.vue'),
-    beforeEnter: () => {
-      if (!localStorage.getItem('sricaterers_session')) return '/login'
-    }
+    beforeEnter: requireAuth,
   },
-  { path: '/admin/login', redirect: '/login' }
+
+  // ── Admin: catering dashboard ────────────────────────────
+  {
+    path: '/admin/dashboard',
+    component: AdminDashboard,
+    beforeEnter: requireAdmin,
+  },
+
+  // ── Admin: retail backoffice — Phase 3 ───────────────────
+  {
+    path: '/admin/retail/catalog',
+    component: () => import('../views/AdminRetailCatalog.vue'),
+    beforeEnter: requireAdmin,
+  },
+  {
+    path: '/admin/retail/orders',
+    component: () => import('../views/AdminRetailOrders.vue'),
+    beforeEnter: requireAdmin,
+  },
+  {
+    path: '/admin/retail/production',
+    component: () => import('../views/AdminRetailProduction.vue'),
+    beforeEnter: requireAdmin,
+  },
+
+  // ── Redirects ────────────────────────────────────────────
+  { path: '/admin/login', redirect: '/login' },
 ]
 
 const router = createRouter({
   history: createWebHistory(),
-  routes
+  routes,
 })
 
 export default router
