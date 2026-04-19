@@ -86,7 +86,7 @@ Rules:
 def build_admin_agent():
     return Agent(
         name="admin_orchestrator",
-        model="gemini-3.1-flash-lite-preview",
+        model="gemini-3-flash-preview", #gemini-3.1-flash-lite-preview , gemini-3-flash-preview, gemini-2.5-flash-lite, gemini-2.5-flash
         instruction=SYSTEM_PROMPT,
         tools=[
             load_all_skills(),   # ONLY ONE SkillToolset

@@ -127,6 +127,17 @@ Choose the question type in this order:
 3. most likely next action
 4. useful engagement question
 
+
+## Follow-Up Priority Override
+
+Follow this priority when generating a follow-up:
+
+1. Clarification (if ambiguity exists) ← highest priority
+2. Context confirmation (if filters are active)
+3. Refinement question
+4. Engagement question ← lowest priority
+
+
 ## Output Rules
 
 - Exactly one follow-up question.
