@@ -708,16 +708,33 @@
     <div class="overflow-y-auto flex-1 p-6 space-y-5">
 
       <!-- Customer details -->
+      <div>
+        <label class="block text-sm font-semibold text-[#444] mb-1.5">Phone Number *</label>
+        <div class="flex gap-2">
+          <input v-model="walkInForm.phone_number" type="text" placeholder="e.g. 9876543210"
+            class="flex-1 px-3 py-2.5 rounded-lg border border-[#ddd] bg-[#fafafa] text-sm focus:outline-none focus:border-[#7a1c2e]" />
+          <button @click="lookupWalkInCustomer" :disabled="walkInLookupLoading"
+            class="px-3 py-2 rounded-lg border border-[#7a1c2e]/40 text-[#7a1c2e] text-xs font-semibold
+                   hover:bg-[#7a1c2e]/5 transition-colors disabled:opacity-50 shrink-0">
+            {{ walkInLookupLoading ? '…' : 'Lookup' }}
+          </button>
+        </div>
+        <p v-if="walkInLookupMsg" :class="walkInLookupFound ? 'text-emerald-600' : 'text-amber-600'"
+          class="text-xs mt-1.5">{{ walkInLookupMsg }}</p>
+      </div>
       <div class="grid grid-cols-2 gap-4">
         <div>
           <label class="block text-sm font-semibold text-[#444] mb-1.5">Customer Name *</label>
           <input v-model="walkInForm.name" type="text" placeholder="e.g. Ravi Kumar"
             class="w-full px-3 py-2.5 rounded-lg border border-[#ddd] bg-[#fafafa] text-sm focus:outline-none focus:border-[#7a1c2e]" />
         </div>
-        <div>
-          <label class="block text-sm font-semibold text-[#444] mb-1.5">Phone Number *</label>
-          <input v-model="walkInForm.phone_number" type="text" placeholder="e.g. 9876543210"
-            class="w-full px-3 py-2.5 rounded-lg border border-[#ddd] bg-[#fafafa] text-sm focus:outline-none focus:border-[#7a1c2e]" />
+        <div class="flex items-end">
+          <p v-if="walkInLookupFound" class="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2.5 w-full">
+            ✓ Existing customer — details pre-filled
+          </p>
+          <p v-else-if="walkInForm.phone_number && !walkInLookupFound && walkInLookupMsg" class="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2.5 w-full">
+            New customer — will be registered
+          </p>
         </div>
       </div>
       <div>
@@ -1068,29 +1085,58 @@ async function archiveRetailOrder(order) {
 }
 
 // ── Retail Walk-in ─────────────────────────────────────────
-const walkInOpen     = ref(false)
-const walkInLoading  = ref(false)
-const walkInError    = ref('')
-const walkInSuccess  = ref('')
-const walkInCatalog  = ref({})
-const walkInForm     = ref({
+const walkInOpen          = ref(false)
+const walkInLoading       = ref(false)
+const walkInError         = ref('')
+const walkInSuccess       = ref('')
+const walkInCatalog       = ref({})
+const walkInLookupLoading = ref(false)
+const walkInLookupMsg     = ref('')
+const walkInLookupFound   = ref(false)
+const walkInForm          = ref({
   name: '', phone_number: '', delivery_address: '', delivery_date: '',
   payment_made: false, amount_paid: 0,
 })
 const walkInCart     = ref({})  // { catalog_item_id: quantity }
 
 async function openWalkIn() {
-  walkInOpen.value    = true
-  walkInError.value   = ''
-  walkInSuccess.value = ''
-  walkInForm.value    = { name: '', phone_number: '', delivery_address: '', delivery_date: '', payment_made: false, amount_paid: 0 }
-  walkInCart.value    = {}
+  walkInOpen.value          = true
+  walkInError.value         = ''
+  walkInSuccess.value       = ''
+  walkInLookupMsg.value     = ''
+  walkInLookupFound.value   = false
+  walkInForm.value          = { name: '', phone_number: '', delivery_address: '', delivery_date: '', payment_made: false, amount_paid: 0 }
+  walkInCart.value          = {}
   if (Object.keys(walkInCatalog.value).length === 0) {
     try {
       const res  = await fetch(`${API_BASE}/api/retail/catalog`)
       const data = await res.json()
       walkInCatalog.value = data
     } catch (e) { console.warn('Could not load retail catalog', e) }
+  }
+}
+
+async function lookupWalkInCustomer() {
+  const phone = walkInForm.value.phone_number?.trim()
+  if (!phone) return
+  walkInLookupLoading.value = true
+  walkInLookupMsg.value     = ''
+  walkInLookupFound.value   = false
+  try {
+    const res = await authFetch(`${API_BASE}/api/auth/admin/customer-lookup?phone=${encodeURIComponent(phone)}`)
+    if (res?.ok) {
+      const data = await res.json()
+      walkInForm.value.name             = data.name
+      walkInForm.value.delivery_address = data.last_address || walkInForm.value.delivery_address
+      walkInLookupFound.value = true
+      walkInLookupMsg.value   = `Found: ${data.name}`
+    } else {
+      walkInLookupMsg.value = 'No existing customer found — will be registered as new.'
+    }
+  } catch (e) {
+    walkInLookupMsg.value = 'Lookup failed.'
+  } finally {
+    walkInLookupLoading.value = false
   }
 }
 

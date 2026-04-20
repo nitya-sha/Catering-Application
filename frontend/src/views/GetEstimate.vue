@@ -45,14 +45,23 @@
             <!-- Walk-in customer details -->
 <template v-if="isWalkin">
   <div>
-    <label class="block text-sm font-medium text-[#444] mb-1.5">Customer Name</label>
-    <input v-model="form.name" type="text" placeholder="Enter customer name"
-      class="w-full px-4 py-3 rounded-lg border border-[#ddd] bg-[#fafafa] text-sm text-[#333]
-             focus:outline-none focus:border-[#7a1c2e]" />
+    <label class="block text-sm font-medium text-[#444] mb-1.5">Customer Phone</label>
+    <div class="flex gap-2">
+      <input v-model="form.phone" type="text" placeholder="Enter customer phone number"
+        class="flex-1 px-4 py-3 rounded-lg border border-[#ddd] bg-[#fafafa] text-sm text-[#333]
+               focus:outline-none focus:border-[#7a1c2e]" />
+      <button type="button" @click="lookupCateringCustomer" :disabled="walkinLookupLoading"
+        class="px-4 py-3 rounded-lg border border-[#7a1c2e]/40 text-[#7a1c2e] text-sm font-semibold
+               hover:bg-[#7a1c2e]/5 transition-colors disabled:opacity-50 shrink-0">
+        {{ walkinLookupLoading ? '…' : 'Lookup' }}
+      </button>
+    </div>
+    <p v-if="walkinLookupMsg" :class="walkinLookupFound ? 'text-emerald-600' : 'text-amber-600'"
+      class="text-xs mt-1.5">{{ walkinLookupMsg }}</p>
   </div>
   <div>
-    <label class="block text-sm font-medium text-[#444] mb-1.5">Customer Phone</label>
-    <input v-model="form.phone" type="text" placeholder="Enter customer phone number"
+    <label class="block text-sm font-medium text-[#444] mb-1.5">Customer Name</label>
+    <input v-model="form.name" type="text" placeholder="Enter customer name"
       class="w-full px-4 py-3 rounded-lg border border-[#ddd] bg-[#fafafa] text-sm text-[#333]
              focus:outline-none focus:border-[#7a1c2e]" />
   </div>
@@ -615,6 +624,9 @@ const activeDay    = ref(0)
 const editOrderId  = ref(null)
 const hasExistingOrder = ref(false)
 const isWalkin = computed(() => route.query.walkin === 'true')
+const walkinLookupLoading = ref(false)
+const walkinLookupMsg     = ref('')
+const walkinLookupFound   = ref(false)
 const walkinPaymentDone = ref(false)
 const walkinPaymentForm = reactive({ amount_paid: 0, payment_type: 'Cash' })
 const showWalkinPayment = ref(false)
@@ -812,6 +824,29 @@ try {
   currentStep.value = 3
 })
 // ── Function selection — show remarks popup ────────────────
+async function lookupCateringCustomer() {
+  const phone = form.phone?.trim()
+  if (!phone) return
+  walkinLookupLoading.value = true
+  walkinLookupMsg.value     = ''
+  walkinLookupFound.value   = false
+  try {
+    const res = await authFetch(`${API_BASE}/api/auth/admin/customer-lookup?phone=${encodeURIComponent(phone)}`)
+    if (res?.ok) {
+      const data = await res.json()
+      form.name = data.name
+      walkinLookupFound.value = true
+      walkinLookupMsg.value   = `Found: ${data.name}`
+    } else {
+      walkinLookupMsg.value = 'No existing customer — will be registered as new.'
+    }
+  } catch (e) {
+    walkinLookupMsg.value = 'Lookup failed.'
+  } finally {
+    walkinLookupLoading.value = false
+  }
+}
+
 function onFunctionChange() {
   const match = functionsList.value.find(f => f.function_name === form.functionType)
   if (match) {

@@ -151,3 +151,26 @@ def change_user_password(phone_number: str, current_password: str, new_password:
     }
 
 
+def lookup_customer_by_phone(phone_number: str) -> dict:
+    """Looks up a customer by phone number and returns their name and last delivery address."""
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("""
+            SELECT u.name, u.phone_number,
+                   (SELECT o.delivery_address FROM RETAIL_ORDERS o
+                    WHERE o.user_id = u.id ORDER BY o.created_at DESC LIMIT 1) AS last_address
+            FROM USERS u
+            WHERE u.phone_number = ? AND u.role != 'admin'
+        """, (phone_number,))
+        row = cur.fetchone()
+        if not row:
+            return {"status": "not_found"}
+        return {
+            "status": "found",
+            "name": row["name"],
+            "phone_number": row["phone_number"],
+            "last_address": row["last_address"] or "",
+        }
+    finally:
+        conn.close()

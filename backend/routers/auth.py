@@ -1,6 +1,6 @@
 from pydantic import BaseModel
 from fastapi import APIRouter, Depends, HTTPException, status
-from services.auth_service import create_new_user, authenticate_user, update_user_name, change_user_password
+from services.auth_service import create_new_user, authenticate_user, update_user_name, change_user_password, lookup_customer_by_phone
 from security import create_access_token, verify_token
 
 # Create a router to group all auth-related endpoints together
@@ -94,6 +94,16 @@ def update_profile(request: UpdateNameRequest, current_user: dict = Depends(veri
             detail=result["message"]
         )
         
+    return result
+
+@router.get("/admin/customer-lookup")
+def customer_lookup(phone: str, current_user: dict = Depends(verify_token)):
+    """Admin-only: look up a customer by phone number to pre-fill walk-in order forms."""
+    if current_user.get("role") != "Admin":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admin access required.")
+    result = lookup_customer_by_phone(phone)
+    if result["status"] == "not_found":
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Customer not found.")
     return result
 
 @router.put("/change-password")
