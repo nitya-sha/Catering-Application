@@ -71,7 +71,7 @@
               <div v-for="item in visibleItems" :key="item.catalog_item_id"
                 class="px-4 py-3 rounded-xl bg-[#faf6f0] border border-[#f0e8de] hover:border-[#7a1c2e]/20 transition-colors">
                 <div class="flex items-start justify-between gap-2 mb-1">
-                  <img v-if="item.image_base64" :src="item.image_base64" :alt="item.item_name"
+                  <img v-if="item.image_base64" :src="toImgSrc(item.image_base64)" :alt="item.item_name"
                     class="w-full h-28 object-cover rounded-lg mb-2" />
                   <span class="text-sm font-medium text-[#333]">{{ item.item_name }}</span>
                   <span class="text-sm font-bold text-[#7a1c2e] flex-shrink-0">
@@ -194,6 +194,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuth } from '../composables/useAuth'
 import { useRetailCart } from '../composables/useRetailCart'
+import { toImgSrc } from '../utils/image'
 
 const router = useRouter()
 const { isLoggedIn, currentUser } = useAuth()

@@ -49,7 +49,7 @@
                 <div v-if="item.image_base64"
                   class="w-10 h-10 rounded-lg overflow-hidden border border-[#e8ddd0] cursor-pointer group relative"
                   @click="previewImage = item.image_base64">
-                  <img :src="'data:image/jpeg;base64,' + item.image_base64" class="w-full h-full object-cover" />
+                  <img :src="toImgSrc(item.image_base64)" class="w-full h-full object-cover" />
                   <div class="absolute inset-0 bg-black/40 hidden group-hover:flex items-center justify-center"
                     @click.stop="openImageUpload(item)">
                     <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -180,7 +180,7 @@
 
     <!-- Image fullscreen preview -->
     <div v-if="previewImage" class="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4" @click="previewImage = null">
-      <img :src="'data:image/jpeg;base64,' + previewImage" class="max-w-full max-h-full rounded-xl shadow-2xl object-contain" />
+      <img :src="toImgSrc(previewImage)" class="max-w-full max-h-full rounded-xl shadow-2xl object-contain" />
     </div>
 </template>
   </div>
@@ -190,6 +190,7 @@
 import { ref, computed, reactive, onMounted} from 'vue'
 import { useAuth } from '../composables/useAuth'
 import menuData from '../data/data.json'
+import { toImgSrc } from '../utils/image'
 
 defineEmits(['back'])
 

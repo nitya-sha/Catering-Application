@@ -880,7 +880,7 @@ def get_all_retail_catalog_admin() -> dict:
     cur = conn.cursor()
     try:
         cur.execute("""
-            SELECT id, category, sku_code, item_name, description, price, unit_measure, is_available
+            SELECT id, category, sku_code, item_name, description, price, unit_measure, is_available, image_base64
             FROM RETAIL_PRODUCTS_CATALOG
             ORDER BY category, item_name
         """)
@@ -894,6 +894,7 @@ def get_all_retail_catalog_admin() -> dict:
             "price":        float(row["price"]),
             "unit_measure": row["unit_measure"],
             "is_available": bool(row["is_available"]),
+            "image_base64": row["image_base64"],
         } for row in rows]
         return {"status": "success", "data": items}
     except Exception as e:
