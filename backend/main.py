@@ -1,6 +1,9 @@
 from fastapi import FastAPI
 from routers import auth, catering, retail, agent_router # Added the catering router here
 from fastapi.middleware.cors import CORSMiddleware  # <-- Import this
+from database import run_migrations
+
+run_migrations()
 
 app = FastAPI(title="Sri Caterers Command Center API")
 

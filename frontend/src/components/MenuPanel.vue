@@ -37,6 +37,7 @@
         <table class="w-full text-sm">
           <thead>
             <tr class="bg-[#faf6f0] border-b border-[#f0e8de]">
+              <th class="text-left px-6 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Image</th>
               <th class="text-left px-6 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Item Name</th>
               <th class="text-left px-6 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Price per Plate</th>
               <th class="text-left px-6 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Actions</th>
@@ -44,6 +45,24 @@
           </thead>
           <tbody class="divide-y divide-[#f5ede4]">
             <tr v-for="item in items" :key="item.id" class="hover:bg-[#fdf9f5] transition-colors">
+              <td class="px-6 py-3">
+                <div v-if="item.image_base64"
+                  class="w-10 h-10 rounded-lg overflow-hidden border border-[#e8ddd0] cursor-pointer group relative"
+                  @click="previewImage = item.image_base64">
+                  <img :src="'data:image/jpeg;base64,' + item.image_base64" class="w-full h-full object-cover" />
+                  <div class="absolute inset-0 bg-black/40 hidden group-hover:flex items-center justify-center"
+                    @click.stop="openImageUpload(item)">
+                    <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                    </svg>
+                  </div>
+                </div>
+                <div v-else
+                  class="w-10 h-10 rounded-lg bg-[#f5f0e8] border border-[#e8ddd0] flex items-center justify-center text-[#bbb] text-xs cursor-pointer hover:border-[#7a1c2e] transition-colors"
+                  @click="openImageUpload(item)">
+                  +
+                </div>
+              </td>
               <td class="px-6 py-3 font-medium text-[#333]">{{ item.name }}</td>
               <td class="px-6 py-3">
                 <div class="flex items-center gap-1">
@@ -93,7 +112,7 @@
         </div>
         <div class="flex gap-3 mt-6">
           <button @click="saveNewItem" :disabled="addModal.loading"
-            class="flex-1 py-2.5 bg-gradient-to-r from-[#7a1c2e] to-[#a52840] text-white font-semibold rounded-lg text-sm hover:shadow-md transition-all disabled:opacity-60">
+            class="flex-1 py-2.5 bg-linear-to-r from-[#7a1c2e] to-[#a52840] text-white font-semibold rounded-lg text-sm hover:shadow-md transition-all disabled:opacity-60">
             {{ addModal.loading ? 'Adding...' : 'Add Item' }}
           </button>
           <button @click="addModal.show = false"
@@ -130,6 +149,39 @@
         </div>
       </div>
     </div>
+
+    <!-- Image Upload Modal -->
+    <div v-if="imageModal.show" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center px-4">
+      <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6">
+        <h3 class="text-lg font-bold text-[#1a1a1a] mb-4" style="font-family: 'Georgia', serif;">Update Image</h3>
+        <div v-if="imageModal.preview" class="mb-3 flex justify-center">
+          <img :src="imageModal.preview" class="w-32 h-32 rounded-xl object-cover border border-[#e8ddd0]" />
+        </div>
+        <label class="flex items-center gap-2 px-3 py-2.5 rounded-lg border border-dashed border-[#ccc] bg-[#fafafa] cursor-pointer hover:border-[#7a1c2e] transition-colors text-sm text-[#888] mb-4">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          </svg>
+          {{ imageModal.preview ? 'Change image' : 'Choose image' }}
+          <input type="file" accept="image/*" class="hidden" @change="handleMenuImageUpload" />
+        </label>
+        <p v-if="imageModal.error" class="text-red-500 text-xs mb-3">{{ imageModal.error }}</p>
+        <div class="flex gap-3">
+          <button @click="saveMenuImage" :disabled="!imageModal.base64 || imageModal.loading"
+            class="flex-1 py-2.5 bg-linear-to-r from-[#7a1c2e] to-[#a52840] text-white font-semibold rounded-lg text-sm disabled:opacity-60 transition-all">
+            {{ imageModal.loading ? 'Saving...' : 'Save Image' }}
+          </button>
+          <button @click="imageModal.show = false"
+            class="px-4 py-2.5 border border-[#ddd] text-[#555] rounded-lg text-sm hover:bg-[#f9f5f0]">
+            Cancel
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Image fullscreen preview -->
+    <div v-if="previewImage" class="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4" @click="previewImage = null">
+      <img :src="'data:image/jpeg;base64,' + previewImage" class="max-w-full max-h-full rounded-xl shadow-2xl object-contain" />
+    </div>
 </template>
   </div>
 </template>
@@ -148,6 +200,7 @@ const meals      = ['Breakfast', 'Lunch', 'Evening Tiffin', 'Dinner']
 const activeMeal = ref('Breakfast')
 const localMenu  = reactive({})
 const loading    = ref(true)
+const previewImage = ref(null)
 
 onMounted(async () => {
   try {
@@ -163,9 +216,10 @@ onMounted(async () => {
           if (!localMenu[cat]) localMenu[cat] = {}
           if (!localMenu[cat][sub]) localMenu[cat][sub] = []
           localMenu[cat][sub].push({
-            id:    item.id,
-            name:  item.item_name,
-            price: item.price,
+            id:           item.id,
+            name:         item.item_name,
+            price:        item.price,
+            image_base64: item.image_base64 || null,
           })
         })
     }
@@ -275,9 +329,7 @@ async function deleteItem() {
 // ── Price update ───────────────────────────────────────────
 async function updatePrice(item, value) {
   const price = parseFloat(value) || 0
-  // Update locally immediately
   item.price = price
-  // Update on backend
   try {
     await authFetch(`${API_BASE}/api/catering/catalog/${item.id}`, {
       method: 'PATCH',
@@ -285,6 +337,49 @@ async function updatePrice(item, value) {
     })
   } catch (e) {
     console.warn('Price update API unavailable', e)
+  }
+}
+
+// ── Image upload ───────────────────────────────────────────
+const imageModal = reactive({
+  show: false, item: null, base64: null, preview: null, loading: false, error: ''
+})
+
+function openImageUpload(item) {
+  Object.assign(imageModal, { show: true, item, base64: null, preview: null, loading: false, error: '' })
+}
+
+function handleMenuImageUpload(event) {
+  const file = event.target.files[0]
+  if (!file) return
+  const reader = new FileReader()
+  reader.onload = (e) => {
+    const dataUrl = e.target.result
+    imageModal.preview = dataUrl
+    imageModal.base64  = dataUrl.split(',')[1]
+  }
+  reader.readAsDataURL(file)
+}
+
+async function saveMenuImage() {
+  if (!imageModal.base64 || !imageModal.item) return
+  imageModal.loading = true
+  imageModal.error   = ''
+  try {
+    const res = await authFetch(`${API_BASE}/api/catering/catalog/${imageModal.item.id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ image_base64: imageModal.base64 })
+    })
+    if (res && res.ok) {
+      imageModal.item.image_base64 = imageModal.base64
+      imageModal.show = false
+    } else {
+      imageModal.error = 'Failed to save image.'
+    }
+  } catch (e) {
+    imageModal.error = 'Could not connect to server.'
+  } finally {
+    imageModal.loading = false
   }
 }
 </script>
