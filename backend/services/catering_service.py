@@ -240,17 +240,109 @@ def submit_catering_estimation(
         "order_id": order_id
     }
 
+def get_archived_leads() -> dict:
+    """Fetches all leads whose status is 'Archived' for the admin Archive tab."""
+    conn = get_db_connection()
+    cur = conn.cursor()
+    query = """
+        SELECT
+            sl.id AS lead_id,
+            u.name AS customer_name,
+            u.phone_number,
+            cf.function_name,
+            sl.event_details,
+            sl.status,
+            sl.created_at,
+            co.id AS order_id,
+            co.total_bill_amount,
+            mv.menu_json,
+            COALESCE(p.total_paid, 0) AS total_paid_amount
+        FROM SALES_LEADS sl
+        JOIN USERS u ON sl.user_id = u.id
+        JOIN CATERING_FUNCTIONS cf ON sl.function_id = cf.id
+        LEFT JOIN CATERING_ORDERS co ON sl.id = co.lead_id
+        LEFT JOIN (
+            SELECT order_id, MAX(version_number) as max_version
+            FROM MENU_VERSIONS GROUP BY order_id
+        ) latest_mv ON co.id = latest_mv.order_id
+        LEFT JOIN MENU_VERSIONS mv ON co.id = mv.order_id AND mv.version_number = latest_mv.max_version
+        LEFT JOIN (
+            SELECT reference_order_id, SUM(amount_paid) as total_paid
+            FROM PAYMENTS WHERE order_type = 'Catering' GROUP BY reference_order_id
+        ) p ON co.id = p.reference_order_id
+        WHERE sl.status = 'Archived'
+        ORDER BY sl.id DESC
+    """
+    cur.execute(query)
+    rows = cur.fetchall()
+    data = []
+    for row in rows:
+        start_date = end_date = None
+        if row["event_details"]:
+            try:
+                events = json.loads(row["event_details"])
+                dates = sorted(e["event_date"] for e in events if "event_date" in e)
+                if dates:
+                    start_date, end_date = dates[0], dates[-1]
+            except json.JSONDecodeError:
+                pass
+        menu_data = None
+        if row["menu_json"]:
+            try:
+                menu_data = json.loads(row["menu_json"])
+            except json.JSONDecodeError:
+                pass
+        total_estimate = row["total_bill_amount"] or 0.0
+        amount_paid = row["total_paid_amount"]
+        data.append({
+            "id": row["lead_id"],
+            "order_id": row["order_id"],
+            "customer_name": row["customer_name"],
+            "phone": row["phone_number"],
+            "function_type": row["function_name"],
+            "start_date": start_date,
+            "end_date": end_date,
+            "status": row["status"],
+            "created_at": row["created_at"],
+            "menu_data": menu_data,
+            "total_estimate": total_estimate,
+            "amount_paid": amount_paid,
+            "payment_made": amount_paid > 0,
+        })
+    conn.close()
+    return {"status": "success", "data": data}
+
+
+def archive_catering_lead(lead_id: int) -> dict:
+    """Soft-deletes a catering lead by setting its status to 'Archived'."""
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("SELECT id FROM SALES_LEADS WHERE id = ?", (lead_id,))
+        if not cur.fetchone():
+            return {"status": "not_found", "message": f"Lead {lead_id} not found."}
+        cur.execute("UPDATE SALES_LEADS SET status = 'Archived' WHERE id = ?", (lead_id,))
+        conn.commit()
+        return {"status": "success", "message": f"Lead {lead_id} archived."}
+    except Exception as e:
+        conn.rollback()
+        return {"status": "error", "message": str(e)}
+    finally:
+        conn.close()
+
+
 def get_all_admin_leads() -> dict:
     """
-    Fetches all leads/orders for the Admin Dashboard, including customer details, 
+    Fetches all leads/orders for the Admin Dashboard, including customer details,
     dates, billing amounts, the LATEST saved menu data, and aggregated payment details.
     Includes the IST created_at timestamp for chronological sorting.
+    Excludes archived leads.
     """
     conn = get_db_connection()
     cur = conn.cursor()
-    
+
     query = """
-        SELECT 
+        SELECT
             sl.id AS lead_id,
             u.name AS customer_name,
             u.phone_number,
@@ -266,21 +358,22 @@ def get_all_admin_leads() -> dict:
         JOIN USERS u ON sl.user_id = u.id
         JOIN CATERING_FUNCTIONS cf ON sl.function_id = cf.id
         LEFT JOIN CATERING_ORDERS co ON sl.id = co.lead_id
-        
+
         LEFT JOIN (
             SELECT order_id, MAX(version_number) as max_version
             FROM MENU_VERSIONS
             GROUP BY order_id
         ) latest_mv ON co.id = latest_mv.order_id
-        
+
         LEFT JOIN MENU_VERSIONS mv ON co.id = mv.order_id AND mv.version_number = latest_mv.max_version
-        
+
         LEFT JOIN (
             SELECT reference_order_id, SUM(amount_paid) as total_paid
             FROM PAYMENTS
             WHERE order_type = 'Catering'
             GROUP BY reference_order_id
         ) p ON co.id = p.reference_order_id
+        WHERE sl.status != 'Archived'
         ORDER BY sl.id DESC
     """
     cur.execute(query)

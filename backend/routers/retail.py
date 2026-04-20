@@ -17,6 +17,11 @@ from services.retail_service import (
 )
 from services.retail_service import get_user_delivery_addresses
 from services.retail_service import log_retail_payment, get_all_retail_catalog_admin, log_retail_payment_admin
+from services.retail_service import update_retail_order_status
+from services.retail_service import (
+    archive_retail_order, get_archived_retail_orders,
+    get_retail_order_details_admin, create_retail_order_admin,
+)
 
 # --- Pydantic Model for Batch Creation ---
 
@@ -212,6 +217,31 @@ def admin_log_retail_payment(order_id: int, request: RetailPaymentRequest):
     return result
 
 
+class RetailStatusUpdateRequest(BaseModel):
+    status: str
+
+
+class RetailWalkInRequest(BaseModel):
+    name: str
+    phone_number: str
+    delivery_address: str
+    cart_items: List[CartItem]
+    payment_made: bool = False
+    amount_paid: float = 0.0
+    delivery_date: Optional[str] = None
+
+
+@router.patch("/admin/orders/{order_id}/status", dependencies=[Depends(require_admin)])
+def update_order_status(order_id: int, request: RetailStatusUpdateRequest):
+    """Admin: update the fulfillment status of a retail order."""
+    result = update_retail_order_status(order_id, request.status)
+    if result["status"] == "not_found":
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=result["message"])
+    if result["status"] == "error":
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=result["message"])
+    return result
+
+
 @router.get("/admin/catalog", dependencies=[Depends(require_admin)])
 def fetch_admin_catalog():
     """Returns ALL retail catalog items (incl. unavailable) for admin management."""
@@ -277,6 +307,54 @@ def edit_catalog_item(item_id: int, request: RetailItemUpdate):
         )
         
     return result
+
+@router.get("/admin/orders/archived", dependencies=[Depends(require_admin)])
+def fetch_archived_retail_orders():
+    """Returns all archived retail orders for the admin Archive tab."""
+    result = get_archived_retail_orders()
+    if result["status"] == "error":
+        raise HTTPException(status_code=500, detail=result["message"])
+    return result["data"]
+
+
+@router.get("/admin/orders/{order_id}/details", dependencies=[Depends(require_admin)])
+def fetch_retail_order_details_admin(order_id: int):
+    """Admin: full itemized order details for invoice generation."""
+    result = get_retail_order_details_admin(order_id)
+    if result["status"] == "not_found":
+        raise HTTPException(status_code=404, detail=result["message"])
+    if result["status"] == "error":
+        raise HTTPException(status_code=400, detail=result["message"])
+    return result["data"]
+
+
+@router.patch("/admin/orders/{order_id}/archive", dependencies=[Depends(require_admin)])
+def archive_order(order_id: int):
+    """Soft-deletes a retail order (hides it from active dashboard)."""
+    result = archive_retail_order(order_id)
+    if result["status"] == "not_found":
+        raise HTTPException(status_code=404, detail=result["message"])
+    if result["status"] == "error":
+        raise HTTPException(status_code=400, detail=result["message"])
+    return result
+
+
+@router.post("/admin/walkin", dependencies=[Depends(require_admin)])
+def retail_walk_in_order(request: RetailWalkInRequest):
+    """Admin: create a retail order on behalf of a walk-in customer."""
+    result = create_retail_order_admin(
+        name=request.name,
+        phone_number=request.phone_number,
+        delivery_address=request.delivery_address,
+        cart_items=[item.model_dump() for item in request.cart_items],
+        payment_made=request.payment_made,
+        amount_paid=request.amount_paid,
+        delivery_date=request.delivery_date,
+    )
+    if result["status"] == "error":
+        raise HTTPException(status_code=400, detail=result["message"])
+    return result
+
 
 @router.get("/admin/orders", dependencies=[Depends(require_admin)])
 def view_all_retail_orders(
