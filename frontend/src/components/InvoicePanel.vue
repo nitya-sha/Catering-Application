@@ -280,28 +280,55 @@
 </template>
 
 <script setup>
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { useAuth } from '../composables/useAuth'
 
 defineEmits(['back'])
-const props = defineProps({ orders: { type: Array, default: () => [] } })
+const props = defineProps({
+  orders:          { type: Array,  default: () => [] },
+  initialOrderId:  { type: String, default: '' },
+})
 import menuData from '../data/data.json'
 
 const API_BASE = 'http://127.0.0.1:8000'
 const { authFetch } = useAuth()
 
 // ── Order selector lists ───────────────────────────────────
-const cateringInvoiceOrders = computed(() =>
-  props.orders.filter(o => o.type === 'Catering' && o.orderId && (o.status === 'confirmed' || o.status === 'completed'))
-)
-const retailInvoiceOrders = computed(() =>
-  props.orders.filter(o => o.type === 'Retail' && o.status !== 'cancelled')
-)
+// Normal list: only confirmed/completed. When pre-selected from Archive, inject
+// that one archived order so the <select> can display it — without adding all archived.
+const cateringInvoiceOrders = computed(() => {
+  const list = props.orders.filter(o => o.type === 'Catering' && o.orderId &&
+    ['confirmed', 'completed'].includes(o.status))
+  if (props.initialOrderId?.startsWith('c-')) {
+    const preId = Number(props.initialOrderId.slice(2))
+    if (!list.find(o => o.orderId === preId || o.id === preId)) {
+      const archived = props.orders.find(o => o.type === 'Catering' && (o.orderId === preId || o.id === preId))
+      if (archived) return [...list, archived]
+    }
+  }
+  return list
+})
+
+const retailInvoiceOrders = computed(() => {
+  const list = props.orders.filter(o => o.type === 'Retail' && o.status !== 'cancelled')
+  if (props.initialOrderId?.startsWith('r-')) {
+    const preId = Number(props.initialOrderId.slice(2))
+    if (!list.find(o => o.id === preId)) {
+      const archived = props.orders.find(o => o.type === 'Retail' && o.id === preId)
+      if (archived) return [...list, archived]
+    }
+  }
+  return list
+})
 
 // ── Selected order state ───────────────────────────────────
 const selectedOrderId    = ref('')         // 'c-{id}' or 'r-{id}'
 const retailOrderDetails = ref(null)
 const retailLoading      = ref(false)
+
+// Pre-select when opened from Archive tab
+onMounted(() => { if (props.initialOrderId) selectedOrderId.value = props.initialOrderId })
+watch(() => props.initialOrderId, (val) => { if (val) selectedOrderId.value = val })
 
 const isRetailOrder = computed(() => selectedOrderId.value.startsWith('r-'))
 
