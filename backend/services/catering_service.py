@@ -884,23 +884,22 @@ def get_full_catalog() -> dict:
     
     try:
         cur.execute("""
-            SELECT id, item_name, course_category, sub_category, price, is_available 
-            FROM CATERING_MENU_CATALOG 
+            SELECT id, item_name, course_category, sub_category, price, is_available, image_base64
+            FROM CATERING_MENU_CATALOG
             ORDER BY course_category, sub_category, item_name
         """)
         rows = cur.fetchall()
-        
+
         catalog_data = []
         for row in rows:
             catalog_data.append({
                 "id": row["id"],
                 "item_name": row["item_name"],
                 "course_category": row["course_category"],
-                # Safely handle null sub-categories by defaulting to empty string
                 "sub_category": row["sub_category"] if row["sub_category"] else "",
                 "price": float(row["price"] or 0.0),
-                # SQLite stores booleans as 1 or 0; this converts them to True/False for JSON
-                "is_available": bool(row["is_available"])
+                "is_available": bool(row["is_available"]),
+                "image_base64": row["image_base64"],
             })
             
     except Exception as e:

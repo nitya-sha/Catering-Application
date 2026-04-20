@@ -167,7 +167,8 @@
                 <thead>
                   <tr class="bg-[#faf6f0] border-b border-[#f0e8de]">
                     <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">ID</th>
-                    <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Date</th>
+                    <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Ordered</th>
+                    <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Delivery</th>
                     <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Customer</th>
                     <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Items</th>
                     <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Amount</th>
@@ -178,6 +179,7 @@
                   <tr v-for="req in archivedRetailOrders" :key="req.id" class="hover:bg-[#fdf9f5] transition-colors opacity-80">
                     <td class="px-4 py-3 font-medium text-[#555]">{{ req.id }}</td>
                     <td class="px-4 py-3 text-[#777] text-xs">{{ req.date }}</td>
+                    <td class="px-4 py-3 text-xs text-[#555]">{{ req.startDate || '—' }}</td>
                     <td class="px-4 py-3">
                       <p class="font-medium text-[#555]">{{ req.customer }}</p>
                       <p class="text-xs text-[#999]">{{ req.phone }}</p>
@@ -359,7 +361,8 @@
               <thead>
                 <tr class="bg-[#faf6f0] border-b border-[#f0e8de]">
                   <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">ID</th>
-                  <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Date</th>
+                  <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Ordered</th>
+                  <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Delivery</th>
                   <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Customer</th>
                   <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Items</th>
                   <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Amount</th>
@@ -369,9 +372,12 @@
                 </tr>
               </thead>
               <tbody class="divide-y divide-[#f5ede4]">
-                <tr v-for="req in retailOrders" :key="req.id" class="hover:bg-[#fdf9f5] transition-colors">
+                <tr v-for="req in sortedRetailOrders" :key="req.id" class="hover:bg-[#fdf9f5] transition-colors">
                   <td class="px-4 py-4 font-medium text-[#333]">{{ req.id }}</td>
                   <td class="px-4 py-4 text-[#777] text-xs">{{ req.date }}</td>
+                  <td class="px-4 py-4 text-xs font-medium" :class="isDeliveryUrgent(req.startDate) ? 'text-red-600' : 'text-[#555]'">
+                    {{ req.startDate || '—' }}
+                  </td>
                   <td class="px-4 py-4">
                     <p class="font-medium text-[#333]">{{ req.customer }}</p>
                     <p class="text-xs text-[#999] mt-0.5">{{ req.phone }}</p>
@@ -444,6 +450,7 @@
               </tbody>
             </table>
             <div v-if="retailOrders.length === 0" class="text-center py-12 text-[#aaa] text-sm">No retail orders found.</div>
+
           </div>
         </div>
 
@@ -974,6 +981,23 @@ const allOrders = computed(() =>
     ? [...backendOrders.value, ...retailOrders.value]
     : orders.value
 )
+
+const sortedRetailOrders = computed(() =>
+  [...retailOrders.value].sort((a, b) => {
+    if (!a.startDate) return 1
+    if (!b.startDate) return -1
+    return a.startDate.localeCompare(b.startDate)
+  })
+)
+
+function isDeliveryUrgent(dateStr) {
+  if (!dateStr) return false
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  const delivery = new Date(dateStr)
+  const diffDays = (delivery - today) / 86400000
+  return diffDays <= 1
+}
 
 // ── Stats ──────────────────────────────────────────────────
 const completedRevenue = computed(() =>
