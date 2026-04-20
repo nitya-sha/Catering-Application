@@ -92,6 +92,7 @@ class UpdateItemRequest(BaseModel):
     price: float = None
     is_mandatory: bool = None
     is_available: bool = None
+    image_base64: str = None
 
 class InquiryRequest(BaseModel):
     phone_number: str
