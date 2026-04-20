@@ -137,8 +137,13 @@
                   <td class="px-4 py-4 text-[#666] text-xs">{{ req.functionType }}</td>
                   <td class="px-4 py-4 font-semibold text-[#555]">₹{{ req.amount.toLocaleString('en-IN') }}</td>
                   <td class="px-4 py-4">
-                    <span v-if="req.paymentMade" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700">Paid</span>
-                    <span v-else class="px-2.5 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-500">Unpaid</span>
+                    <span :class="{
+                      'bg-emerald-100 text-emerald-700': req.paymentStatus === 'paid',
+                      'bg-blue-100 text-blue-700':      req.paymentStatus === 'partial',
+                      'bg-gray-100 text-gray-500':      req.paymentStatus === 'unpaid',
+                    }" class="px-2.5 py-1 rounded-full text-xs font-semibold">
+                      {{ req.paymentStatus === 'paid' ? 'Paid' : req.paymentStatus === 'partial' ? 'Partial' : 'Unpaid' }}
+                    </span>
                   </td>
                   <td class="px-4 py-4">
                     <button @click="viewOrder(req)"
@@ -187,8 +192,13 @@
                     <td class="px-4 py-3 text-xs text-[#777] max-w-50 truncate" :title="req.items">{{ req.items }}</td>
                     <td class="px-4 py-3 font-semibold text-[#555]">₹{{ req.amount.toLocaleString('en-IN') }}</td>
                     <td class="px-4 py-3">
-                      <span v-if="req.paymentMade" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700">Paid</span>
-                      <span v-else class="px-2.5 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-500">Unpaid</span>
+                      <span :class="{
+                        'bg-emerald-100 text-emerald-700': req.paymentStatus === 'paid',
+                        'bg-blue-100 text-blue-700':      req.paymentStatus === 'partial',
+                        'bg-gray-100 text-gray-500':      req.paymentStatus === 'unpaid',
+                      }" class="px-2.5 py-1 rounded-full text-xs font-semibold">
+                        {{ req.paymentStatus === 'paid' ? 'Paid' : req.paymentStatus === 'partial' ? 'Partial' : 'Unpaid' }}
+                      </span>
                     </td>
                   </tr>
                 </tbody>
@@ -387,12 +397,12 @@
                   </td>
                   <td class="px-4 py-4 font-semibold text-[#333]">₹{{ req.amount.toLocaleString('en-IN') }}</td>
                   <td class="px-4 py-4">
-                    <span v-if="req.paymentMade"
-                      class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700">
-                      Prepaid
-                    </span>
-                    <span v-else class="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-700">
-                      COD
+                    <span :class="{
+                      'bg-emerald-100 text-emerald-700': req.paymentStatus === 'paid',
+                      'bg-blue-100 text-blue-700':      req.paymentStatus === 'partial',
+                      'bg-amber-100 text-amber-700':    req.paymentStatus === 'unpaid',
+                    }" class="px-2.5 py-1 rounded-full text-xs font-semibold">
+                      {{ req.paymentStatus === 'paid' ? 'Prepaid' : req.paymentStatus === 'partial' ? 'Partial' : 'COD' }}
                     </span>
                   </td>
                   <td class="px-4 py-4">
@@ -423,8 +433,8 @@
                         <option>Delivered</option>
                         <option>Cancelled</option>
                       </select>
-                      <!-- Payment button — COD unpaid orders -->
-                      <button v-if="!req.paymentMade && req.retailStatus !== 'Cancelled'"
+                      <!-- Payment button — unpaid or partial orders -->
+                      <button v-if="req.paymentStatus !== 'paid' && req.retailStatus !== 'Cancelled'"
                         @click="openAdminPayment(req)"
                         class="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#3a5a8a]
                                border border-[#3a5a8a]/30 rounded-lg hover:bg-[#3a5a8a]/5 transition-colors whitespace-nowrap">
@@ -643,22 +653,36 @@
         </svg>
       </button>
     </div>
-    <div class="bg-[#f9f5f0] rounded-xl p-4 mb-4 space-y-2 text-sm">
-      <div class="flex flex-col gap-0.5">
-        <span class="text-[#777]">Function</span>
-        <span class="font-medium">{{ adminPaymentOrder.functionType }}</span>
+    <div class="bg-[#f9f5f0] rounded-xl p-4 mb-4 text-sm space-y-2">
+      <div class="flex flex-col gap-0.5 pb-2 border-b border-[#ede6dc]">
+        <span class="text-[#777] text-xs uppercase tracking-wide">{{ adminPaymentOrder.type === 'Retail' ? 'Order' : 'Function' }}</span>
+        <span class="font-medium text-[#333]">{{ adminPaymentOrder.functionType }}</span>
+      </div>
+      <div class="flex justify-between pt-1">
+        <span class="text-[#777]">Total Amount</span>
+        <span class="font-semibold text-[#333]">₹{{ adminPaymentOrder.amount.toLocaleString('en-IN') }}</span>
       </div>
       <div class="flex justify-between">
-        <span class="text-[#777]">Total Amount</span>
-        <span class="font-medium">₹{{ adminPaymentOrder.amount.toLocaleString('en-IN') }}</span>
+        <span class="text-[#777]">Advance Paid</span>
+        <span class="font-semibold" :class="adminPaymentOrder.amountPaid > 0 ? 'text-emerald-600' : 'text-[#aaa]'">
+          ₹{{ (adminPaymentOrder.amountPaid || 0).toLocaleString('en-IN') }}
+        </span>
+      </div>
+      <div class="flex justify-between pt-1 border-t border-[#ede6dc]">
+        <span class="font-medium text-[#555]">Balance Due</span>
+        <span class="font-bold text-[#7a1c2e]">
+          ₹{{ Math.max(0, adminPaymentOrder.amount - (adminPaymentOrder.amountPaid || 0)).toLocaleString('en-IN') }}
+        </span>
       </div>
     </div>
     <div class="space-y-4">
       <div>
-        <label class="block text-sm font-medium text-[#444] mb-1.5">Amount Paid (₹)</label>
+        <label class="block text-sm font-medium text-[#444] mb-1.5">Amount to Record Now (₹)</label>
         <input v-model.number="adminPaymentForm.amount_paid" type="number" min="0"
+          placeholder="Enter amount received"
           class="w-full px-3 py-2.5 rounded-lg border border-[#ddd] bg-[#fafafa] text-sm
-                 focus:outline-none focus:border-[#7a1c2e]" />
+                 focus:outline-none focus:border-[#7a1c2e] placeholder:text-[#bbb]" />
+        <p class="text-xs text-[#aaa] mt-1">This amount will be added to the payment record.</p>
       </div>
       <div>
         <label class="block text-sm font-medium text-[#444] mb-1.5">Payment Type</label>
@@ -675,7 +699,7 @@
       <p v-if="adminPaymentSuccess" class="text-green-600 text-xs">Payment logged successfully!</p>
       <div class="flex gap-3">
         <button @click="submitAdminPayment" :disabled="adminPaymentLoading"
-          class="flex-1 py-2.5 bg-gradient-to-r from-[#7a1c2e] to-[#a52840] text-white font-semibold
+          class="flex-1 py-2.5 bg-linear-to-r from-[#7a1c2e] to-[#a52840] text-white font-semibold
                  rounded-lg text-sm hover:shadow-md transition-all disabled:opacity-60">
           {{ adminPaymentLoading ? 'Saving...' : 'Log Payment' }}
         </button>
@@ -853,20 +877,23 @@ const actionTabs = [
 ]
 
 function normalizeRetailOrder(o) {
-  const rawStatus = o.status || 'Order Placed'
+  const rawStatus  = o.status || 'Order Placed'
+  const amountPaid = o.amount_paid  || 0
+  const amount     = o.total_cost   || 0
   const status = rawStatus === 'Delivered' || rawStatus === 'Completed' ? 'completed'
     : rawStatus === 'Cancelled' ? 'cancelled'
     : 'pending'
   return {
-    id:           o.order_id,
-    customer:     o.customer_name || '',
-    phone:        o.phone_number  || '',
-    type:         'Retail',
-    functionType: 'Retail Order',
-    items:        o.items_summary || '—',
-    amount:       o.total_cost    || 0,
-    amountPaid:   o.amount_paid   || 0,
-    paymentMade:  o.payment_made  || false,
+    id:            o.order_id,
+    customer:      o.customer_name || '',
+    phone:         o.phone_number  || '',
+    type:          'Retail',
+    functionType:  'Retail Order',
+    items:         o.items_summary || '—',
+    amount,
+    amountPaid,
+    paymentMade:   amountPaid > 0,
+    paymentStatus: paymentStatus(amountPaid, amount),
     date:         o.created_at?.split(' ')[0] || '',
     startDate:    o.delivery_date || '',
     endDate:      o.delivery_date || '',
@@ -1203,15 +1230,24 @@ async function submitWalkIn() {
 }
 const handleLogout = () => { logout(); router.push('/login') }
 
+function paymentStatus(amountPaid, total) {
+  if (!amountPaid || amountPaid <= 0) return 'unpaid'
+  if (amountPaid < total)             return 'partial'
+  return 'paid'
+}
+
 function normalizeCateringRow(o) {
+  const amountPaid = o.amount_paid || 0
+  const amount     = o.total_estimate || 0
   return {
     id:           o.id || o.lead_id,
     customer:     o.customer_name || '',
     phone:        o.phone         || '',
     functionType: o.function_type || '',
-    amount:       o.total_estimate || 0,
-    amountPaid:   o.amount_paid    || 0,
-    paymentMade:  o.payment_made   || false,
+    amount,
+    amountPaid,
+    paymentMade:  amountPaid > 0,
+    paymentStatus: paymentStatus(amountPaid, amount),
     startDate:    o.start_date     || '',
     endDate:      o.end_date       || '',
     orderId:      o.order_id       || null,
@@ -1351,7 +1387,7 @@ const adminPaymentForm    = ref({ amount_paid: 0, payment_type: 'Cash' })
 
 function openAdminPayment(order) {
   adminPaymentOrder.value   = order
-  adminPaymentForm.value    = { amount_paid: Math.round(order.amount * 0.2), payment_type: 'Cash' }
+  adminPaymentForm.value    = { amount_paid: null, payment_type: 'Cash' }
   adminPaymentError.value   = ''
   adminPaymentSuccess.value = false
 }
@@ -1374,8 +1410,10 @@ async function submitAdminPayment() {
       // Update local state so UI reflects change immediately
       const target = (o.type === 'Retail' ? retailOrders : backendOrders).value.find(r => r.id === o.id)
       if (target) {
-        target.paymentMade = true
-        target.amountPaid  = adminPaymentForm.value.amount_paid
+        const newAmountPaid    = (target.amountPaid || 0) + (adminPaymentForm.value.amount_paid || 0)
+        target.amountPaid      = newAmountPaid
+        target.paymentMade     = newAmountPaid > 0
+        target.paymentStatus   = paymentStatus(newAmountPaid, target.amount)
       }
       setTimeout(() => { adminPaymentOrder.value = null }, 2000)
     } else {
