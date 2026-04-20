@@ -4,7 +4,7 @@
 
             <!-- Header -->
             <div class="mb-8">
-                <button @click="router.push('/snacks')"
+                <button @click="router.push('/retail')"
                     class="flex items-center gap-1.5 text-sm text-[#555] hover:text-[#7a1c2e] transition-colors mb-4">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -20,7 +20,7 @@
             <div v-if="!cartItems.length"
                 class="bg-white rounded-2xl border border-[#e8ddd0] p-12 text-center shadow-sm">
                 <p class="text-[#888] text-sm mb-4">Your cart is empty.</p>
-                <RouterLink to="/snacks"
+                <RouterLink to="/retail"
                     class="inline-block px-5 py-2.5 bg-[#7a1c2e] text-white text-sm font-semibold rounded-lg hover:bg-[#8f2035] transition-colors">
                     Browse Sweets & Savouries
                 </RouterLink>
@@ -292,7 +292,7 @@ async function placeOrder() {
 
         // Success — clear cart and redirect to order history (snacks tab)
         clearCart()
-        router.push('/my-orders?tab=snacks')
+        router.push('/my-orders?tab=retail')
     } catch (e) {
         submitError.value = e.message || 'Could not connect to server. Please try again.'
     } finally {

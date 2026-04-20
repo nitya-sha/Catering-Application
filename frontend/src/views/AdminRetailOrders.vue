@@ -26,7 +26,7 @@
             <div class="bg-white rounded-2xl border border-[#e8ddd0] shadow-sm p-5 mb-5">
                 <!-- Order type filter -->
                 <div class="flex gap-2 mb-4">
-                    <button v-for="t in ['All', 'Catering', 'Snacks']" :key="t"
+                    <button v-for="t in ['All', 'Catering', 'Retail']" :key="t"
                         @click="orderType = t"
                         :class="orderType === t
                             ? 'bg-[#7a1c2e] text-white'
@@ -122,7 +122,7 @@
                                         ? 'bg-[#7a1c2e]/10 text-[#7a1c2e]'
                                         : 'bg-amber-100 text-amber-700'"
                                         class="px-2.5 py-1 rounded-md text-xs font-semibold whitespace-nowrap">
-                                        {{ order.orderType === 'Catering' ? '🍽 Catering' : '🍬 Snacks' }}
+                                        {{ order.orderType === 'Catering' ? '🍽 Catering' : '🍬 Retail' }}
                                     </span>
                                 </td>
                                 <td class="px-5 py-4">
@@ -244,7 +244,7 @@ const appliedFilters = reactive({ start_date: '', end_date: '', status_filter: '
 const displayedOrders = computed(() => {
     return allOrders.value.filter(o => {
         if (orderType.value === 'Catering' && o.orderType !== 'Catering') return false
-        if (orderType.value === 'Snacks'   && o.orderType !== 'Retail')   return false
+        if (orderType.value === 'Retail'   && o.orderType !== 'Retail')   return false
         if (appliedFilters.start_date && o.order_date < appliedFilters.start_date) return false
         if (appliedFilters.end_date   && o.order_date > appliedFilters.end_date)   return false
         if (appliedFilters.status_filter &&

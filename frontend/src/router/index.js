@@ -5,7 +5,7 @@ import Register from '../views/Register.vue'
 import AdminDashboard from '../views/AdminDashboard.vue'
 import GetEstimate from '../views/GetEstimate.vue'
 import Menu from '../views/Menu.vue'
-import Snacks from '../views/Snacks.vue'
+import Retail from '../views/Retail.vue'
 
 // ── Auth guard helpers ─────────────────────────────────────
 function requireAuth() {
@@ -32,7 +32,7 @@ const routes = [
   { path: '/estimate', component: GetEstimate },
 
   // ── Retail storefront — PUBLIC browsing, auth only at checkout ──
-  { path: '/snacks', component: Snacks },
+  { path: '/retail', component: Retail },
 
   // ── Retail: Phase 2 — customer auth required ─────────────
   {
@@ -42,7 +42,7 @@ const routes = [
   },
   {
     path: '/retail/my-orders',
-    redirect: '/my-orders?tab=snacks',
+    redirect: '/my-orders?tab=retail',
   },
   {
     path: '/retail/my-orders/:id',

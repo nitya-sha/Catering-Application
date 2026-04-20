@@ -287,8 +287,8 @@
         </div>
       </div>
 
-      <!-- Snacks Orders Tab -->
-      <div v-if="activeTab === 'snacks'">
+      <!-- Retail Orders Tab -->
+      <div v-if="activeTab === 'retail'">
         <div v-if="retailLoading" class="flex justify-center py-16">
           <svg class="w-7 h-7 animate-spin text-[#7a1c2e]" fill="none" viewBox="0 0 24 24">
             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
@@ -301,8 +301,8 @@
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
             </svg>
           </div>
-          <p class="text-[#aaa] text-sm mb-3">No snacks orders yet.</p>
-          <RouterLink to="/snacks" class="text-sm text-[#7a1c2e] font-semibold hover:underline">
+          <p class="text-[#aaa] text-sm mb-3">No retail orders yet.</p>
+          <RouterLink to="/retail" class="text-sm text-[#7a1c2e] font-semibold hover:underline">
             Browse Sweets & Savouries →
           </RouterLink>
         </div>
@@ -655,7 +655,7 @@ const allMenuItems = (() => {
 })()
 
 // ── State ──
-const activeTab     = ref(route.query.tab === 'snacks' ? 'snacks' : 'estimates')
+const activeTab     = ref(route.query.tab === 'retail' ? 'retail' : 'estimates')
 const selectedDraft = ref(null)
 const orderToCancel = ref(null)
 const viewingOrderDay = ref(null) // { order, day, idx }
@@ -832,7 +832,7 @@ const myHistory   = computed(() => myOrders.value.filter(o => o.type === 'Snack'
 const tabs = computed(() => [
   { key: 'estimates', label: 'Catering Estimates', count: myEstimates.value.length },
   { key: 'history',   label: 'Order History',      count: myHistory.value.length   },
-  { key: 'snacks',    label: 'Snacks Orders',       count: retailOrders.value.length },
+  { key: 'retail',    label: 'Retail Orders',        count: retailOrders.value.length },
 ])
 
 // ── helpers ──────────────────────────────────────────────

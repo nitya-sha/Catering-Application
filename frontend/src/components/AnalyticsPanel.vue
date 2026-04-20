@@ -57,7 +57,7 @@
             </div>
             <div class="flex items-center gap-2 text-sm">
               <div class="w-3 h-3 rounded-full bg-[#2d5a27]"></div>
-              <span class="text-[#555]">Snacks</span>
+              <span class="text-[#555]">Retail</span>
               <span class="font-bold text-[#333]">{{ snackPct }}%</span>
             </div>
           </div>
@@ -262,7 +262,7 @@ function buildCharts() {
   charts.push(new Chart(typeChartRef.value, {
     type: 'doughnut',
     data: {
-      labels: ['Catering', 'Snacks'],
+      labels: ['Catering', 'Retail'],
       datasets: [{ data: [cateringCount.value || 1, snackCount.value || 1],
         backgroundColor: ['#c47a1e', '#2d5a27'], borderWidth: 0, hoverOffset: 4 }]
     },

@@ -123,7 +123,7 @@ const navLinks = computed(() => {
       { label: 'Chat', to: '/chat' },
       { label: 'Home',            to: '/'        },
       { label: 'Get Estimate',    to: '/estimate' },
-      { label: 'Snacks & Sweets', to: '/snacks'   },
+      { label: 'Retail',          to: '/retail'   },
     ]
   }
   if (adminUser.value) {
@@ -135,7 +135,7 @@ const navLinks = computed(() => {
   return [
     { label: 'Home',            to: '/'         },
     { label: 'Get Estimate',    to: '/estimate' },
-    { label: 'Snacks & Sweets', to: '/snacks'   },
+    { label: 'Retail',          to: '/retail'   },
     { label: 'My Orders',       to: '/my-orders' },
   ]
 })
