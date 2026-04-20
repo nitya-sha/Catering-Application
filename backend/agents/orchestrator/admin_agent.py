@@ -61,8 +61,15 @@ Responsibilities:
 # Agent builder
 # -------------------------
 
-def build_admin_agent():
-    model = os.getenv("LLM_MODEL", "gemini-2.0-flash").strip()
+FALLBACK_MODELS = [
+    "gemini-2.5-flash-lite",
+    "gemini-2.5-flash",
+    "gemini-3.1-flash-lite-preview",
+    "gemini-3-flash-preview",
+]
+
+
+def build_admin_agent(model: str = FALLBACK_MODELS[0]) -> Agent:
     return Agent(
         name="admin_orchestrator",
         model=model,

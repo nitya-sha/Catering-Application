@@ -26,6 +26,7 @@ from services.catering_service import modify_procurement_details
 from services.catering_service import process_catering_lead_payment
 from services.catering_service import admin_add_catering_payment
 from services.catering_service import process_admin_walk_in_inquiry
+from services.catering_service import archive_catering_lead, get_archived_leads
 
 
 
@@ -492,6 +493,26 @@ def pay_for_catering_lead(lead_id: int, request: CateringPaymentRequest, current
             detail=result["message"]
         )
         
+    return result
+
+
+@router.get("/admin/leads/archived", dependencies=[Depends(require_admin)])
+def fetch_archived_leads():
+    """Returns all archived catering leads for the admin Archive tab."""
+    result = get_archived_leads()
+    if result["status"] == "error":
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=result["message"])
+    return result
+
+
+@router.patch("/leads/{lead_id}/archive", dependencies=[Depends(require_admin)])
+def archive_lead(lead_id: int):
+    """Soft-deletes a catering lead by marking it Archived (hidden from dashboard)."""
+    result = archive_catering_lead(lead_id)
+    if result["status"] == "not_found":
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=result["message"])
+    if result["status"] == "error":
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=result["message"])
     return result
 
 

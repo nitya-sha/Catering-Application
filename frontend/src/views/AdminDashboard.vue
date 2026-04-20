@@ -29,7 +29,7 @@
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
           <div class="bg-white rounded-xl border border-[#e8ddd0] p-5 shadow-sm">
             <div class="flex items-center gap-4">
-              <div class="w-12 h-12 rounded-xl bg-[#7a1c2e] flex items-center justify-center flex-shrink-0">
+              <div class="w-12 h-12 rounded-xl bg-[#7a1c2e] flex items-center justify-center shrink-0">
                 <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                     d="M9 8h6m-5 0a3 3 0 110 6H9l3 3m-3-6h6m6 1a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -43,7 +43,7 @@
           </div>
           <div class="bg-white rounded-xl border border-[#e8ddd0] p-5 shadow-sm">
             <div class="flex items-center gap-4">
-              <div class="w-12 h-12 rounded-xl bg-[#2d5a27] flex items-center justify-center flex-shrink-0">
+              <div class="w-12 h-12 rounded-xl bg-[#2d5a27] flex items-center justify-center shrink-0">
                 <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                     d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
@@ -57,7 +57,7 @@
           </div>
           <div class="bg-white rounded-xl border border-[#e8ddd0] p-5 shadow-sm">
             <div class="flex items-center gap-4">
-              <div class="w-12 h-12 rounded-xl bg-[#c47a1e] flex items-center justify-center flex-shrink-0">
+              <div class="w-12 h-12 rounded-xl bg-[#c47a1e] flex items-center justify-center shrink-0">
                 <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                     d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -71,7 +71,7 @@
           </div>
           <div class="bg-white rounded-xl border border-[#e8ddd0] p-5 shadow-sm">
             <div class="flex items-center gap-4">
-              <div class="w-12 h-12 rounded-xl bg-[#3a5a8a] flex items-center justify-center flex-shrink-0">
+              <div class="w-12 h-12 rounded-xl bg-[#3a5a8a] flex items-center justify-center shrink-0">
                 <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                     d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -94,28 +94,21 @@
           </button>
         </div>
 
-        <!-- Orders Table -->
-        <div v-if="activeTab === 'orders'" class="bg-white rounded-xl border border-[#e8ddd0] shadow-sm overflow-hidden">
-        <div class="px-6 py-4 border-b border-[#f0e8de] flex items-center justify-between gap-4">
-           <div class="flex items-center justify-between w-full">
-  <h2 class="text-lg font-semibold text-[#1a1a1a]" style="font-family: 'Georgia', serif;">All Service Requests</h2>
-  <RouterLink to="/estimate?walkin=true"
-    class="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white
-           bg-[#7a1c2e] rounded-lg hover:bg-[#8f2035] transition-colors">
-    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
-    </svg>
-    New Walk-in Order
-  </RouterLink>
-</div> 
-            <div class="flex gap-2">
-              <button v-for="filter in ['All', 'Catering', 'Retail']" :key="filter"
-                @click="activeFilter = filter"
-                :class="activeFilter === filter ? 'bg-[#f5f0e8] text-[#7a1c2e] font-semibold border border-[#ddd]' : 'text-[#888] hover:text-[#555]'"
-                class="px-3 py-1.5 rounded-lg text-sm transition-all duration-150">
-                {{ filter }}
-              </button>
+        <!-- Archive Table -->
+        <div v-if="activeTab === 'archive'" class="bg-white rounded-xl border border-[#e8ddd0] shadow-sm overflow-hidden">
+          <div class="px-6 py-4 border-b border-[#f0e8de] flex items-center justify-between">
+            <div>
+              <h2 class="text-lg font-semibold text-[#1a1a1a]" style="font-family: 'Georgia', serif;">Archived Catering Orders</h2>
+              <p class="text-xs text-[#999] mt-0.5">Read-only view of orders removed from the active dashboard</p>
             </div>
+            <button @click="fetchArchivedOrders"
+              class="flex items-center gap-1.5 px-3 py-1.5 text-xs text-[#555] border border-[#ddd] rounded-lg hover:bg-[#f5f0e8]">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                  d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+              </svg>
+              Refresh
+            </button>
           </div>
           <div class="overflow-x-auto">
             <table class="w-full text-sm">
@@ -124,27 +117,149 @@
                   <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">ID</th>
                   <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Event Date</th>
                   <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Customer</th>
-                  <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Type</th>
+                  <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Function</th>
                   <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Amount</th>
-                  <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Status</th>
-                  <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Action</th>
+                  <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Paid</th>
+                  <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">View</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-[#f5ede4]">
-                <tr v-for="req in filteredRequests" :key="req.id" class="hover:bg-[#fdf9f5] transition-colors">
+                <tr v-for="req in archivedOrders" :key="req.id" class="hover:bg-[#fdf9f5] transition-colors opacity-80">
+                  <td class="px-4 py-4 font-medium text-[#555]">{{ req.id }}</td>
+                  <td class="px-4 py-4 text-[#777]">
+                    {{ req.startDate }}
+                    <span v-if="req.endDate && req.endDate !== req.startDate"> → {{ req.endDate }}</span>
+                  </td>
+                  <td class="px-4 py-4">
+                    <p class="font-medium text-[#555]">{{ req.customer }}</p>
+                    <p class="text-xs text-[#999] mt-0.5">{{ req.phone }}</p>
+                  </td>
+                  <td class="px-4 py-4 text-[#666] text-xs">{{ req.functionType }}</td>
+                  <td class="px-4 py-4 font-semibold text-[#555]">₹{{ req.amount.toLocaleString('en-IN') }}</td>
+                  <td class="px-4 py-4">
+                    <span v-if="req.paymentMade" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700">Paid</span>
+                    <span v-else class="px-2.5 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-500">Unpaid</span>
+                  </td>
+                  <td class="px-4 py-4">
+                    <button @click="viewOrder(req)"
+                      class="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#555]
+                             border border-[#ddd] rounded-lg hover:bg-[#f5f0e8] transition-colors">
+                      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                      </svg>
+                      View
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+            <div v-if="archivedOrders.length === 0" class="text-center py-12 text-[#aaa] text-sm">No archived catering orders.</div>
+          </div>
+
+          <!-- Archived Retail Orders -->
+          <div class="border-t border-[#f0e8de]">
+            <div class="px-6 py-3 bg-[#faf6f0]">
+              <h3 class="text-sm font-semibold text-[#555]">🍬 Archived Retail Orders ({{ archivedRetailOrders.length }})</h3>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm">
+                <thead>
+                  <tr class="bg-[#faf6f0] border-b border-[#f0e8de]">
+                    <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">ID</th>
+                    <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Date</th>
+                    <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Customer</th>
+                    <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Items</th>
+                    <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Amount</th>
+                    <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Payment</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-[#f5ede4]">
+                  <tr v-for="req in archivedRetailOrders" :key="req.id" class="hover:bg-[#fdf9f5] transition-colors opacity-80">
+                    <td class="px-4 py-3 font-medium text-[#555]">{{ req.id }}</td>
+                    <td class="px-4 py-3 text-[#777] text-xs">{{ req.date }}</td>
+                    <td class="px-4 py-3">
+                      <p class="font-medium text-[#555]">{{ req.customer }}</p>
+                      <p class="text-xs text-[#999]">{{ req.phone }}</p>
+                    </td>
+                    <td class="px-4 py-3 text-xs text-[#777] max-w-50 truncate" :title="req.items">{{ req.items }}</td>
+                    <td class="px-4 py-3 font-semibold text-[#555]">₹{{ req.amount.toLocaleString('en-IN') }}</td>
+                    <td class="px-4 py-3">
+                      <span v-if="req.paymentMade" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700">Paid</span>
+                      <span v-else class="px-2.5 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-500">Unpaid</span>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+              <div v-if="archivedRetailOrders.length === 0" class="text-center py-8 text-[#aaa] text-sm">No archived retail orders.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Orders Table -->
+        <div v-if="activeTab === 'orders'" class="bg-white rounded-xl border border-[#e8ddd0] shadow-sm overflow-hidden">
+          <!-- Header -->
+          <div class="px-6 py-4 border-b border-[#f0e8de]">
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="text-lg font-semibold text-[#1a1a1a]" style="font-family: 'Georgia', serif;">Service Requests</h2>
+              <RouterLink to="/estimate?walkin=true"
+                class="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white
+                       bg-[#7a1c2e] rounded-lg hover:bg-[#8f2035] transition-colors">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+                </svg>
+                New Walk-in Order
+              </RouterLink>
+            </div>
+            <!-- Sub-tabs -->
+            <div class="flex gap-2">
+              <button @click="orderSubTab = 'catering'"
+                :class="orderSubTab === 'catering' ? 'bg-[#7a1c2e] text-white' : 'bg-[#f5f0e8] text-[#7a1c2e] hover:bg-[#ede5db]'"
+                class="px-4 py-1.5 rounded-lg text-sm font-medium transition-all">
+                🍽️ Catering ({{ backendOrders.length }})
+              </button>
+              <button @click="orderSubTab = 'retail'"
+                :class="orderSubTab === 'retail' ? 'bg-[#7a1c2e] text-white' : 'bg-[#f5f0e8] text-[#7a1c2e] hover:bg-[#ede5db]'"
+                class="px-4 py-1.5 rounded-lg text-sm font-medium transition-all">
+                🍬 Retail ({{ retailOrders.length }})
+              </button>
+              <button v-if="orderSubTab === 'retail'" @click="openWalkIn"
+                class="ml-auto flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white
+                       bg-[#2d5a27] rounded-lg hover:bg-[#3a7034] transition-colors">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+                </svg>
+                New Retail Walk-in
+              </button>
+            </div>
+          </div>
+
+          <!-- ── CATERING TAB ── -->
+          <div v-if="orderSubTab === 'catering'" class="overflow-x-auto">
+            <table class="w-full text-sm">
+              <thead>
+                <tr class="bg-[#faf6f0] border-b border-[#f0e8de]">
+                  <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">ID</th>
+                  <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Event Date</th>
+                  <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Customer</th>
+                  <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Function</th>
+                  <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Amount</th>
+                  <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Status</th>
+                  <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Actions</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-[#f5ede4]">
+                <tr v-for="req in backendOrders" :key="req.id" class="hover:bg-[#fdf9f5] transition-colors">
                   <td class="px-4 py-4 font-medium text-[#333]">{{ req.id }}</td>
                   <td class="px-4 py-4 text-[#777]">
-  {{ req.startDate }}
-  <span v-if="req.endDate && req.endDate !== req.startDate"> → {{ req.endDate }}</span>
-</td>
+                    {{ req.startDate }}
+                    <span v-if="req.endDate && req.endDate !== req.startDate"> → {{ req.endDate }}</span>
+                  </td>
                   <td class="px-4 py-4">
                     <p class="font-medium text-[#333]">{{ req.customer }}</p>
                     <p class="text-xs text-[#999] mt-0.5">{{ req.phone }}</p>
                   </td>
-                  <td class="px-4 py-4">
-                    <span :class="req.type === 'Catering' ? 'bg-[#7a1c2e]/10 text-[#7a1c2e]' : 'bg-[#1a1a1a]/10 text-[#333]'"
-                      class="px-2.5 py-1 rounded-md text-xs font-semibold">{{ req.type }}</span>
-                  </td>
+                  <td class="px-4 py-4 text-[#555] text-xs">{{ req.functionType }}</td>
                   <td class="px-4 py-4 font-semibold text-[#333]">₹{{ req.amount.toLocaleString('en-IN') }}</td>
                   <td class="px-4 py-4">
                     <span :class="{
@@ -158,9 +273,9 @@
                     </span>
                   </td>
                   <td class="px-4 py-4">
-                    <div class="flex items-center gap-2">
-                      <!-- View button — catering only (popup shows catering-specific day/meal data) -->
-                      <button v-if="req.type === 'Catering'" @click="viewOrder(req)"
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <!-- View -->
+                      <button @click="viewOrder(req)"
                         class="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#555]
                                border border-[#ddd] rounded-lg hover:bg-[#f5f0e8] transition-colors whitespace-nowrap">
                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -169,12 +284,8 @@
                         </svg>
                         View
                       </button>
-                      <!-- Items summary for snacks rows -->
-                      <span v-if="req.type === 'Retail'" class="text-xs text-[#777] max-w-[200px] truncate" :title="req.items">
-                        {{ req.items || '—' }}
-                      </span>
-                      <!-- Status dropdown — catering only -->
-                      <select v-if="req.type === 'Catering'" :value="req.status" @change="handleStatusUpdate(req.id, $event.target.value)"
+                      <!-- Status dropdown -->
+                      <select :value="req.status" @change="handleStatusUpdate(req.id, $event.target.value)"
                         class="text-xs px-2 py-1.5 rounded-lg border border-[#ddd] bg-white text-[#555]
                                focus:outline-none focus:border-[#7a1c2e] cursor-pointer">
                         <option value="draft">Draft</option>
@@ -183,36 +294,27 @@
                         <option value="completed">Completed</option>
                         <option value="cancelled">Cancelled</option>
                       </select>
-                      <!-- Create Order button — for incomplete leads with no order_id -->
-<RouterLink v-if="req.type === 'Catering' && !req.orderId" :to="`/estimate?edit=${req.id}`"
-  class="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#2d5a27]
-         border border-[#2d5a27]/30 rounded-lg hover:bg-[#2d5a27]/5 transition-colors whitespace-nowrap">
-  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
-  </svg>
-  Create Order
-</RouterLink>
-<!-- Edit button — for orders with order_id -->
-<RouterLink v-if="req.type === 'Catering' && req.orderId" :to="`/estimate?edit=${req.id}`"
-  class="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#7a1c2e]
-         border border-[#7a1c2e]/30 rounded-lg hover:bg-[#7a1c2e]/5 transition-colors whitespace-nowrap">
-  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-      d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-  </svg>
-  Edit
-</RouterLink>
-                      <!-- Delete button — only for catering orders -->
-                      <button v-if="req.type === 'Catering' && req.orderId" @click="deleteOrder(req)"
-                        class="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-red-500
-                               border border-red-200 rounded-lg hover:bg-red-50 transition-colors whitespace-nowrap">
+                      <!-- Create Order -->
+                      <RouterLink v-if="!req.orderId" :to="`/estimate?edit=${req.id}`"
+                        class="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#2d5a27]
+                               border border-[#2d5a27]/30 rounded-lg hover:bg-[#2d5a27]/5 transition-colors whitespace-nowrap">
                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
                         </svg>
-                        Delete
-                      </button>
-                      <!-- Procurement button — only for confirmed/completed orders with orderId -->
-                      <button v-if="req.type === 'Catering' && req.orderId && (req.status === 'confirmed' || req.status === 'completed')"
+                        Create Order
+                      </RouterLink>
+                      <!-- Edit -->
+                      <RouterLink v-if="req.orderId" :to="`/estimate?edit=${req.id}`"
+                        class="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#7a1c2e]
+                               border border-[#7a1c2e]/30 rounded-lg hover:bg-[#7a1c2e]/5 transition-colors whitespace-nowrap">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                        </svg>
+                        Edit
+                      </RouterLink>
+                      <!-- Procurement -->
+                      <button v-if="req.orderId && (req.status === 'confirmed' || req.status === 'completed')"
                         @click="openProcurement(req)"
                         class="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#2d5a27]
                                border border-[#2d5a27]/30 rounded-lg hover:bg-[#2d5a27]/5 transition-colors whitespace-nowrap">
@@ -221,36 +323,128 @@
                             d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
                         </svg>
                         Procurement
-                   </button>
-                      <!-- Payment button — catering orders -->
-                     <button v-if="req.type === 'Catering' && req.orderId && (req.status === 'pending' || req.status === 'confirmed' || req.status === 'completed')"
-  @click="openAdminPayment(req)"
-  class="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#3a5a8a]
-         border border-[#3a5a8a]/30 rounded-lg hover:bg-[#3a5a8a]/5 transition-colors whitespace-nowrap cursor-pointer">
-  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-      d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
-  </svg>
-  Payment
-</button>
-                      <!-- Payment button — snacks orders (unpaid only) -->
-                      <button v-if="req.type === 'Retail' && !req.paymentMade && req.status !== 'cancelled'"
-  @click="openAdminPayment(req)"
-  class="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#3a5a8a]
-         border border-[#3a5a8a]/30 rounded-lg hover:bg-[#3a5a8a]/5 transition-colors whitespace-nowrap cursor-pointer">
-  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-      d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
-  </svg>
-  Payment
-</button>
+                      </button>
+                      <!-- Payment -->
+                      <button v-if="req.orderId && (req.status === 'pending' || req.status === 'confirmed' || req.status === 'completed')"
+                        @click="openAdminPayment(req)"
+                        class="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#3a5a8a]
+                               border border-[#3a5a8a]/30 rounded-lg hover:bg-[#3a5a8a]/5 transition-colors whitespace-nowrap">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
+                        </svg>
+                        Payment
+                      </button>
+                      <!-- Archive -->
+                      <button v-if="req.orderId" @click="archiveOrder(req)"
+                        class="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#888]
+                               border border-[#ddd] rounded-lg hover:bg-[#f5f0e8] transition-colors whitespace-nowrap">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8l1 12a2 2 0 002 2h8a2 2 0 002-2L19 8m-9 4v4m4-4v4" />
+                        </svg>
+                        Archive
+                      </button>
                     </div>
                   </td>
                 </tr>
-              </tbody> 
-              </table>
+              </tbody>
+            </table>
+            <div v-if="backendOrders.length === 0" class="text-center py-12 text-[#aaa] text-sm">No catering orders found.</div>
           </div>
-          <div v-if="filteredRequests.length === 0" class="text-center py-12 text-[#aaa] text-sm">No service requests found.</div>
+
+          <!-- ── RETAIL TAB ── -->
+          <div v-if="orderSubTab === 'retail'" class="overflow-x-auto">
+            <table class="w-full text-sm">
+              <thead>
+                <tr class="bg-[#faf6f0] border-b border-[#f0e8de]">
+                  <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">ID</th>
+                  <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Date</th>
+                  <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Customer</th>
+                  <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Items</th>
+                  <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Amount</th>
+                  <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Payment</th>
+                  <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Status</th>
+                  <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Actions</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-[#f5ede4]">
+                <tr v-for="req in retailOrders" :key="req.id" class="hover:bg-[#fdf9f5] transition-colors">
+                  <td class="px-4 py-4 font-medium text-[#333]">{{ req.id }}</td>
+                  <td class="px-4 py-4 text-[#777] text-xs">{{ req.date }}</td>
+                  <td class="px-4 py-4">
+                    <p class="font-medium text-[#333]">{{ req.customer }}</p>
+                    <p class="text-xs text-[#999] mt-0.5">{{ req.phone }}</p>
+                  </td>
+                  <td class="px-4 py-4 text-xs text-[#777] max-w-[180px] truncate" :title="req.items">
+                    {{ req.items || '—' }}
+                  </td>
+                  <td class="px-4 py-4 font-semibold text-[#333]">₹{{ req.amount.toLocaleString('en-IN') }}</td>
+                  <td class="px-4 py-4">
+                    <span v-if="req.paymentMade"
+                      class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700">
+                      Prepaid
+                    </span>
+                    <span v-else class="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-700">
+                      COD
+                    </span>
+                  </td>
+                  <td class="px-4 py-4">
+                    <span :class="[
+                      'px-2.5 py-1 rounded-full text-xs font-semibold',
+                      (req.retailStatus === 'Order Placed' || req.retailStatus === 'New Order') ? 'bg-amber-100 text-amber-700' :
+                      req.retailStatus === 'Confirmed'         ? 'bg-blue-100 text-blue-700' :
+                      (req.retailStatus === 'Processing' || req.retailStatus === 'In Preparation') ? 'bg-purple-100 text-purple-700' :
+                      req.retailStatus === 'Sent for Delivery' ? 'bg-indigo-100 text-indigo-700' :
+                      (req.retailStatus === 'Delivered' || req.retailStatus === 'Completed') ? 'bg-emerald-100 text-emerald-700' :
+                      req.retailStatus === 'Cancelled'         ? 'bg-red-100 text-red-700' :
+                      'bg-gray-100 text-gray-600'
+                    ]">
+                      {{ req.retailStatus === 'Order Placed' ? 'New Order' : req.retailStatus }}
+                    </span>
+                  </td>
+                  <td class="px-4 py-4">
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <!-- Status dropdown -->
+                      <select :value="req.retailStatus === 'Order Placed' ? 'New Order' : req.retailStatus"
+                        @change="handleRetailStatusUpdate(req.id, $event.target.value)"
+                        class="text-xs px-2 py-1.5 rounded-lg border border-[#ddd] bg-white text-[#555]
+                               focus:outline-none focus:border-[#7a1c2e] cursor-pointer">
+                        <option>New Order</option>
+                        <option>Confirmed</option>
+                        <option>Processing</option>
+                        <option>Sent for Delivery</option>
+                        <option>Delivered</option>
+                        <option>Cancelled</option>
+                      </select>
+                      <!-- Payment button — COD unpaid orders -->
+                      <button v-if="!req.paymentMade && req.retailStatus !== 'Cancelled'"
+                        @click="openAdminPayment(req)"
+                        class="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#3a5a8a]
+                               border border-[#3a5a8a]/30 rounded-lg hover:bg-[#3a5a8a]/5 transition-colors whitespace-nowrap">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
+                        </svg>
+                        Collect Payment
+                      </button>
+                      <!-- Archive button -->
+                      <button @click="archiveRetailOrder(req)"
+                        class="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#888]
+                               border border-[#ddd] rounded-lg hover:bg-[#f5f0e8] transition-colors whitespace-nowrap">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8l1 12a2 2 0 002 2h8a2 2 0 002-2L19 8m-9 4v4m4-4v4" />
+                        </svg>
+                        Archive
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+            <div v-if="retailOrders.length === 0" class="text-center py-12 text-[#aaa] text-sm">No retail orders found.</div>
+          </div>
         </div>
 
       </template>
@@ -486,10 +680,122 @@
     </div>
   </div>
 </div>
+
+<!-- ── RETAIL WALK-IN MODAL ── -->
+<div v-if="walkInOpen" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center px-4 py-6">
+  <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col">
+    <!-- Header -->
+    <div class="flex items-center justify-between px-6 py-4 border-b border-[#f0e8de] shrink-0">
+      <div>
+        <h3 class="text-lg font-bold text-[#1a1a1a]" style="font-family: 'Georgia', serif;">New Retail Walk-in Order</h3>
+        <p class="text-xs text-[#999] mt-0.5">Create a retail order on behalf of a walk-in customer</p>
+      </div>
+      <button @click="walkInOpen = false" class="w-8 h-8 flex items-center justify-center rounded-full hover:bg-[#f5f0e8]">
+        <svg class="w-5 h-5 text-[#777]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+
+    <!-- Scrollable body -->
+    <div class="overflow-y-auto flex-1 p-6 space-y-5">
+
+      <!-- Customer details -->
+      <div class="grid grid-cols-2 gap-4">
+        <div>
+          <label class="block text-sm font-semibold text-[#444] mb-1.5">Customer Name *</label>
+          <input v-model="walkInForm.name" type="text" placeholder="e.g. Ravi Kumar"
+            class="w-full px-3 py-2.5 rounded-lg border border-[#ddd] bg-[#fafafa] text-sm focus:outline-none focus:border-[#7a1c2e]" />
+        </div>
+        <div>
+          <label class="block text-sm font-semibold text-[#444] mb-1.5">Phone Number *</label>
+          <input v-model="walkInForm.phone_number" type="text" placeholder="e.g. 9876543210"
+            class="w-full px-3 py-2.5 rounded-lg border border-[#ddd] bg-[#fafafa] text-sm focus:outline-none focus:border-[#7a1c2e]" />
+        </div>
+      </div>
+      <div>
+        <label class="block text-sm font-semibold text-[#444] mb-1.5">Delivery Address *</label>
+        <input v-model="walkInForm.delivery_address" type="text" placeholder="Full delivery address"
+          class="w-full px-3 py-2.5 rounded-lg border border-[#ddd] bg-[#fafafa] text-sm focus:outline-none focus:border-[#7a1c2e]" />
+      </div>
+      <div>
+        <label class="block text-sm font-semibold text-[#444] mb-1.5">Delivery Date</label>
+        <input v-model="walkInForm.delivery_date" type="date"
+          class="w-full px-3 py-2.5 rounded-lg border border-[#ddd] bg-[#fafafa] text-sm focus:outline-none focus:border-[#7a1c2e]" />
+      </div>
+
+      <!-- Catalog -->
+      <div>
+        <label class="block text-sm font-semibold text-[#444] mb-2">Select Items</label>
+        <div v-if="Object.keys(walkInCatalog).length === 0" class="text-sm text-[#aaa] text-center py-4">Loading catalog…</div>
+        <div v-else class="space-y-4">
+          <div v-for="(items, category) in walkInCatalog" :key="category">
+            <p class="text-xs font-bold uppercase tracking-wider text-[#7a1c2e] mb-2">{{ category }}</p>
+            <div class="grid grid-cols-1 gap-2">
+              <div v-for="item in items" :key="item.id"
+                class="flex items-center justify-between px-3 py-2.5 rounded-lg border border-[#e8ddd0] bg-[#fdf9f5]">
+                <div class="flex-1 min-w-0">
+                  <p class="text-sm font-medium text-[#333] truncate">{{ item.item_name }}</p>
+                  <p class="text-xs text-[#999]">₹{{ item.price.toLocaleString('en-IN') }} / {{ item.unit_measure }}</p>
+                </div>
+                <div class="flex items-center gap-2 shrink-0 ml-3">
+                  <button @click="walkInCart[item.id] = Math.max(0, (walkInCart[item.id] || 0) - 1)"
+                    class="w-7 h-7 rounded-full border border-[#ddd] flex items-center justify-center text-[#555] hover:bg-[#f5f0e8] text-lg leading-none">−</button>
+                  <span class="w-8 text-center text-sm font-semibold text-[#333]">{{ walkInCart[item.id] || 0 }}</span>
+                  <button @click="walkInCart[item.id] = (walkInCart[item.id] || 0) + 1"
+                    class="w-7 h-7 rounded-full border border-[#7a1c2e] flex items-center justify-center text-[#7a1c2e] hover:bg-[#7a1c2e]/10 text-lg leading-none">+</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Cart summary -->
+      <div v-if="walkInCartItems.length > 0" class="bg-[#f9f5f0] rounded-xl p-4">
+        <p class="text-sm font-semibold text-[#444] mb-2">Cart Summary</p>
+        <div v-for="ci in walkInCartItems" :key="ci.catalog_item_id" class="flex justify-between text-xs text-[#555] mb-1">
+          <span>Item #{{ ci.catalog_item_id }} × {{ ci.quantity }}</span>
+        </div>
+        <div class="border-t border-[#e8ddd0] mt-2 pt-2 flex justify-between font-bold text-sm">
+          <span>Estimated Total</span>
+          <span class="text-[#7a1c2e]">₹{{ walkInTotal.toLocaleString('en-IN') }}</span>
+        </div>
+      </div>
+
+      <!-- Payment -->
+      <div class="flex items-center gap-3">
+        <input type="checkbox" v-model="walkInForm.payment_made" id="wi-paid" class="accent-[#7a1c2e]" />
+        <label for="wi-paid" class="text-sm font-medium text-[#444]">Payment collected now (Prepaid)</label>
+      </div>
+      <div v-if="walkInForm.payment_made">
+        <label class="block text-sm font-medium text-[#444] mb-1.5">Amount Collected (₹)</label>
+        <input v-model.number="walkInForm.amount_paid" type="number" min="0"
+          class="w-full px-3 py-2.5 rounded-lg border border-[#ddd] bg-[#fafafa] text-sm focus:outline-none focus:border-[#7a1c2e]" />
+      </div>
+
+      <p v-if="walkInError"   class="text-red-500 text-xs">{{ walkInError }}</p>
+      <p v-if="walkInSuccess" class="text-emerald-600 text-xs font-medium">{{ walkInSuccess }}</p>
+    </div>
+
+    <!-- Footer -->
+    <div class="flex gap-3 px-6 py-4 border-t border-[#f0e8de] shrink-0">
+      <button @click="submitWalkIn" :disabled="walkInLoading"
+        class="flex-1 py-2.5 bg-linear-to-r from-[#7a1c2e] to-[#a52840] text-white font-semibold
+               rounded-lg text-sm hover:shadow-md transition-all disabled:opacity-60">
+        {{ walkInLoading ? 'Placing Order…' : 'Place Order' }}
+      </button>
+      <button @click="walkInOpen = false"
+        class="px-5 py-2.5 border border-[#ddd] text-[#555] rounded-lg text-sm hover:bg-[#f9f5f0]">
+        Cancel
+      </button>
+    </div>
+  </div>
+</div>
 </template>
 
 <script setup> 
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useOrders } from '../composables/useOrders'
 import { useAuth } from '../composables/useAuth'
@@ -504,15 +810,18 @@ const router = useRouter()
 const { orders, updateOrderStatus } = useOrders()
 const { logout, authFetch } = useAuth()
 
-const activeFilter   = ref('All')
+const orderSubTab    = ref('catering')
 const activeTab      = ref('orders')
 const backendOrders  = ref([])
 const retailOrders   = ref([])
+const archivedOrders       = ref([])
+const archivedRetailOrders = ref([])
 const loading        = ref(false)
 const backendLoaded  = ref(false)
 
 const actionTabs = [
   { key: 'orders',          label: '📋 Orders'          },
+  { key: 'archive',         label: '🗄️ Archive'         },
   { key: 'analytics',       label: '📊 Analytics'       },
   { key: 'invoice',         label: '🧾 Invoice'         },
   { key: 'menu',            label: '🍽️ Menu'            },
@@ -520,10 +829,9 @@ const actionTabs = [
 ]
 
 function normalizeRetailOrder(o) {
-  const rawStatus = o.status || ''
-  const status = rawStatus === 'Order Placed' ? 'pending'
-    : rawStatus === 'Delivered'  ? 'completed'
-    : rawStatus === 'Cancelled'  ? 'cancelled'
+  const rawStatus = o.status || 'Order Placed'
+  const status = rawStatus === 'Delivered' || rawStatus === 'Completed' ? 'completed'
+    : rawStatus === 'Cancelled' ? 'cancelled'
     : 'pending'
   return {
     id:           o.order_id,
@@ -538,6 +846,7 @@ function normalizeRetailOrder(o) {
     date:         o.created_at?.split(' ')[0] || '',
     startDate:    o.delivery_date || '',
     endDate:      o.delivery_date || '',
+    retailStatus: rawStatus,
     status,
     orderId:      null,
     days:         [],
@@ -673,12 +982,6 @@ const completedRevenue = computed(() =>
 const pendingCount    = computed(() => allOrders.value.filter(o => o.status === 'pending').length)
 const uniqueCustomers = computed(() => new Set(allOrders.value.map(o => o.phone)).size)
 
-// ── Filtered table ─────────────────────────────────────────
-const filteredRequests = computed(() => {
-  if (activeFilter.value === 'All')      return allOrders.value
-  if (activeFilter.value === 'Catering') return allOrders.value.filter(o => o.type === 'Catering')
-  return allOrders.value.filter(o => o.type === 'Retail')
-})
 async function handleStatusUpdate(leadId, newStatus) {
   const statusMap = {
     'pending':   'New Lead',
@@ -706,62 +1009,184 @@ async function handleStatusUpdate(leadId, newStatus) {
     } catch (e) { console.warn('Status update API unavailable', e) }
   }
 }
-async function deleteOrder(order) {
-  if (!confirm(`Are you sure you want to delete order #${order.id}? This cannot be undone.`)) return
-  
-  if (!String(order.id).startsWith('SR')) {
-    try {
-   const deleteEndpoint = order.orderId 
-  ? `${API_BASE}/api/catering/orders/${order.orderId}`
-  : `${API_BASE}/api/catering/my-orders/${order.id}`
-
-const deleteRes = await authFetch(deleteEndpoint, { method: 'DELETE' })  
-console.log('Delete status:', deleteRes?.status)
-const deleteData = await deleteRes?.json()
-console.log('Delete response:', deleteData)
-      // Refetch orders from backend to get updated list
-      const res = await authFetch(`${API_BASE}/api/catering/admin/leads`)
-      const data = await res.json()
-      if (res.ok && data.data) {
-        backendOrders.value = data.data
-          .map(o => ({
-            id:           o.id || o.lead_id,
-            customer:     o.customer_name  || o.name || '',
-            phone:        o.phone_number   || o.phone || '',
-            type:         'Catering',
-            functionType: o.function_name  || o.function_type || '',
-            items:        o.items          || o.function_name || '',
-            amount:      o.total_estimate || o.total_amount || o.total_bill_amount || 0,
-amountPaid:  o.amount_paid || 0,
-paymentMade: o.payment_made || false,
-            date:         o.created_at?.split('T')[0] || o.start_date || '',
-            startDate:    o.start_date     || o.dates_of_function?.[0] || '',
-            endDate:      o.end_date       || o.dates_of_function?.at(-1) || '',
-            status: (() => {
-              const s = o.status?.toLowerCase() || ''
-              if (s === 'new lead' || s === 'new_lead') return 'pending'
-if (s === 'estimation submitted') return o.payment_made ? 'confirmed' : 'draft'
-if (s === 'confirmed') return 'confirmed'
-              if (s === 'completed') return 'completed'
-              if (s === 'cancelled') return 'cancelled'
-              if (s === 'draft') return 'draft'
-              return 'pending'
-            })(),
-            orderId:     o.order_id || null,
-            days: (() => {
-              if (o.menu_data?.days?.length > 0) return o.menu_data.days
-              return o.days || []
-            })(),
-            guests:      o.guests || 0,
-          }))
-      }
-    } catch (e) { console.warn('Delete API unavailable', e) }
-  } else {
-    // localStorage order — just remove locally
+async function archiveOrder(order) {
+  if (!confirm(`Archive order #${order.id}? It will be hidden from the active dashboard.`)) return
+  try {
+    await authFetch(`${API_BASE}/api/catering/leads/${order.id}/archive`, { method: 'PATCH' })
     backendOrders.value = backendOrders.value.filter(o => o.id !== order.id)
+    // Keep archive list in sync if it was already loaded
+    if (archivedOrders.value.length > 0 || activeTab.value === 'archive') {
+      archivedOrders.value.unshift({ ...order, status: 'archived' })
+    }
+  } catch (e) { console.warn('Archive API unavailable', e) }
+}
+
+async function handleRetailStatusUpdate(orderId, newStatus) {
+  const order = retailOrders.value.find(o => o.id === orderId)
+  if (order) order.retailStatus = newStatus
+  try {
+    await authFetch(`${API_BASE}/api/retail/admin/orders/${orderId}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status: newStatus })
+    })
+  } catch (e) { console.warn('Retail status update failed', e) }
+}
+
+async function archiveRetailOrder(order) {
+  if (!confirm(`Archive retail order #${order.id}? It will be hidden from the active dashboard.`)) return
+  try {
+    await authFetch(`${API_BASE}/api/retail/admin/orders/${order.id}/archive`, { method: 'PATCH' })
+    retailOrders.value = retailOrders.value.filter(o => o.id !== order.id)
+    if (archivedRetailOrders.value.length > 0 || activeTab.value === 'archive') {
+      archivedRetailOrders.value.unshift({ ...order })
+    }
+  } catch (e) { console.warn('Retail archive failed', e) }
+}
+
+// ── Retail Walk-in ─────────────────────────────────────────
+const walkInOpen     = ref(false)
+const walkInLoading  = ref(false)
+const walkInError    = ref('')
+const walkInSuccess  = ref('')
+const walkInCatalog  = ref({})
+const walkInForm     = ref({
+  name: '', phone_number: '', delivery_address: '', delivery_date: '',
+  payment_made: false, amount_paid: 0,
+})
+const walkInCart     = ref({})  // { catalog_item_id: quantity }
+
+async function openWalkIn() {
+  walkInOpen.value    = true
+  walkInError.value   = ''
+  walkInSuccess.value = ''
+  walkInForm.value    = { name: '', phone_number: '', delivery_address: '', delivery_date: '', payment_made: false, amount_paid: 0 }
+  walkInCart.value    = {}
+  if (Object.keys(walkInCatalog.value).length === 0) {
+    try {
+      const res  = await fetch(`${API_BASE}/api/retail/catalog`)
+      const data = await res.json()
+      walkInCatalog.value = data
+    } catch (e) { console.warn('Could not load retail catalog', e) }
+  }
+}
+
+const walkInCartItems = computed(() =>
+  Object.entries(walkInCart.value)
+    .filter(([, qty]) => qty > 0)
+    .map(([id, qty]) => ({ catalog_item_id: Number(id), quantity: qty }))
+)
+
+const walkInTotal = computed(() => {
+  let total = 0
+  for (const [id, qty] of Object.entries(walkInCart.value)) {
+    if (!qty) continue
+    for (const items of Object.values(walkInCatalog.value)) {
+      const found = items.find(i => i.id === Number(id))
+      if (found) { total += found.price * qty; break }
+    }
+  }
+  return total
+})
+
+async function submitWalkIn() {
+  if (!walkInForm.value.name.trim() || !walkInForm.value.phone_number.trim()) {
+    walkInError.value = 'Customer name and phone are required.'
+    return
+  }
+  if (walkInCartItems.value.length === 0) {
+    walkInError.value = 'Please add at least one item.'
+    return
+  }
+  if (!walkInForm.value.delivery_address.trim()) {
+    walkInError.value = 'Delivery address is required.'
+    return
+  }
+  walkInLoading.value = true
+  walkInError.value   = ''
+  try {
+    const res = await authFetch(`${API_BASE}/api/retail/admin/walkin`, {
+      method: 'POST',
+      body: JSON.stringify({
+        ...walkInForm.value,
+        cart_items: walkInCartItems.value,
+        amount_paid: walkInForm.value.payment_made ? walkInForm.value.amount_paid : 0,
+      })
+    })
+    const data = await res.json()
+    if (res.ok) {
+      walkInSuccess.value = `Order #${data.order_id} created! Total: ₹${data.total_cost?.toLocaleString('en-IN')}`
+      // Refresh retail orders
+      const ordersRes  = await authFetch(`${API_BASE}/api/retail/admin/orders`)
+      const ordersData = await ordersRes.json()
+      if (ordersRes.ok && Array.isArray(ordersData)) {
+        retailOrders.value = ordersData.map(normalizeRetailOrder)
+      }
+      setTimeout(() => { walkInOpen.value = false }, 2500)
+    } else {
+      walkInError.value = data.detail || 'Failed to create order.'
+    }
+  } catch (e) {
+    walkInError.value = 'Could not connect to server.'
+  } finally {
+    walkInLoading.value = false
   }
 }
 const handleLogout = () => { logout(); router.push('/login') }
+
+function normalizeCateringRow(o) {
+  return {
+    id:           o.id || o.lead_id,
+    customer:     o.customer_name || '',
+    phone:        o.phone         || '',
+    functionType: o.function_type || '',
+    amount:       o.total_estimate || 0,
+    amountPaid:   o.amount_paid    || 0,
+    paymentMade:  o.payment_made   || false,
+    startDate:    o.start_date     || '',
+    endDate:      o.end_date       || '',
+    orderId:      o.order_id       || null,
+    menu_data:    o.menu_data      || null,
+    status: (() => {
+      const s = (o.status || '').toLowerCase()
+      if (s === 'archived') return 'archived'
+      if (s === 'new lead' || s === 'new_lead') return 'pending'
+      if (s === 'estimation submitted' || s === 'estimation accepted') return o.payment_made ? 'confirmed' : 'draft'
+      if (s === 'confirmed') return 'confirmed'
+      if (s === 'completed') return 'completed'
+      if (s === 'cancelled') return 'cancelled'
+      if (s === 'draft') return 'draft'
+      return 'pending'
+    })(),
+    days: o.menu_data?.days || [],
+    stalls:   o.menu_data?.stalls   || [],
+    services: o.menu_data?.services || [],
+    seer:     o.menu_data?.seer     || '',
+    guests:   o.guests || 0,
+    type:     'Catering',
+    items:    o.function_type || '',
+  }
+}
+
+async function fetchArchivedOrders() {
+  try {
+    const [cateringRes, retailRes] = await Promise.all([
+      authFetch(`${API_BASE}/api/catering/admin/leads/archived`),
+      authFetch(`${API_BASE}/api/retail/admin/orders/archived`),
+    ])
+    const cateringData = await cateringRes.json()
+    if (cateringRes.ok && cateringData.data) {
+      archivedOrders.value = cateringData.data.map(normalizeCateringRow)
+    }
+    const retailData = await retailRes.json()
+    if (retailRes.ok && Array.isArray(retailData)) {
+      archivedRetailOrders.value = retailData.map(normalizeRetailOrder)
+    }
+  } catch (e) { console.warn('Could not fetch archived orders', e) }
+}
+
+watch(activeTab, (tab) => {
+  if (tab === 'archive') fetchArchivedOrders()
+})
 
 
 

@@ -552,6 +552,9 @@ def get_all_retail_orders_admin(
             query += " AND o.status = ?"
             params.append(status_filter)
 
+        # Exclude archived orders
+        query += " AND o.status != 'Archived'"
+
         # Group by order and sort newest first
         query += " GROUP BY o.id ORDER BY o.created_at DESC"
 
@@ -881,6 +884,219 @@ def log_retail_payment(phone_number: str, order_id: int, amount_paid: float, pay
     except Exception as e:
         conn.rollback()
         return {"status": "error", "message": f"Could not log payment: {str(e)}"}
+    finally:
+        conn.close()
+
+
+def archive_retail_order(order_id: int) -> dict:
+    """Soft-deletes a retail order by setting its status to 'Archived'."""
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("SELECT id FROM RETAIL_ORDERS WHERE id = ?", (order_id,))
+        if not cur.fetchone():
+            return {"status": "not_found", "message": f"Retail order {order_id} not found."}
+        cur.execute("UPDATE RETAIL_ORDERS SET status = 'Archived' WHERE id = ?", (order_id,))
+        conn.commit()
+        return {"status": "success", "message": f"Retail order {order_id} archived."}
+    except Exception as e:
+        conn.rollback()
+        return {"status": "error", "message": str(e)}
+    finally:
+        conn.close()
+
+
+def get_archived_retail_orders() -> dict:
+    """Fetches all archived retail orders for the admin Archive tab."""
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("""
+            SELECT
+                o.id as order_id, o.created_at, o.delivery_date, o.total_cost, o.status,
+                u.name as customer_name, u.phone_number,
+                COALESCE(p.total_paid, 0) as amount_paid,
+                GROUP_CONCAT(c.item_name || ' (' || CAST(CAST(i.quantity AS INTEGER) AS TEXT) || 'x)', ', ') as items_summary
+            FROM RETAIL_ORDERS o
+            JOIN USERS u ON o.user_id = u.id
+            LEFT JOIN (
+                SELECT reference_order_id, SUM(amount_paid) as total_paid
+                FROM PAYMENTS WHERE order_type = 'Retail' GROUP BY reference_order_id
+            ) p ON o.id = p.reference_order_id
+            LEFT JOIN RETAIL_ORDER_ITEMS i ON i.retail_order_id = o.id
+            LEFT JOIN RETAIL_PRODUCTS_CATALOG c ON c.id = i.catalog_item_id
+            WHERE o.status = 'Archived'
+            GROUP BY o.id ORDER BY o.created_at DESC
+        """)
+        rows = cur.fetchall()
+        return {"status": "success", "data": [{
+            "order_id": r["order_id"], "created_at": r["created_at"],
+            "delivery_date": r["delivery_date"], "customer_name": r["customer_name"],
+            "phone_number": r["phone_number"], "total_cost": float(r["total_cost"]),
+            "amount_paid": float(r["amount_paid"]),
+            "payment_made": float(r["amount_paid"]) > 0,
+            "status": r["status"], "items_summary": r["items_summary"] or "—",
+        } for r in rows]}
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+    finally:
+        conn.close()
+
+
+def get_retail_order_details_admin(order_id: int) -> dict:
+    """Admin-only: fetches full itemized details of a retail order for invoice generation."""
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("""
+            SELECT o.id, o.created_at, o.delivery_date, o.delivery_address, o.total_cost, o.status,
+                   u.name as customer_name, u.phone_number,
+                   COALESCE(p.total_paid, 0) AS amount_paid
+            FROM RETAIL_ORDERS o
+            JOIN USERS u ON o.user_id = u.id
+            LEFT JOIN (
+                SELECT reference_order_id, SUM(amount_paid) as total_paid
+                FROM PAYMENTS WHERE order_type = 'Retail' GROUP BY reference_order_id
+            ) p ON o.id = p.reference_order_id
+            WHERE o.id = ?
+        """, (order_id,))
+        order = cur.fetchone()
+        if not order:
+            return {"status": "not_found", "message": f"Retail order {order_id} not found."}
+
+        cur.execute("""
+            SELECT c.sku_code, c.item_name, c.unit_measure, i.quantity, i.price_at_order
+            FROM RETAIL_ORDER_ITEMS i
+            JOIN RETAIL_PRODUCTS_CATALOG c ON i.catalog_item_id = c.id
+            WHERE i.retail_order_id = ?
+        """, (order_id,))
+        items = [{
+            "sku_code": r["sku_code"], "item_name": r["item_name"],
+            "unit_measure": r["unit_measure"], "quantity": float(r["quantity"]),
+            "price_at_order": float(r["price_at_order"]),
+            "line_total": float(r["quantity"]) * float(r["price_at_order"]),
+        } for r in cur.fetchall()]
+
+        return {"status": "success", "data": {
+            "order_id": order["id"], "created_at": order["created_at"],
+            "delivery_date": order["delivery_date"], "delivery_address": order["delivery_address"],
+            "customer_name": order["customer_name"], "phone_number": order["phone_number"],
+            "total_cost": float(order["total_cost"]),
+            "amount_paid": float(order["amount_paid"]),
+            "payment_made": float(order["amount_paid"]) > 0,
+            "status": order["status"], "items": items,
+        }}
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+    finally:
+        conn.close()
+
+
+def create_retail_order_admin(
+    name: str,
+    phone_number: str,
+    delivery_address: str,
+    cart_items: list,
+    payment_made: bool = False,
+    amount_paid: float = 0.0,
+    delivery_date: str = None,
+) -> dict:
+    """
+    Admin walk-in: auto-registers customer if needed, then creates a retail order
+    on their behalf. No 5-day SLA enforced — delivery_date is admin-specified or today.
+    """
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        # 1. Find or create user
+        cur.execute("SELECT id FROM USERS WHERE phone_number = ?", (phone_number,))
+        user = cur.fetchone()
+        if user:
+            user_id = user["id"]
+        else:
+            from security import get_password_hash
+            safe_name = name.replace(" ", "").lower()
+            raw_pw = safe_name[:4].ljust(4, 'a') + phone_number[-4:]
+            cur.execute(
+                "INSERT INTO USERS (name, phone_number, password_hash, role) VALUES (?, ?, ?, 'Visitor')",
+                (name, phone_number, get_password_hash(raw_pw))
+            )
+            user_id = cur.lastrowid
+
+        if not cart_items:
+            return {"status": "error", "message": "Cart is empty."}
+
+        # 2. Validate and price items
+        total_cost = 0.0
+        validated = []
+        for item in cart_items:
+            cur.execute(
+                "SELECT price, is_available, item_name FROM RETAIL_PRODUCTS_CATALOG WHERE id = ?",
+                (item["catalog_item_id"],)
+            )
+            product = cur.fetchone()
+            if not product:
+                raise ValueError(f"Item ID {item['catalog_item_id']} not found.")
+            if not product["is_available"]:
+                raise ValueError(f"{product['item_name']} is out of stock.")
+            qty = float(item["quantity"])
+            price = float(product["price"])
+            total_cost += qty * price
+            validated.append((item["catalog_item_id"], qty, price))
+
+        # 3. Create order
+        now_ist = datetime.now(IST)
+        created_at = now_ist.strftime("%Y-%m-%d %H:%M:%S")
+        del_date = delivery_date or now_ist.strftime("%Y-%m-%d")
+
+        cur.execute("""
+            INSERT INTO RETAIL_ORDERS (user_id, created_at, delivery_date, delivery_address, total_cost, status)
+            VALUES (?, ?, ?, ?, ?, 'Order Placed')
+        """, (user_id, created_at, del_date, delivery_address, total_cost))
+        order_id = cur.lastrowid
+
+        for catalog_id, qty, price_at_order in validated:
+            cur.execute("""
+                INSERT INTO RETAIL_ORDER_ITEMS (retail_order_id, catalog_item_id, quantity, price_at_order)
+                VALUES (?, ?, ?, ?)
+            """, (order_id, catalog_id, qty, price_at_order))
+
+        if payment_made and amount_paid > 0:
+            cur.execute("""
+                INSERT INTO PAYMENTS (order_type, reference_order_id, amount_paid, payment_type, payment_date)
+                VALUES ('Retail', ?, ?, 'Cash', ?)
+            """, (order_id, amount_paid, created_at))
+
+        conn.commit()
+        return {"status": "success", "message": "Walk-in order created.", "order_id": order_id, "total_cost": total_cost}
+
+    except ValueError as ve:
+        conn.rollback()
+        return {"status": "error", "message": str(ve)}
+    except Exception as e:
+        conn.rollback()
+        return {"status": "error", "message": f"Failed: {str(e)}"}
+    finally:
+        conn.close()
+
+
+def update_retail_order_status(order_id: int, new_status: str) -> dict:
+    """Admin: updates the status of a retail order."""
+    allowed = {"New Order", "Confirmed", "Processing", "Sent for Delivery", "Delivered", "Cancelled"}
+    if new_status not in allowed:
+        return {"status": "error", "message": f"Invalid status '{new_status}'."}
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("SELECT id FROM RETAIL_ORDERS WHERE id = ?", (order_id,))
+        if not cur.fetchone():
+            return {"status": "not_found", "message": f"Retail order {order_id} not found."}
+        cur.execute("UPDATE RETAIL_ORDERS SET status = ? WHERE id = ?", (new_status, order_id))
+        conn.commit()
+        return {"status": "success", "message": f"Order {order_id} status updated to '{new_status}'."}
+    except Exception as e:
+        conn.rollback()
+        return {"status": "error", "message": str(e)}
     finally:
         conn.close()
 

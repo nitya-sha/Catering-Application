@@ -22,9 +22,16 @@
           class="w-full px-4 py-2.5 rounded-lg border bg-white text-sm text-[#333]
                  focus:outline-none appearance-none cursor-pointer transition-colors">
           <option value="">Choose an order...</option>
-          <option v-for="o in props.orders.filter(o => o.orderId && (o.status === 'confirmed' || o.status === 'completed'))" :key="o.id" :value="o.id">
-            {{ o.id }} — {{ o.customer }} (₹{{ o.amount.toLocaleString('en-IN') }})
-          </option>
+          <optgroup label="Catering Orders">
+            <option v-for="o in cateringInvoiceOrders" :key="'c-'+o.id" :value="'c-'+o.id">
+              #{{ o.id }} — {{ o.customer }} · {{ o.functionType }} (₹{{ o.amount.toLocaleString('en-IN') }})
+            </option>
+          </optgroup>
+          <optgroup label="Retail Orders">
+            <option v-for="o in retailInvoiceOrders" :key="'r-'+o.id" :value="'r-'+o.id">
+              #{{ o.id }} — {{ o.customer }} · Retail (₹{{ o.amount.toLocaleString('en-IN') }})
+            </option>
+          </optgroup>
         </select>
         <svg class="w-4 h-4 text-[#aaa] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
           fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -49,7 +56,7 @@
   <p class="text-[#777] text-xs">+91 97898 99971 / +91 86672 93539</p>
 </div>
           <div class="text-right">
-            <p class="text-2xl font-bold text-[#1a1a1a] uppercase tracking-widest text-sm">INVOICE</p>
+            <p class="text-sm font-bold text-[#1a1a1a] uppercase tracking-widest">INVOICE</p>
             <p class="text-[#7a1c2e] font-semibold mt-1">#{{ selectedOrder.id }}</p>
             <p class="text-[#888] text-xs mt-0.5">{{ invoiceDate }}</p>
           </div>
@@ -168,7 +175,7 @@
   <div class="border-t border-[#f0e8de] pt-4 space-y-4">
     <!-- Discount -->
     <div class="flex items-center gap-3">
-      <label class="text-sm font-semibold text-[#444] w-24 flex-shrink-0">Discount (₹)</label>
+      <label class="text-sm font-semibold text-[#444] w-24 shrink-0">Discount (₹)</label>
       <input v-model.number="discount" type="number" min="0" placeholder="e.g. 500"
         class="w-48 px-3 py-2 rounded-lg border border-[#ddd] text-sm focus:outline-none focus:border-[#7a1c2e]" />
     </div>
