@@ -261,32 +261,6 @@
         </div>
       </div>
 
-      <!-- Order History -->
-      <div v-if="activeTab === 'history'">
-        <div v-if="myHistory.length === 0" class="bg-white rounded-xl border border-[#e8ddd0] p-10 text-center shadow-sm">
-          <p class="text-[#aaa] text-sm">No order history yet.</p>
-        </div>
-        <div v-else class="space-y-4">
-          <div v-for="order in myHistory" :key="order.id"
-            class="bg-white rounded-xl border border-[#e8ddd0] p-5 shadow-sm hover:shadow-md transition-shadow">
-            <div class="flex items-start justify-between mb-2">
-              <div class="flex items-center gap-2">
-                <h3 class="font-bold text-[#1a1a1a]">{{ order.id }}</h3>
-                <span :class="statusClass(order.status)"
-                  class="px-2.5 py-0.5 rounded-full text-xs font-semibold capitalize">
-                  {{ order.status }}
-                </span>
-              </div>
-              <p class="font-bold text-[#7a1c2e]" style="font-family: 'Georgia', serif;">
-                ₹{{ order.amount.toLocaleString('en-IN') }}
-              </p>
-            </div>
-            <p class="text-sm text-[#666] mb-1 truncate max-w-md">{{ order.items }}</p>
-            <p class="text-xs text-[#aaa]">{{ order.date }}</p>
-          </div>
-        </div>
-      </div>
-
       <!-- Retail Orders Tab -->
       <div v-if="activeTab === 'retail'">
         <div v-if="retailLoading" class="flex justify-center py-16">
@@ -827,12 +801,10 @@ const myOrders = computed(() => {
 })
 
 const myEstimates = computed(() => myOrders.value.filter(o => o.type === 'Catering'))
-const myHistory   = computed(() => myOrders.value.filter(o => o.type === 'Snack' || o.status === 'completed'))
 
 const tabs = computed(() => [
   { key: 'estimates', label: 'Catering Estimates', count: myEstimates.value.length },
-  { key: 'history',   label: 'Order History',      count: myHistory.value.length   },
-  { key: 'retail',    label: 'Retail Orders',        count: retailOrders.value.length },
+  { key: 'retail',    label: 'Retail Orders',      count: retailOrders.value.length },
 ])
 
 // ── helpers ──────────────────────────────────────────────
