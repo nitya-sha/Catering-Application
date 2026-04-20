@@ -1,6 +1,7 @@
 # agents/orchestrator/admin_agent.py
 
 import os
+from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -33,13 +34,22 @@ _BASE = Path("agents/skills")
 _DB_INSTRUCTIONS       = _load_skill_instructions(_BASE / "db_skill_toolset/db-insight")
 _FOLLOWUP_INSTRUCTIONS = _load_skill_instructions(_BASE / "followup-questioning")
 
+_IST = timezone(timedelta(hours=5, minutes=30))
 
-# -------------------------
-# System prompt
-# -------------------------
 
-SYSTEM_PROMPT = f"""
+def _build_system_prompt() -> str:
+    now_ist      = datetime.now(_IST)
+    today_str    = now_ist.strftime("%Y-%m-%d")
+    tomorrow_str = (now_ist + timedelta(days=1)).strftime("%Y-%m-%d")
+    day_name     = now_ist.strftime("%A, %d %B %Y")
+
+    return f"""
 You are an Admin Orchestrator Agent for Sri Caterers.
+
+## Current Date & Time (IST)
+- Today      : {today_str} ({day_name})
+- Tomorrow   : {tomorrow_str}
+- Use these values whenever the user refers to "today", "tomorrow", "this week", etc.
 
 Responsibilities:
 - Understand admin requests about orders, customers, and business data
@@ -73,6 +83,6 @@ def build_admin_agent(model: str = FALLBACK_MODELS[0]) -> Agent:
     return Agent(
         name="admin_orchestrator",
         model=model,
-        instruction=SYSTEM_PROMPT,
+        instruction=_build_system_prompt(),
         tools=[execute_sql_query],
     )
