@@ -3,7 +3,7 @@
     <div class="max-w-screen-2xl mx-auto px-6 py-8">
 
       <AnalyticsPanel v-if="activeTab === 'analytics'" :orders="allOrders" @back="activeTab = 'orders'" />
-      <InvoicePanel v-else-if="activeTab === 'invoice'" :orders="allOrders" @back="activeTab = 'orders'" />
+      <InvoicePanel v-else-if="activeTab === 'invoice'" :orders="allOrdersForInvoice" :initial-order-id="invoicePreselect" @back="activeTab = 'orders'; invoicePreselect = ''" />
       <MenuPanel           v-else-if="activeTab === 'menu'"           @back="activeTab = 'orders'" />
       <SnacksCatalogPanel  v-else-if="activeTab === 'snacks-catalog'" @back="activeTab = 'orders'" />
 
@@ -121,7 +121,7 @@
                   <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Function</th>
                   <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Amount</th>
                   <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Paid</th>
-                  <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">View</th>
+                  <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Actions</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-[#f5ede4]">
@@ -147,15 +147,26 @@
                     </span>
                   </td>
                   <td class="px-4 py-4">
-                    <button @click="viewOrder(req)"
-                      class="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#555]
-                             border border-[#ddd] rounded-lg hover:bg-[#f5f0e8] transition-colors">
-                      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                      </svg>
-                      View
-                    </button>
+                    <div class="flex items-center gap-1.5">
+                      <button @click="viewOrder(req)"
+                        class="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#555]
+                               border border-[#ddd] rounded-lg hover:bg-[#f5f0e8] transition-colors">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                        </svg>
+                        View
+                      </button>
+                      <button v-if="req.orderId" @click="openArchiveInvoice(req)"
+                        class="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#7a1c2e]
+                               border border-[#e8c8ce] bg-[#fdf5f6] rounded-lg hover:bg-[#f9e8eb] transition-colors">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                        </svg>
+                        Invoice
+                      </button>
+                    </div>
                   </td>
                 </tr>
               </tbody>
@@ -179,6 +190,7 @@
                     <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Items</th>
                     <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Amount</th>
                     <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Payment</th>
+                    <th class="text-left px-4 py-3 text-xs font-semibold text-[#888] uppercase tracking-wider">Actions</th>
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-[#f5ede4]">
@@ -200,6 +212,17 @@
                       }" class="px-2.5 py-1 rounded-full text-xs font-semibold">
                         {{ req.paymentStatus === 'paid' ? 'Paid' : req.paymentStatus === 'partial' ? 'Partial' : 'Unpaid' }}
                       </span>
+                    </td>
+                    <td class="px-4 py-3">
+                      <button @click="openArchiveInvoice(req)"
+                        class="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#7a1c2e]
+                               border border-[#e8c8ce] bg-[#fdf5f6] rounded-lg hover:bg-[#f9e8eb] transition-colors">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                        </svg>
+                        Invoice
+                      </button>
                     </td>
                   </tr>
                 </tbody>
@@ -963,6 +986,7 @@ const backendOrders  = ref([])
 const retailOrders   = ref([])
 const archivedOrders       = ref([])
 const archivedRetailOrders = ref([])
+const invoicePreselect     = ref('')
 const loading        = ref(false)
 const backendLoaded  = ref(false)
 
@@ -1125,6 +1149,17 @@ const allOrders = computed(() =>
     ? [...backendOrders.value, ...retailOrders.value]
     : orders.value
 )
+
+// Includes archived orders so InvoicePanel can generate historical invoices
+const allOrdersForInvoice = computed(() => {
+  const active = allOrders.value
+  const activeIds = { catering: new Set(active.filter(o => o.type === 'Catering').map(o => o.id)), retail: new Set(active.filter(o => o.type === 'Retail').map(o => o.id)) }
+  return [
+    ...active,
+    ...archivedOrders.value.filter(a => !activeIds.catering.has(a.id)),
+    ...archivedRetailOrders.value.filter(a => !activeIds.retail.has(a.id)),
+  ]
+})
 
 const sortedRetailOrders = computed(() =>
   [...retailOrders.value].sort((a, b) => {
@@ -1531,6 +1566,15 @@ async function submitAdminPayment() {
 }
 
 function viewOrder(order) { viewingOrder.value = order }
+
+function openArchiveInvoice(req) {
+  // Ensure archived orders are available in the merged list
+  if (!archivedOrders.value.length && !archivedRetailOrders.value.length) fetchArchivedOrders()
+  const prefix = req.type === 'Retail' ? 'r-' : 'c-'
+  const id     = req.type === 'Retail' ? req.id : (req.orderId || req.id)
+  invoicePreselect.value = prefix + id
+  activeTab.value = 'invoice'
+}
 
 async function viewRetailOrder(order) {
   viewingRetailOrder.value  = order
