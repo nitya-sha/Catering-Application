@@ -56,11 +56,12 @@
                 </div>
 
                 <div v-else class="grid md:grid-cols-[1fr_320px] gap-5">
-                    <!-- Chef's Shopping List -->
+                    <!-- Left column -->
                     <div class="space-y-5">
+                        <!-- Batch Order Summary (aggregated items) -->
                         <div class="bg-white rounded-2xl border border-[#e8ddd0] shadow-sm overflow-hidden">
                             <div class="px-6 py-4 border-b border-[#f0e8de] bg-[#faf6f0] flex items-center justify-between">
-                                <h2 class="font-bold text-[#1a1a1a]" style="font-family: 'Georgia', serif;">🧾 Chef's Shopping List</h2>
+                                <h2 class="font-bold text-[#1a1a1a]" style="font-family: 'Georgia', serif;">📦 Batch Order Summary</h2>
                                 <button @click="printShoppingList"
                                     class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#555] border border-[#ddd] rounded-lg hover:bg-[#f5f0e8] transition-colors">
                                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -87,11 +88,73 @@
                             </div>
                         </div>
 
+                        <!-- Chef's Procurement List (manual entry) -->
+                        <div class="bg-white rounded-2xl border border-[#e8ddd0] shadow-sm overflow-hidden">
+                            <div class="px-6 py-4 border-b border-[#f0e8de] bg-[#faf6f0] flex items-center justify-between">
+                                <h2 class="font-bold text-[#1a1a1a]" style="font-family: 'Georgia', serif;">🛒 Chef's Shopping List</h2>
+                                <button v-if="!procurementEditMode" @click="startProcurementEdit"
+                                    class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#555] border border-[#ddd] rounded-lg hover:bg-[#f5f0e8] transition-colors">
+                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                            d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                                    </svg>
+                                    {{ batchDetail?.chef_shopping_list ? 'Edit' : 'Add' }}
+                                </button>
+                            </div>
+                            <div class="p-5">
+                                <!-- View mode -->
+                                <template v-if="!procurementEditMode">
+                                    <div v-if="batchDetail?.chef_shopping_list" class="space-y-3">
+                                        <pre class="whitespace-pre-wrap text-sm text-[#444] font-sans leading-relaxed">{{ batchDetail.chef_shopping_list }}</pre>
+                                        <div class="pt-3 border-t border-[#f0e8de] flex items-center justify-between">
+                                            <span class="text-sm text-[#777]">Total Procurement Cost</span>
+                                            <span class="font-bold text-[#1a1a1a]">₹{{ (batchDetail.total_batch_cost || 0).toLocaleString('en-IN') }}</span>
+                                        </div>
+                                    </div>
+                                    <p v-else class="text-sm text-[#aaa] text-center py-6">
+                                        No shopping list added yet. Click <strong>Add</strong> to enter the chef's procurement list.
+                                    </p>
+                                </template>
+
+                                <!-- Edit mode -->
+                                <template v-else>
+                                    <div class="space-y-4">
+                                        <div>
+                                            <label class="block text-xs font-semibold text-[#666] uppercase tracking-wide mb-1.5">Shopping List</label>
+                                            <textarea v-model="procurementForm.chef_shopping_list" rows="8"
+                                                placeholder="e.g.&#10;- 6 kg Besan&#10;- 2 kg Ghee&#10;- 500g Cardamom"
+                                                class="w-full px-3 py-2.5 rounded-lg border border-[#ddd] bg-[#fafafa] text-sm font-mono focus:outline-none focus:border-[#7a1c2e] resize-y"></textarea>
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs font-semibold text-[#666] uppercase tracking-wide mb-1.5">Total Procurement Cost (₹)</label>
+                                            <input v-model.number="procurementForm.total_batch_cost" type="number" min="0" step="0.01"
+                                                placeholder="0.00"
+                                                class="w-full px-3 py-2.5 rounded-lg border border-[#ddd] bg-[#fafafa] text-sm focus:outline-none focus:border-[#7a1c2e]" />
+                                        </div>
+                                        <p v-if="procurementSaveMsg" class="text-xs px-3 py-2 rounded-lg"
+                                            :class="procurementSaveMsg.startsWith('Error') ? 'bg-red-50 text-red-600' : 'bg-emerald-50 text-emerald-700'">
+                                            {{ procurementSaveMsg }}
+                                        </p>
+                                        <div class="flex gap-3">
+                                            <button @click="saveProcurement" :disabled="procurementSaving"
+                                                class="flex-1 py-2.5 bg-[#7a1c2e] text-white font-semibold rounded-lg text-sm hover:bg-[#8f2035] transition-colors disabled:opacity-60">
+                                                {{ procurementSaving ? 'Saving…' : 'Save' }}
+                                            </button>
+                                            <button @click="procurementEditMode = false; procurementSaveMsg = ''"
+                                                class="px-4 py-2.5 border border-[#ddd] text-[#555] rounded-lg text-sm hover:bg-[#f9f5f0]">
+                                                Cancel
+                                            </button>
+                                        </div>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+
                         <!-- Orders in this batch -->
                         <div class="bg-white rounded-2xl border border-[#e8ddd0] shadow-sm overflow-hidden">
                             <div class="px-6 py-4 border-b border-[#f0e8de] bg-[#faf6f0]">
                                 <h2 class="font-bold text-[#1a1a1a]" style="font-family: 'Georgia', serif;">
-                                    📦 Orders in Batch ({{ batchDetail?.order_count || 0 }})
+                                    🧾 Orders in Batch ({{ batchDetail?.order_count || 0 }})
                                 </h2>
                             </div>
                             <div class="overflow-x-auto">
@@ -138,8 +201,14 @@
                                     <span class="font-medium">{{ batchDetail?.order_count || '—' }}</span>
                                 </div>
                                 <div class="flex justify-between">
-                                    <span class="text-[#777]">Total value</span>
-                                    <span class="font-medium">₹{{ batchDetail?.total_batch_cost?.toLocaleString('en-IN') || '—' }}</span>
+                                    <span class="text-[#777]">Order revenue</span>
+                                    <span class="font-medium">₹{{ (batchDetail?.orders_revenue || 0).toLocaleString('en-IN') }}</span>
+                                </div>
+                                <div class="flex justify-between">
+                                    <span class="text-[#777]">Procurement cost</span>
+                                    <span class="font-medium" :class="batchDetail?.total_batch_cost ? 'text-[#1a1a1a]' : 'text-[#aaa]'">
+                                        {{ batchDetail?.total_batch_cost ? '₹' + batchDetail.total_batch_cost.toLocaleString('en-IN') : 'Not set' }}
+                                    </span>
                                 </div>
                                 <div class="flex justify-between">
                                     <span class="text-[#777]">Date range</span>
@@ -220,9 +289,12 @@
                             </div>
                             <div class="text-right">
                                 <p class="text-lg font-bold text-[#1a1a1a]" style="font-family: 'Georgia', serif;">
-                                    ₹{{ batch.total_batch_cost?.toLocaleString('en-IN') }}
+                                    ₹{{ (batch.orders_revenue || 0).toLocaleString('en-IN') }}
                                 </p>
                                 <p class="text-xs text-[#aaa]">{{ batch.order_count }} order{{ batch.order_count !== 1 ? 's' : '' }}</p>
+                                <p v-if="batch.total_batch_cost" class="text-xs text-[#888] mt-0.5">
+                                    Cost: ₹{{ batch.total_batch_cost.toLocaleString('en-IN') }}
+                                </p>
                             </div>
                         </div>
                     </div>
@@ -313,6 +385,12 @@ const createError     = ref('')
 const createSuccess   = ref('')
 const createForm      = reactive({ start_date: '', end_date: '', target_delivery_date: '' })
 
+// ── Procurement edit state ─────────────────────────────────
+const procurementEditMode = ref(false)
+const procurementSaving   = ref(false)
+const procurementSaveMsg  = ref('')
+const procurementForm     = reactive({ chef_shopping_list: '', total_batch_cost: 0 })
+
 // ── Derived ────────────────────────────────────────────────
 const aggregatedItems = computed(() => {
     const raw = batchDetail.value?.aggregated_items_json
@@ -365,6 +443,8 @@ async function viewBatchDetail(batch) {
     statusUpdateMsg.value    = ''
     batchDetail.value        = null
     batchDetailLoading.value = true
+    procurementEditMode.value = false
+    procurementSaveMsg.value  = ''
     try {
         const res  = await authFetch(`${API_BASE}/api/retail/admin/production-batches/${batch.id}`)
         const data = await res?.json()
@@ -438,19 +518,86 @@ async function createBatch() {
     }
 }
 
+// ── Procurement edit ───────────────────────────────────────
+function startProcurementEdit() {
+    procurementForm.chef_shopping_list = batchDetail.value?.chef_shopping_list || ''
+    procurementForm.total_batch_cost   = batchDetail.value?.total_batch_cost   || 0
+    procurementSaveMsg.value           = ''
+    procurementEditMode.value          = true
+}
+
+async function saveProcurement() {
+    procurementSaving.value  = true
+    procurementSaveMsg.value = ''
+    try {
+        const res  = await authFetch(
+            `${API_BASE}/api/retail/admin/production-batches/${activeBatch.value.id}/procurement`,
+            { method: 'PATCH', body: JSON.stringify({ ...procurementForm }) }
+        )
+        const data = await res?.json()
+        if (!res || !res.ok) throw new Error(data?.detail || 'Save failed')
+        // Update local detail state so view refreshes immediately
+        batchDetail.value.chef_shopping_list = procurementForm.chef_shopping_list
+        batchDetail.value.total_batch_cost   = procurementForm.total_batch_cost
+        procurementSaveMsg.value  = 'Saved.'
+        setTimeout(() => { procurementEditMode.value = false; procurementSaveMsg.value = '' }, 800)
+    } catch (e) {
+        procurementSaveMsg.value = `Error: ${e.message}`
+    } finally {
+        procurementSaving.value = false
+    }
+}
+
 // ── Print chef's list ──────────────────────────────────────
 function printShoppingList() {
-    const rows = aggregatedItems.value
+    const batch  = activeBatch.value
+    const detail = batchDetail.value
+
+    const summaryRows = aggregatedItems.value
         .map(i => `<tr><td>${i.item_name}</td><td>${i.category || ''}</td><td><strong>${i.total_quantity_needed} ${i.unit_measure}</strong></td><td>${i.order_count} order${i.order_count !== 1 ? 's' : ''}</td></tr>`)
         .join('')
+
+    const procurementSection = detail?.chef_shopping_list
+        ? `<h2>Chef's Shopping List</h2>
+           <pre style="font-family:Georgia,serif;font-size:13px;white-space:pre-wrap;line-height:1.7;margin:0 0 16px;">${detail.chef_shopping_list}</pre>
+           <p style="font-size:14px;"><strong>Total Procurement Cost: ₹${(detail.total_batch_cost || 0).toLocaleString('en-IN')}</strong></p>`
+        : `<p style="color:#aaa;font-size:13px;font-style:italic;">No chef's shopping list added yet.</p>`
+
+    const ordersRevenue = (detail?.orders_revenue || 0).toLocaleString('en-IN')
+
     const html = `
-    <html><head><title>Chef's Shopping List — Batch #${activeBatch.value.id}</title>
-    <style>body{font-family:Georgia,serif;padding:30px;} h1{font-size:22px;} table{width:100%;border-collapse:collapse;margin-top:16px;} th,td{border:1px solid #ddd;padding:8px 12px;text-align:left;font-size:13px;} th{background:#f5f0e8;}</style>
+    <html><head><title>Batch #${batch.id} — Production Sheet</title>
+    <style>
+      body { font-family: Georgia, serif; padding: 36px; color: #1a1a1a; }
+      h1   { font-size: 22px; margin-bottom: 4px; }
+      h2   { font-size: 16px; margin: 28px 0 10px; border-bottom: 1px solid #ddd; padding-bottom: 6px; }
+      p    { font-size: 13px; color: #555; margin: 0 0 6px; }
+      table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+      th, td { border: 1px solid #ddd; padding: 8px 12px; text-align: left; font-size: 13px; }
+      th { background: #f5f0e8; }
+      .meta { display: flex; gap: 32px; margin: 10px 0 0; }
+      .meta span { font-size: 13px; color: #555; }
+      .meta strong { color: #1a1a1a; }
+    </style>
     </head><body>
-    <h1>Chef's Shopping List — Batch #${activeBatch.value.id}</h1>
-    <p>Delivery: <strong>${activeBatch.value.target_delivery_date}</strong> &nbsp;|&nbsp; Orders: ${activeBatch.value.date_range_start} → ${activeBatch.value.date_range_end}</p>
-    <table><thead><tr><th>Item</th><th>Category</th><th>Total Qty</th><th>Orders</th></tr></thead><tbody>${rows}</tbody></table>
+      <h1>Batch #${batch.id} — Production Sheet</h1>
+      <div class="meta">
+        <span>Orders: <strong>${batch.date_range_start} → ${batch.date_range_end}</strong></span>
+        <span>Target Delivery: <strong>${batch.target_delivery_date}</strong></span>
+        <span>Status: <strong>${batch.status}</strong></span>
+        <span>Order Revenue: <strong>₹${ordersRevenue}</strong></span>
+      </div>
+
+      <h2>Batch Order Summary</h2>
+      <table>
+        <thead><tr><th>Item</th><th>Category</th><th>Total Qty</th><th>Orders</th></tr></thead>
+        <tbody>${summaryRows || '<tr><td colspan="4" style="color:#aaa;text-align:center;">No items</td></tr>'}</tbody>
+      </table>
+
+      <h2>Chef's Shopping List &amp; Procurement</h2>
+      ${procurementSection}
     </body></html>`
+
     const w = window.open('', '_blank')
     w.document.write(html)
     w.document.close()
