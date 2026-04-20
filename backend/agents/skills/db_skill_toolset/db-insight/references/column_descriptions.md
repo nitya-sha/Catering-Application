@@ -94,6 +94,29 @@
 
 - menu_json: JSON structure containing the complete menu definition for the order at this version. Includes all items, grouped and organized (typically date-wise and course-wise), along with associated attributes. Must be treated as the single source of truth for menu composition at that version. Requires full parsing and interpretation before use. Can be compared with previous versions to identify changes.
 
+  **Structure of menu_json:**
+  ```
+  {
+    "days": [
+      {
+        "name": "Day 1",
+        "mealDetails": {
+          "Breakfast": { "guests": <int>, "address": "<delivery address>", "time": "<time>" },
+          "Lunch":     { "guests": <int>, "address": "<delivery address>", "time": "<time>" },
+          "Evening Tiffin": { ... },
+          "Dinner":    { "guests": <int>, "address": "<delivery address>", "time": "<time>" }
+        },
+        "selectedItems": { "<meal>": [<catalog_item_id>, ...] }
+      }
+    ],
+    "stalls": [...],
+    "services": [...],
+    "seer": "..."
+  }
+  ```
+
+  **Catering delivery addresses are stored inside this field**, under `days[N].mealDetails[meal].address`. There is NO separate delivery_address column on SALES_LEADS or CATERING_ORDERS. To retrieve delivery addresses for catering orders, you MUST extract them from menu_json using SQLite JSON functions (see query guidance in SKILL.md).
+
 - saved_at: Timestamp indicating when this menu version was created. Should follow a consistent datetime format (ISO 8601 recommended). Used for analyzing edit frequency, timing of changes relative to event dates, and version history progression.
 
 ---

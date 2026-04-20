@@ -116,6 +116,39 @@ Structure the response into clear sections:
 
 ---
 
+## Catering Delivery Addresses
+
+Catering orders do NOT have a `delivery_address` column. Addresses are stored **inside `menu_json`** in `MENU_VERSIONS`, at `days[N].mealDetails[meal].address`.
+
+To retrieve them, use SQLite's `json_each()` to expand the days array and `json_extract()` to pull per-meal addresses. Always join to the latest menu version only.
+
+**Example — delivery addresses for all catering orders:**
+```sql
+SELECT
+    sl.id            AS lead_id,
+    u.name           AS customer,
+    cf.function_name,
+    json_extract(day.value, '$.name')                              AS day_name,
+    json_extract(day.value, '$.mealDetails.Breakfast.address')     AS breakfast_address,
+    json_extract(day.value, '$.mealDetails.Lunch.address')         AS lunch_address,
+    json_extract(day.value, '$.mealDetails.Evening Tiffin.address') AS tiffin_address,
+    json_extract(day.value, '$.mealDetails.Dinner.address')        AS dinner_address
+FROM SALES_LEADS sl
+JOIN USERS u ON u.id = sl.user_id
+JOIN CATERING_FUNCTIONS cf ON cf.id = sl.function_id
+JOIN CATERING_ORDERS co ON co.lead_id = sl.id
+JOIN MENU_VERSIONS mv ON mv.order_id = co.id
+    AND mv.version_number = (
+        SELECT MAX(version_number) FROM MENU_VERSIONS WHERE order_id = co.id
+    )
+JOIN json_each(json_extract(mv.menu_json, '$.days')) AS day
+WHERE sl.status != 'Archived'
+```
+
+- Use this pattern for any question about where catering is being delivered or what address a specific catering order has.
+- Filter out NULL addresses (meals with no address set) when presenting results.
+- If all meals on a day share the same address, report it once per day rather than repeating it per meal.
+
 ## Data Formatting Rules
 
 - Never return raw JSON fields directly.
