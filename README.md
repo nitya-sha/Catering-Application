@@ -1,32 +1,48 @@
 # Sri Caterers — Software Engineering Project
 > Catering That Cares | Team 11 — Software Engineering Jan 2026
 
-A catering management web application built with Vue 3 and Tailwind CSS, supporting customer and admin workflows.
+A full-stack catering and retail management web application, supporting customer and admin workflows for Sri Caterers.
 
 ---
 
 ## Overview
 
-The app supports:
-- Customer registration and login
-- Browsing catering menu and snacks catalog
-- Creating catering estimates through a 6-step flow
-- Placing snack requests
-- Tracking customer orders in a personal dashboard
-- Managing all requests in an admin dashboard
-- Viewing analytics and printing invoices
+The app supports two business verticals:
 
-The current implementation is frontend-first and uses `localStorage` for auth/session and order persistence.
+**Catering (functions & events)**
+- Customer registration, login, and account management
+- Browsing catering functions and menu catalog
+- Submitting and updating catering inquiries through a multi-step estimate flow
+- 15-day advance booking rule enforced server-side
+- Admin dashboard for managing leads, updating statuses, submitting estimations, and logging payments
+- Menu versioning — admin can update a confirmed order's menu and all changes are tracked
+
+**Retail (sweets & savouries)**
+- Public product catalog (no login required)
+- Cart checkout with delivery address and payment
+- Customer order tracking dashboard with per-order detail view
+- Admin backoffice: catalog management, walk-in orders, production batch grouping (Chef's List), order status updates, payment logging, and archiving
+- Batch procurement tracking
+
+**AI Agent**
+- Admin-only chat interface backed by a Google ADK agent
+- Tools for querying the database and performing follow-up questioning
 
 ---
 
 ## Tech Stack
 
-- **Framework:** Vue 3 (Composition API)
-- **Routing:** Vue Router
-- **Build Tool:** Vite
-- **Styling:** Tailwind CSS (with PostCSS)
-- **Charts:** Chart.js (admin analytics)
+| Layer    | Technology                                      |
+|----------|-------------------------------------------------|
+| Frontend | Vue 3 (Composition API), Vue Router, Vite       |
+| Styling  | Tailwind CSS, PostCSS                           |
+| Charts   | Chart.js                                        |
+| Backend  | FastAPI (Python), Uvicorn                       |
+| Database | SQLite (via `database.py` / `init_db.py`)       |
+| Auth     | JWT (PyJWT), role-based (Visitor / Admin)       |
+| AI Agent | Google ADK, LiteLLM                             |
+| Testing  | pytest, httpx (FastAPI TestClient)              |
+| API Spec | OpenAPI 3.0 (`backend/openapi.yaml`)            |
 
 ---
 
@@ -34,33 +50,74 @@ The current implementation is frontend-first and uses `localStorage` for auth/se
 
 ```text
 Software-Engineering-Jan-2026/
-|-- README.md
-|-- LICENSE
-`-- frontend/
-    |-- package.json
-    |-- index.html
-    |-- public/
-    `-- src/
-        |-- App.vue
-        |-- main.js
-        |-- router/index.js
-        |-- components/
-        |   |-- Navbar.vue
-        |   |-- AnalyticsPanel.vue
-        |   `-- InvoicePanel.vue
-        |-- composables/
-        |   |-- useAuth.js
-        |   `-- useOrders.js
-        |-- data/data.json
-        `-- views/
-            |-- Home.vue
-            |-- Login.vue
-            |-- Register.vue
-            |-- GetEstimate.vue
-            |-- Menu.vue
-            |-- Snacks.vue
-            |-- MyOrders.vue
-            `-- AdminDashboard.vue
+├── README.md
+├── LICENSE
+├── frontend/
+│   ├── package.json
+│   ├── vite.config.js
+│   ├── tailwind.config.js
+│   ├── index.html
+│   ├── public/
+│   └── src/
+│       ├── App.vue
+│       ├── main.js
+│       ├── router/index.js
+│       ├── components/
+│       │   ├── Navbar.vue
+│       │   ├── AnalyticsPanel.vue
+│       │   ├── InvoicePanel.vue
+│       │   ├── MenuPanel.vue
+│       │   └── SnacksCatalogPanel.vue
+│       ├── composables/
+│       │   ├── useAuth.js
+│       │   ├── useMenu.js
+│       │   ├── useOrders.js
+│       │   └── useRetailCart.js
+│       ├── data/data.json
+│       └── views/
+│           ├── Home.vue
+│           ├── Login.vue
+│           ├── Register.vue
+│           ├── Menu.vue
+│           ├── GetEstimate.vue
+│           ├── MyOrders.vue
+│           ├── Retail.vue
+│           ├── RetailCheckout.vue
+│           ├── RetailMyOrders.vue
+│           ├── RetailOrderDetail.vue
+│           ├── AdminDashboard.vue
+│           ├── AdminRetailCatalog.vue
+│           ├── AdminRetailOrders.vue
+│           ├── AdminRetailProduction.vue
+│           └── ChatView.vue
+└── backend/
+    ├── main.py
+    ├── database.py
+    ├── init_db.py
+    ├── security.py
+    ├── requirements.txt
+    ├── openapi.yaml
+    ├── routers/
+    │   ├── auth.py
+    │   ├── catering.py
+    │   ├── retail.py
+    │   └── agent_router.py
+    ├── services/
+    │   ├── auth_service.py
+    │   ├── catering_service.py
+    │   └── retail_service.py
+    ├── agents/
+    │   ├── config/model_config.py
+    │   ├── orchestrator/admin_agent.py
+    │   ├── runner/adk_runner.py
+    │   ├── session/event_adapter.py
+    │   ├── skills/
+    │   └── tools/
+    └── pytest_cases/
+        ├── conftest.py
+        ├── test_auth.py
+        ├── test_catering.py
+        └── test_retail.py
 ```
 
 ---
@@ -69,15 +126,27 @@ Software-Engineering-Jan-2026/
 
 ### Prerequisites
 
-Make sure you have the following installed:
+| Tool       | Version       | Check command     |
+|------------|---------------|-------------------|
+| Node.js    | 20+           | `node -v`         |
+| npm        | comes w/ Node | `npm -v`          |
+| Python     | 3.10+         | `python --version`|
+| pip        | comes w/ Py   | `pip --version`   |
+| Git        | any           | `git --version`   |
 
-| Tool    | Version         | Check command   |
-|---------|-----------------|-----------------|
-| Node.js | 20+ recommended | `node -v`       |
-| npm     | comes with Node | `npm -v`        |
-| Git     | any             | `git --version` |
+### Backend
 
-### Run Locally
+```bash
+cd backend
+pip install -r requirements.txt
+python init_db.py       # creates and seeds sri_caterers.db
+uvicorn main:app --reload
+```
+
+The API will be available at `http://localhost:8000`.  
+Interactive docs: `http://localhost:8000/docs`
+
+### Frontend
 
 ```bash
 cd frontend
@@ -85,7 +154,7 @@ npm install
 npm run dev
 ```
 
-Then open the local URL shown by Vite (usually `http://localhost:5173`).
+Open the local URL shown by Vite (usually `http://localhost:5173`).
 
 ### Build for Production
 
@@ -97,79 +166,86 @@ npm run preview
 
 ---
 
+## API Overview
+
+The backend exposes three router groups. All endpoints are documented in [`backend/openapi.yaml`](backend/openapi.yaml) with User Story references.
+
+| Router     | Prefix            | Auth required          |
+|------------|-------------------|------------------------|
+| Auth       | `/api/auth`       | Mixed (signup/login public) |
+| Retail     | `/api/retail`     | Mixed (catalog public) |
+| Catering   | `/api/catering`   | JWT required           |
+| Agent      | `/api/agent`      | Admin JWT required     |
+
+**Auth roles:** `Visitor` (registered customer) · `Admin`
+
+JWT tokens are issued on signup/login and must be sent as `Authorization: Bearer <token>`.
+
+---
+
 ## Application Routes
 
-| Route                | Page                        | Access         |
-|----------------------|-----------------------------|----------------|
-| `/`                  | Home                        | Public         |
-| `/login`             | Login                       | Public         |
-| `/register`          | Register                    | Public         |
-| `/estimate`          | Catering Estimate (6 steps) | Public         |
-| `/menu`              | Menu & Pricing              | Public         |
-| `/snacks`            | Snacks & Sweets             | Public         |
-| `/my-orders`         | Customer Dashboard          | Customer only  |
-| `/admin/dashboard`   | Admin Dashboard             | Admin only     |
+| Route                       | Page                         | Access        |
+|-----------------------------|------------------------------|---------------|
+| `/`                         | Home                         | Public        |
+| `/login`                    | Login                        | Public        |
+| `/register`                 | Register                     | Public        |
+| `/menu`                     | Catering Menu & Pricing      | Public        |
+| `/retail`                   | Retail Catalog               | Public        |
+| `/estimate`                 | Catering Estimate (multi-step)| Auth required|
+| `/retail/checkout`          | Retail Checkout              | Auth required |
+| `/retail/my-orders/:id`     | Retail Order Detail          | Auth required |
+| `/my-orders`                | Customer Dashboard (all orders)| Auth required|
+| `/admin/dashboard`          | Admin Catering Dashboard     | Admin only    |
+| `/admin/retail/catalog`     | Admin Retail Catalog         | Admin only    |
+| `/admin/retail/orders`      | Admin Retail Orders          | Admin only    |
+| `/admin/retail/production`  | Admin Production Batches     | Admin only    |
+| `/chat`                     | AI Admin Chat                | Admin only    |
 
-Compatibility redirects:
-- `/customize-menu` → `/menu`
-- `/admin/login` → `/login`
-
----
-
-## Demo Credentials
-
-| Role     | Email                | Password  |
-|----------|----------------------|-----------|
-| Admin    | admin@vrgroup.in     | admin123  |
-| Customer | Register at `/register` | —      |
-
-Admin credentials are defined in `frontend/src/composables/useAuth.js`.
+Redirects: `/customize-menu` → `/menu` · `/admin/login` → `/login`
 
 ---
 
-## Data and Persistence
+## Running Tests
 
-The app stores data in browser `localStorage`:
+Tests use FastAPI's `TestClient` backed by the real SQLite database.
 
-| Key                   | Description                        |
-|-----------------------|------------------------------------|
-| `sricaterers_users`   | Registered customer accounts       |
-| `sricaterers_session` | Active session                     |
-| `sricaterers_orders`  | Created and updated orders         |
-| `adminAuth`           | Admin login marker                 |
+```bash
+cd backend
+pytest pytest_cases/ -v
+```
 
-Seed data is loaded from `frontend/src/data/data.json` when no saved orders exist.
+95 test cases across three modules:
 
----
+| Module             | Coverage                                                  |
+|--------------------|-----------------------------------------------------------|
+| `test_auth.py`     | Signup, login, profile update, password change, admin customer lookup |
+| `test_catering.py` | Functions, catalog, inquiries, estimations, payments, menu versioning, order lifecycle, archiving |
+| `test_retail.py`   | Public catalog, checkout, orders, admin catalog, walk-in, production batches, payments, status updates, archiving |
 
-## Snacks API Integration
-
-`Snacks.vue` posts snack requests to:
-- `VITE_SNACK_ORDER_API` (if defined), otherwise `/api/snack-orders`
-
-If the API call fails, the app falls back to saving the order locally so the user flow still works.
+**Note:** The test suite resets catalog availability state via `setup_module` at the start of each retail test run, ensuring clean state across repeated runs.
 
 ---
 
-## Current Limitations
+## Database
 
-- No backend authentication or database yet
-- Admin and customer auth are demo/local-only
-- Order, invoice, and analytics data is browser-local
-- API integration is partial (snacks request endpoint is optional)
-- Availability check always confirms available (real check requires backend)
-- Payment integration (Razorpay) planned for backend phase
+SQLite database file: `backend/sri_caterers.db`  
+Initialized and seeded by running `python init_db.py`.
 
----
+Key tables:
 
-## Suggested Next Milestones
-
-1. Add a backend service and persistent database
-2. Replace demo auth with secure JWT/session-based auth
-3. Move order and analytics logic to server APIs
-4. Add payment gateway integration (Razorpay)
-5. Add automated tests
-6. Add deployment configuration (environment-based builds)
+| Table                    | Description                              |
+|--------------------------|------------------------------------------|
+| `USERS`                  | Registered users with hashed passwords  |
+| `RETAIL_PRODUCTS_CATALOG`| Sweets & savouries product catalog      |
+| `RETAIL_ORDERS`          | Customer retail orders                  |
+| `RETAIL_ORDER_ITEMS`     | Line items per retail order             |
+| `PRODUCTION_BATCHES`     | Admin-created production batch groups   |
+| `SALES_LEADS`            | Catering inquiry leads                  |
+| `CATERING_ORDERS`        | Confirmed catering orders               |
+| `MENU_VERSIONS`          | Versioned menu history per catering order|
+| `CATERING_FUNCTIONS`     | Function types available for catering   |
+| `CATERING_CATALOG`       | Catering menu items with prices         |
 
 ---
 
