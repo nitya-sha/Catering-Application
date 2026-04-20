@@ -70,17 +70,29 @@
           <p class="text-xs font-bold uppercase tracking-widest text-[#aaa] mb-2">Bill To</p>
           <p class="font-bold text-[#1a1a1a]">{{ selectedOrder.customer }}</p>
           <p class="text-[#777] text-sm">{{ selectedOrder.phone }}</p>
-          <p v-if="selectedOrder.functionType" class="text-[#777] text-sm">{{ selectedOrder.functionType }}</p>
-          <p v-if="selectedOrder.startDate" class="text-[#777] text-sm">
-            Event: {{ selectedOrder.startDate }}
-            <span v-if="selectedOrder.endDate && selectedOrder.endDate !== selectedOrder.startDate">
-              → {{ selectedOrder.endDate }}
-            </span>
-          </p>
+          <!-- Catering: function name + event dates -->
+          <template v-if="!isRetailOrder">
+            <p v-if="selectedOrder.functionType" class="text-[#777] text-sm">{{ selectedOrder.functionType }}</p>
+            <p v-if="selectedOrder.startDate" class="text-[#777] text-sm">
+              Event: {{ selectedOrder.startDate }}
+              <span v-if="selectedOrder.endDate && selectedOrder.endDate !== selectedOrder.startDate">
+                → {{ selectedOrder.endDate }}
+              </span>
+            </p>
+          </template>
+          <!-- Retail: delivery address + date -->
+          <template v-else>
+            <p v-if="retailOrderDetails?.delivery_address" class="text-[#777] text-sm">
+              {{ retailOrderDetails.delivery_address }}
+            </p>
+            <p v-if="retailOrderDetails?.delivery_date" class="text-[#777] text-sm">
+              Expected delivery: {{ retailOrderDetails.delivery_date }}
+            </p>
+          </template>
         </div>
 
-        <!-- Items Table -->
-        <div class="rounded-lg overflow-hidden border border-[#f0e8de] mb-6">
+        <!-- Catering Items Table -->
+        <div v-if="!isRetailOrder" class="rounded-lg overflow-hidden border border-[#f0e8de] mb-6">
           <table class="w-full text-sm">
             <thead>
               <tr class="bg-[#faf6f0]">
@@ -92,17 +104,43 @@
             <tbody class="divide-y divide-[#f5ede4]">
               <tr v-for="(line, i) in invoiceLines" :key="i">
                 <td class="px-4 py-3 text-[#333]">{{ line.desc }}</td>
-                <td v-if="selectedOrder.guests" class="px-4 py-3 text-center text-[#777]">
-                  {{ selectedOrder.guests }}
-                </td>
+                <td v-if="selectedOrder.guests" class="px-4 py-3 text-center text-[#777]">{{ selectedOrder.guests }}</td>
                 <td class="px-4 py-3 text-right font-medium text-[#333]">₹{{ line.amount.toLocaleString('en-IN') }}</td>
               </tr>
             </tbody>
           </table>
         </div>
 
-        <!-- Additional Services -->
-<div v-if="selectedOrder.stalls?.length || selectedOrder.services?.length || selectedOrder.seer"
+        <!-- Retail Items Table -->
+        <div v-if="isRetailOrder" class="rounded-lg overflow-hidden border border-[#f0e8de] mb-6">
+          <div v-if="retailLoading" class="text-center py-6 text-[#aaa] text-sm">Loading items…</div>
+          <table v-else class="w-full text-sm">
+            <thead>
+              <tr class="bg-[#faf6f0]">
+                <th class="text-left px-4 py-3 text-xs font-bold uppercase tracking-wider text-[#888]">SKU</th>
+                <th class="text-left px-4 py-3 text-xs font-bold uppercase tracking-wider text-[#888]">Item</th>
+                <th class="text-center px-4 py-3 text-xs font-bold uppercase tracking-wider text-[#888]">Qty</th>
+                <th class="text-right px-4 py-3 text-xs font-bold uppercase tracking-wider text-[#888]">Unit Price</th>
+                <th class="text-right px-4 py-3 text-xs font-bold uppercase tracking-wider text-[#888]">Total</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[#f5ede4]">
+              <tr v-for="item in retailOrderDetails?.items" :key="item.sku_code">
+                <td class="px-4 py-3 text-[#999] text-xs">{{ item.sku_code }}</td>
+                <td class="px-4 py-3 text-[#333]">
+                  {{ item.item_name }}
+                  <span class="text-xs text-[#aaa]">({{ item.unit_measure }})</span>
+                </td>
+                <td class="px-4 py-3 text-center text-[#555]">{{ item.quantity }}</td>
+                <td class="px-4 py-3 text-right text-[#555]">₹{{ item.price_at_order.toLocaleString('en-IN') }}</td>
+                <td class="px-4 py-3 text-right font-medium text-[#333]">₹{{ item.line_total.toLocaleString('en-IN') }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Additional Services (catering only) -->
+<div v-if="!isRetailOrder && (selectedOrder.stalls?.length || selectedOrder.services?.length || selectedOrder.seer)"
   class="rounded-lg border border-[#f0e8de] mb-6 overflow-hidden">
   <div class="bg-[#faf6f0] px-4 py-2.5">
     <p class="text-xs font-bold uppercase tracking-wider text-[#888]">Additional Services (Quoted Separately)</p>
@@ -130,7 +168,7 @@
   <div class="w-72 space-y-2">
     <div class="flex justify-between text-sm text-[#777]">
       <span>Subtotal</span>
-      <span>₹{{ selectedOrder.amount.toLocaleString('en-IN') }}</span>
+      <span>₹{{ baseAmount.toLocaleString('en-IN') }}</span>
     </div>
     <div v-for="(charge, i) in extraCharges" :key="i" class="flex justify-between text-sm text-[#777]">
       <span>{{ charge.description || 'Extra charge' }}</span>
@@ -148,7 +186,7 @@
 </div>
 <div class="flex justify-between text-sm text-emerald-600">
   <span>Amount Paid</span>
-  <span>₹{{ (selectedOrder.amountPaid || 0).toLocaleString('en-IN') }}</span>
+  <span>₹{{ amountPaidDisplay.toLocaleString('en-IN') }}</span>
 </div>
   </div>
 </div>
@@ -182,7 +220,7 @@
     <div class="flex items-center justify-between">
   <p class="text-sm font-semibold text-[#444]">Extra Charges <span class="text-xs font-normal text-[#aaa]">(UI only, not saved)</span></p>
   <div class="flex items-center gap-3">
-    <button v-if="selectedOrder?.stalls?.length || selectedOrder?.services?.length || selectedOrder?.seer"
+    <button v-if="!isRetailOrder && (selectedOrder?.stalls?.length || selectedOrder?.services?.length || selectedOrder?.seer)"
       @click="loadAdditionalServices"
       class="flex items-center gap-1 text-xs text-[#2d5a27] font-medium hover:underline">
       <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -242,110 +280,140 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
-
+import { ref, computed, watch } from 'vue'
+import { useAuth } from '../composables/useAuth'
 
 defineEmits(['back'])
 const props = defineProps({ orders: { type: Array, default: () => [] } })
 import menuData from '../data/data.json'
 
-// Extra charges (UI only, not saved to DB)
+const API_BASE = 'http://127.0.0.1:8000'
+const { authFetch } = useAuth()
+
+// ── Order selector lists ───────────────────────────────────
+const cateringInvoiceOrders = computed(() =>
+  props.orders.filter(o => o.type === 'Catering' && o.orderId && (o.status === 'confirmed' || o.status === 'completed'))
+)
+const retailInvoiceOrders = computed(() =>
+  props.orders.filter(o => o.type === 'Retail' && o.status !== 'cancelled')
+)
+
+// ── Selected order state ───────────────────────────────────
+const selectedOrderId    = ref('')         // 'c-{id}' or 'r-{id}'
+const retailOrderDetails = ref(null)
+const retailLoading      = ref(false)
+
+const isRetailOrder = computed(() => selectedOrderId.value.startsWith('r-'))
+
+const selectedOrder = computed(() => {
+  if (!selectedOrderId.value) return null
+  if (isRetailOrder.value) {
+    const id = Number(selectedOrderId.value.slice(2))
+    return props.orders.find(o => o.type === 'Retail' && o.id === id) || null
+  }
+  const id = Number(selectedOrderId.value.slice(2))
+  return props.orders.find(o => o.type === 'Catering' && o.id === id) || null
+})
+
+// Fetch itemized details when a retail order is selected
+watch(selectedOrderId, async (val) => {
+  extraCharges.value = []
+  discount.value     = 0
+  retailOrderDetails.value = null
+  if (!val.startsWith('r-')) return
+  const id = val.slice(2)
+  retailLoading.value = true
+  try {
+    const res  = await authFetch(`${API_BASE}/api/retail/admin/orders/${id}/details`)
+    const data = await res.json()
+    if (res.ok) retailOrderDetails.value = data
+  } catch (e) { console.warn('Could not fetch retail order details', e) }
+  finally { retailLoading.value = false }
+})
+
+// ── Extra charges ──────────────────────────────────────────
 const extraCharges = ref([])
-const discount = ref(0)
-function addExtraCharge() {
-  extraCharges.value.push({ description: '', amount: 0 })
-}
-function removeExtraCharge(i) {
-  extraCharges.value.splice(i, 1)
-}
+const discount     = ref(0)
+
+function addExtraCharge()     { extraCharges.value.push({ description: '', amount: 0 }) }
+function removeExtraCharge(i) { extraCharges.value.splice(i, 1) }
 
 function loadAdditionalServices() {
   const order = selectedOrder.value
   if (!order) return
-  
   const newCharges = []
-  
-  // Add stalls
   order.stalls?.forEach(stall => {
-    const name = typeof stall === 'string' && !stall.startsWith('st') 
-      ? stall 
-      : menuData.addOnStalls?.find(s => s.id === stall)?.name || stall
+    const name = menuData.addOnStalls?.find(s => s.id === stall)?.name || stall
     newCharges.push({ description: name, amount: 0 })
   })
-  
-  // Add services
   order.services?.forEach(svc => {
-    const name = typeof svc === 'string' && !svc.startsWith('os')
-      ? svc
-      : menuData.outsourcedServices?.find(s => s.id === svc)?.name || svc
+    const name = menuData.outsourcedServices?.find(s => s.id === svc)?.name || svc
     newCharges.push({ description: name, amount: 0 })
   })
-  
-  // Add seer bakshanam
-  if (order.seer) {
-    newCharges.push({ description: `Seer Bakshanam (${order.seer} sets)`, amount: 0 })
-  }
-  
-  // Merge with existing charges (avoid duplicates)
+  if (order.seer) newCharges.push({ description: `Seer Bakshanam (${order.seer} sets)`, amount: 0 })
   const existingDescs = extraCharges.value.map(c => c.description)
-  newCharges.forEach(c => {
-    if (!existingDescs.includes(c.description)) {
-      extraCharges.value.push(c)
-    }
-  })
+  newCharges.forEach(c => { if (!existingDescs.includes(c.description)) extraCharges.value.push(c) })
 }
+
 const extraTotal = computed(() =>
   extraCharges.value.reduce((sum, c) => sum + (Number(c.amount) || 0), 0)
 )
 
-const selectedOrderId = ref('')
-
-const selectedOrder = computed(() =>
-  props.orders.find(o => String(o.id) === String(selectedOrderId.value)) || null
-)
-
+// ── Invoice date ───────────────────────────────────────────
 const invoiceDate = computed(() => {
-  const d = selectedOrder.value?.date || new Date().toISOString().split('T')[0]
+  const d = isRetailOrder.value
+    ? (retailOrderDetails.value?.created_at?.split(' ')[0] || new Date().toISOString().split('T')[0])
+    : (selectedOrder.value?.date || new Date().toISOString().split('T')[0])
   return new Date(d).toLocaleDateString('en-IN', { year: 'numeric', month: 'long', day: 'numeric' })
 })
 
+// ── Catering invoice lines ─────────────────────────────────
 const meals = ['Breakfast', 'Lunch', 'Evening Tiffin', 'Dinner']
 
 function calcMealPrice(meal, count) {
   if (count === 0) return 0
-  if (meal === 'Breakfast') return count <= 5 ? 200 : 200 + (count - 5) * 30
-  if (meal === 'Lunch') return count <= 19 ? 400 : 400 + (count - 19) * 25
-  if (meal === 'Evening Tiffin') return count <= 4 ? 125 : 125 + (count - 4) * 20
-  if (meal === 'Dinner') return count <= 19 ? 550 : 550 + (count - 19) * 30
+  if (meal === 'Breakfast')      return count <= 5  ? 200 : 200 + (count - 5)  * 30
+  if (meal === 'Lunch')          return count <= 19 ? 400 : 400 + (count - 19) * 25
+  if (meal === 'Evening Tiffin') return count <= 4  ? 125 : 125 + (count - 4)  * 20
+  if (meal === 'Dinner')         return count <= 19 ? 550 : 550 + (count - 19) * 30
   return 0
 }
 
 const invoiceLines = computed(() => {
-  if (!selectedOrder.value?.days?.length) return []
+  if (isRetailOrder.value || !selectedOrder.value?.days?.length) return []
   const lines = []
   selectedOrder.value.days.forEach((day, i) => {
     const dayLabel = day.name || `Day ${i + 1}`
     meals.forEach(meal => {
-      const items = day.selectedItems?.[meal] || []
+      const items  = day.selectedItems?.[meal] || []
       const guests = day.mealDetails?.[meal]?.guests || 0
       if (items.length > 0 && guests > 0) {
         const rate = calcMealPrice(meal, items.length)
-        lines.push({
-          desc: `${dayLabel} — ${meal} (${items.length} items × ${guests} guests @ ₹${rate}/head)`,
-          amount: rate * guests
-        })
+        lines.push({ desc: `${dayLabel} — ${meal} (${items.length} items × ${guests} guests @ ₹${rate}/head)`, amount: rate * guests })
       }
     })
   })
   return lines
 })
 
+// ── Grand total ────────────────────────────────────────────
+const baseAmount = computed(() => {
+  if (!selectedOrder.value) return 0
+  return isRetailOrder.value ? (retailOrderDetails.value?.total_cost || selectedOrder.value.amount) : selectedOrder.value.amount
+})
+
 const grandTotal = computed(() =>
-  selectedOrder.value ? selectedOrder.value.amount + extraTotal.value - (Number(discount.value) || 0) : 0
+  baseAmount.value + extraTotal.value - (Number(discount.value) || 0)
 )
-function printInvoice() {
-  window.print()
-}
+
+const amountPaidDisplay = computed(() => {
+  if (!selectedOrder.value) return 0
+  return isRetailOrder.value
+    ? (retailOrderDetails.value?.amount_paid || selectedOrder.value.amountPaid || 0)
+    : (selectedOrder.value.amountPaid || 0)
+})
+
+function printInvoice() { window.print() }
 </script>
 
 <style>
