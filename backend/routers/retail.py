@@ -11,9 +11,10 @@ from services.retail_service import modify_retail_catalog_item
 from services.retail_service import get_all_retail_orders_admin
 from services.retail_service import create_production_batch
 from services.retail_service import (
-    get_all_production_batches, 
-    get_production_batch_details, 
-    update_production_batch_status
+    get_all_production_batches,
+    get_production_batch_details,
+    update_production_batch_status,
+    update_batch_procurement,
 )
 from services.retail_service import get_user_delivery_addresses
 from services.retail_service import log_retail_payment, get_all_retail_catalog_admin, log_retail_payment_admin
@@ -27,6 +28,10 @@ from services.retail_service import (
 
 class BatchStatusUpdateRequest(BaseModel):
     status: str
+
+class BatchProcurementUpdateRequest(BaseModel):
+    chef_shopping_list: str = ""
+    total_batch_cost: float = 0.0
 
 class ProductionBatchRequest(BaseModel):
     start_date: str  # Format: YYYY-MM-DD
@@ -425,6 +430,16 @@ def view_batch_details(batch_id: int):
 def update_batch_status_endpoint(batch_id: int, request: BatchStatusUpdateRequest):
     """API to update a batch status and cascade the update to the customers."""
     result = update_production_batch_status(batch_id, request.status)
+    if result["status"] == "not_found":
+        raise HTTPException(status_code=404, detail=result["message"])
+    elif result["status"] == "error":
+        raise HTTPException(status_code=400, detail=result["message"])
+    return result
+
+@router.patch("/admin/production-batches/{batch_id}/procurement", dependencies=[Depends(require_admin)])
+def update_batch_procurement_endpoint(batch_id: int, request: BatchProcurementUpdateRequest):
+    """API for the Chef to save or update the shopping list and procurement cost for a batch."""
+    result = update_batch_procurement(batch_id, request.chef_shopping_list, request.total_batch_cost)
     if result["status"] == "not_found":
         raise HTTPException(status_code=404, detail=result["message"])
     elif result["status"] == "error":

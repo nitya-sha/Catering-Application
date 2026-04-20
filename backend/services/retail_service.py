@@ -659,18 +659,15 @@ def create_production_batch(
                 f"  ({row['order_count']} orders)"
             )
 
-        aggregated_json        = json.dumps(chefs_list_dicts)
-        chef_shopping_list_text = "\n".join(shopping_list_lines)
-        final_cost             = computed_cost if computed_cost > 0 else total_batch_cost
+        aggregated_json = json.dumps(chefs_list_dicts)
 
-        # 3. Insert the batch record
+        # 3. Insert the batch record — chef_shopping_list and total_batch_cost left blank for chef to fill in
         cur.execute("""
             INSERT INTO RETAIL_PRODUCTION_BATCHES
             (date_range_start, date_range_end, aggregated_items_json, chef_shopping_list,
              total_batch_cost, target_delivery_date, status)
-            VALUES (?, ?, ?, ?, ?, ?, 'In Preparation')
-        """, (start_date, end_date, aggregated_json, chef_shopping_list_text,
-               final_cost, target_delivery_date))
+            VALUES (?, ?, ?, '', 0, ?, 'In Preparation')
+        """, (start_date, end_date, aggregated_json, target_delivery_date))
 
         batch_id = cur.lastrowid
 
@@ -689,7 +686,6 @@ def create_production_batch(
             "batch_id":          batch_id,
             "target_delivery_date": target_delivery_date,
             "orders_processed":  order_count,
-            "total_batch_cost":  final_cost,
             "chefs_list":        chefs_list_dicts,
         }
 
@@ -708,7 +704,8 @@ def get_all_production_batches(status_filter: str = None) -> dict:
         query = """
             SELECT b.id, b.date_range_start, b.date_range_end, b.target_delivery_date,
                    b.status, b.total_batch_cost,
-                   COUNT(o.id) AS order_count
+                   COUNT(o.id) AS order_count,
+                   COALESCE(SUM(o.total_cost), 0) AS orders_revenue
             FROM RETAIL_PRODUCTION_BATCHES b
             LEFT JOIN RETAIL_ORDERS o ON o.batch_id = b.id
             WHERE 1=1
@@ -745,7 +742,7 @@ def get_production_batch_details(batch_id: int) -> dict:
         if batch_dict.get("aggregated_items_json"):
             batch_dict["aggregated_items_json"] = json.loads(batch_dict["aggregated_items_json"])
 
-        # Attach per-order summary for the detail view
+        # Attach per-order summary and revenue total for the detail view
         cur.execute("""
             SELECT o.id, u.name AS customer_name, u.phone_number,
                    o.delivery_address, o.total_cost, o.status
@@ -754,14 +751,38 @@ def get_production_batch_details(batch_id: int) -> dict:
             WHERE o.batch_id = ?
             ORDER BY o.id
         """, (batch_id,))
-        batch_dict["orders"] = [dict(r) for r in cur.fetchall()]
-        batch_dict["order_count"] = len(batch_dict["orders"])
+        orders = [dict(r) for r in cur.fetchall()]
+        batch_dict["orders"] = orders
+        batch_dict["order_count"] = len(orders)
+        batch_dict["orders_revenue"] = sum(o.get("total_cost") or 0 for o in orders)
 
         return {"status": "success", "data": batch_dict}
     except Exception as e:
         return {"status": "error", "message": str(e)}
     finally:
         conn.close()
+
+def update_batch_procurement(batch_id: int, chef_shopping_list: str, total_batch_cost: float) -> dict:
+    """Saves/updates the chef's manually-entered shopping list and procurement cost for a batch."""
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("SELECT id FROM RETAIL_PRODUCTION_BATCHES WHERE id = ?", (batch_id,))
+        if not cur.fetchone():
+            return {"status": "not_found", "message": f"Batch {batch_id} not found."}
+        cur.execute("""
+            UPDATE RETAIL_PRODUCTION_BATCHES
+            SET chef_shopping_list = ?, total_batch_cost = ?
+            WHERE id = ?
+        """, (chef_shopping_list, total_batch_cost, batch_id))
+        conn.commit()
+        return {"status": "success", "message": "Procurement details saved."}
+    except Exception as e:
+        conn.rollback()
+        return {"status": "error", "message": str(e)}
+    finally:
+        conn.close()
+
 
 def update_production_batch_status(batch_id: int, new_status: str) -> dict:
     """
