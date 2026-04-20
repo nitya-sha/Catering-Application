@@ -87,7 +87,8 @@
 
         <!-- Tabs -->
         <div class="flex gap-2 mb-6 flex-wrap">
-          <button v-for="tab in actionTabs" :key="tab.key" @click="activeTab = tab.key"
+          <button v-for="tab in actionTabs" :key="tab.key"
+            @click="tab.key === 'production' ? $router.push('/admin/retail/production') : activeTab = tab.key"
             :class="activeTab === tab.key ? 'bg-[#7a1c2e] text-white' : 'bg-white text-[#555] border border-[#ddd] hover:border-[#bbb]'"
             class="px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200">
             {{ tab.label }}
@@ -214,17 +215,9 @@
           <div class="px-6 py-4 border-b border-[#f0e8de]">
             <div class="flex items-center justify-between mb-3">
               <h2 class="text-lg font-semibold text-[#1a1a1a]" style="font-family: 'Georgia', serif;">Service Requests</h2>
-              <RouterLink to="/estimate?walkin=true"
-                class="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white
-                       bg-[#7a1c2e] rounded-lg hover:bg-[#8f2035] transition-colors">
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
-                </svg>
-                New Walk-in Order
-              </RouterLink>
             </div>
-            <!-- Sub-tabs -->
-            <div class="flex gap-2">
+            <!-- Sub-tabs + walk-in buttons -->
+            <div class="flex gap-2 flex-wrap">
               <button @click="orderSubTab = 'catering'"
                 :class="orderSubTab === 'catering' ? 'bg-[#7a1c2e] text-white' : 'bg-[#f5f0e8] text-[#7a1c2e] hover:bg-[#ede5db]'"
                 class="px-4 py-1.5 rounded-lg text-sm font-medium transition-all">
@@ -235,6 +228,16 @@
                 class="px-4 py-1.5 rounded-lg text-sm font-medium transition-all">
                 🍬 Retail ({{ retailOrders.length }})
               </button>
+              <!-- Catering walk-in -->
+              <RouterLink v-if="orderSubTab === 'catering'" to="/estimate?walkin=true"
+                class="ml-auto flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white
+                       bg-[#7a1c2e] rounded-lg hover:bg-[#8f2035] transition-colors">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+                </svg>
+                New Catering Walk-in
+              </RouterLink>
+              <!-- Retail walk-in -->
               <button v-if="orderSubTab === 'retail'" @click="openWalkIn"
                 class="ml-auto flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white
                        bg-[#2d5a27] rounded-lg hover:bg-[#3a7034] transition-colors">
@@ -444,6 +447,18 @@
                         </svg>
                         Collect Payment
                       </button>
+                      <!-- View button -->
+                      <button @click="viewRetailOrder(req)"
+                        class="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#555]
+                               border border-[#ddd] rounded-lg hover:bg-[#f5f0e8] transition-colors whitespace-nowrap">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                        </svg>
+                        View
+                      </button>
                       <!-- Archive button -->
                       <button @click="archiveRetailOrder(req)"
                         class="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#888]
@@ -640,6 +655,90 @@
     </div>
  </div>
 <!-- ── ADMIN PAYMENT POPUP ── -->
+<!-- ── RETAIL ORDER DETAIL POPUP ── -->
+<div v-if="viewingRetailOrder" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center px-4">
+  <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[85vh] flex flex-col">
+    <div class="flex items-center justify-between px-6 py-4 border-b border-[#f0e8de] shrink-0">
+      <div>
+        <h3 class="text-lg font-bold text-[#1a1a1a]" style="font-family: 'Georgia', serif;">
+          Retail Order #{{ viewingRetailOrder.id }}
+        </h3>
+        <p class="text-xs text-[#999] mt-0.5">{{ viewingRetailOrder.customer }} · {{ viewingRetailOrder.phone }}</p>
+      </div>
+      <button @click="viewingRetailOrder = null" class="w-8 h-8 flex items-center justify-center rounded-full hover:bg-[#f5f0e8]">
+        <svg class="w-5 h-5 text-[#777]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+    <div class="overflow-y-auto flex-1 p-6 space-y-4">
+      <div v-if="retailDetailLoading" class="text-center py-8 text-[#aaa] text-sm">Loading order details…</div>
+      <template v-else-if="retailDetail">
+        <!-- Meta -->
+        <div class="grid grid-cols-2 gap-3 text-sm">
+          <div class="bg-[#f9f5f0] rounded-xl p-3">
+            <p class="text-xs text-[#888] mb-0.5">Delivery Date</p>
+            <p class="font-semibold text-[#333]">{{ retailDetail.delivery_date || '—' }}</p>
+          </div>
+          <div class="bg-[#f9f5f0] rounded-xl p-3">
+            <p class="text-xs text-[#888] mb-0.5">Status</p>
+            <p class="font-semibold text-[#333]">{{ viewingRetailOrder.retailStatus }}</p>
+          </div>
+          <div class="bg-[#f9f5f0] rounded-xl p-3 col-span-2">
+            <p class="text-xs text-[#888] mb-0.5">Delivery Address</p>
+            <p class="font-medium text-[#333]">{{ retailDetail.delivery_address || '—' }}</p>
+          </div>
+        </div>
+        <!-- Items -->
+        <div class="bg-white rounded-xl border border-[#e8ddd0] overflow-hidden">
+          <div class="px-4 py-3 bg-[#faf6f0] border-b border-[#f0e8de]">
+            <p class="text-sm font-semibold text-[#333]">Items Ordered</p>
+          </div>
+          <table class="w-full text-sm">
+            <thead>
+              <tr class="bg-[#faf6f0] border-b border-[#f0e8de]">
+                <th class="text-left px-4 py-2 text-xs text-[#888] font-semibold uppercase">Item</th>
+                <th class="text-left px-4 py-2 text-xs text-[#888] font-semibold uppercase">SKU</th>
+                <th class="text-right px-4 py-2 text-xs text-[#888] font-semibold uppercase">Qty</th>
+                <th class="text-right px-4 py-2 text-xs text-[#888] font-semibold uppercase">Price</th>
+                <th class="text-right px-4 py-2 text-xs text-[#888] font-semibold uppercase">Total</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[#f5ede4]">
+              <tr v-for="item in retailDetail.items" :key="item.sku_code" class="hover:bg-[#fdf9f5]">
+                <td class="px-4 py-2.5 font-medium text-[#333]">{{ item.item_name }}</td>
+                <td class="px-4 py-2.5 text-xs text-[#888] font-mono">{{ item.sku_code }}</td>
+                <td class="px-4 py-2.5 text-right text-[#555]">{{ item.quantity }} × {{ item.unit_measure }}</td>
+                <td class="px-4 py-2.5 text-right text-[#555]">₹{{ item.unit_price?.toLocaleString('en-IN') }}</td>
+                <td class="px-4 py-2.5 text-right font-semibold text-[#333]">₹{{ item.line_total?.toLocaleString('en-IN') }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <!-- Totals -->
+        <div class="flex flex-col items-end gap-1 text-sm pr-1">
+          <div class="flex justify-between w-48">
+            <span class="text-[#777]">Total</span>
+            <span class="font-bold text-[#1a1a1a]">₹{{ retailDetail.total_cost?.toLocaleString('en-IN') }}</span>
+          </div>
+          <div class="flex justify-between w-48">
+            <span class="text-[#777]">Paid</span>
+            <span class="font-semibold" :class="retailDetail.amount_paid > 0 ? 'text-emerald-600' : 'text-[#aaa]'">
+              ₹{{ (retailDetail.amount_paid || 0).toLocaleString('en-IN') }}
+            </span>
+          </div>
+          <div class="flex justify-between w-48 border-t border-[#e8ddd0] pt-1">
+            <span class="font-medium text-[#555]">Balance</span>
+            <span class="font-bold text-[#7a1c2e]">
+              ₹{{ Math.max(0, (retailDetail.total_cost || 0) - (retailDetail.amount_paid || 0)).toLocaleString('en-IN') }}
+            </span>
+          </div>
+        </div>
+      </template>
+    </div>
+  </div>
+</div>
+
 <div v-if="adminPaymentOrder" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center px-4">
   <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6">
     <div class="flex items-center justify-between mb-5">
@@ -874,6 +973,7 @@ const actionTabs = [
   { key: 'invoice',         label: '🧾 Invoice'         },
   { key: 'menu',            label: '🍽️ Menu'            },
   { key: 'snacks-catalog',  label: '🍬 Retail Catalog'  },
+  { key: 'production',      label: '🏭 Production'      },
 ]
 
 function normalizeRetailOrder(o) {
@@ -1296,7 +1396,10 @@ watch(activeTab, (tab) => {
 
 
 
-const viewingOrder = ref(null)
+const viewingOrder       = ref(null)
+const viewingRetailOrder = ref(null)
+const retailDetail       = ref(null)
+const retailDetailLoading = ref(false)
 // ── Procurement ────────────────────────────────────────────
 const procurementOrder   = ref(null)
 const procurementLoading = ref(false)
@@ -1428,6 +1531,21 @@ async function submitAdminPayment() {
 }
 
 function viewOrder(order) { viewingOrder.value = order }
+
+async function viewRetailOrder(order) {
+  viewingRetailOrder.value  = order
+  retailDetail.value        = null
+  retailDetailLoading.value = true
+  try {
+    const res  = await authFetch(`${API_BASE}/api/retail/admin/orders/${order.id}/details`)
+    const data = await res?.json()
+    if (res?.ok) retailDetail.value = data
+  } catch (e) {
+    console.warn('Could not load retail order detail', e)
+  } finally {
+    retailDetailLoading.value = false
+  }
+}
 
 function hasAnyItems(day) {
   return ['Breakfast', 'Lunch', 'Tiffin', 'Dinner'].some(m => day.selectedItems?.[m]?.length > 0)

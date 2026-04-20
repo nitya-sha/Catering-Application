@@ -588,99 +588,109 @@ def get_all_retail_orders_admin(
 
 
 def create_production_batch(
-    start_date: str, 
-    end_date: str, 
-    target_delivery_date: str, 
+    start_date: str,
+    end_date: str,
+    target_delivery_date: str,
     total_batch_cost: float = 0.0
 ) -> dict:
     """
     Groups a date range of retail orders into a Production Batch.
-    Updates the delivery date/status for all affected orders.
-    Saves the aggregated JSON and a formatted text list to the exact DB schema.
+    - Computes total_batch_cost from actual order totals.
+    - Links each order to the batch via batch_id.
+    - Aggregates item quantities across all orders for the chef's shopping list.
+    - Cascades status + delivery_date to all grouped orders.
     """
     conn = get_db_connection()
     cur = conn.cursor()
-    
+
     try:
         start_datetime = f"{start_date} 00:00:00"
-        end_datetime = f"{end_date} 23:59:59"
-        
-        # 1. Check if there are actually any pending orders in this range
+        end_datetime   = f"{end_date} 23:59:59"
+
+        # 1. Fetch eligible orders (not already batched, not cancelled/archived)
         cur.execute("""
-            SELECT id FROM RETAIL_ORDERS 
-            WHERE created_at >= ? AND created_at <= ? 
-            AND status IN ('Pending', 'Order Placed', 'Confirmed')
+            SELECT id, total_cost FROM RETAIL_ORDERS
+            WHERE created_at >= ? AND created_at <= ?
+            AND status IN ('Pending', 'Order Placed', 'New Order', 'Confirmed')
+            AND (batch_id IS NULL)
         """, (start_datetime, end_datetime))
-        
+
         eligible_orders = cur.fetchall()
-        
+
         if not eligible_orders:
             return {
-                "status": "error", 
-                "message": f"No pending orders found between {start_date} and {end_date}."
+                "status": "error",
+                "message": f"No unbatched pending orders found between {start_date} and {end_date}."
             }
 
-        order_count = len(eligible_orders)
+        order_ids    = [o["id"] for o in eligible_orders]
+        order_count  = len(order_ids)
+        computed_cost = sum(o["total_cost"] or 0 for o in eligible_orders)
 
-        # 2. Generate the Chef's List using SQL Aggregation across these specific orders
-        cur.execute("""
-            SELECT c.item_name, c.unit_measure, SUM(roi.quantity) as total_quantity
-            FROM RETAIL_ORDERS o
-            JOIN RETAIL_ORDER_ITEMS roi ON o.id = roi.retail_order_id
+        placeholders = ",".join("?" * order_count)
+
+        # 2. Aggregate items across these orders for the chef's shopping list
+        cur.execute(f"""
+            SELECT c.item_name, c.unit_measure, c.category,
+                   SUM(roi.quantity) AS total_quantity,
+                   COUNT(DISTINCT roi.retail_order_id) AS order_count
+            FROM RETAIL_ORDER_ITEMS roi
             JOIN RETAIL_PRODUCTS_CATALOG c ON roi.catalog_item_id = c.id
-            WHERE o.created_at >= ? AND o.created_at <= ? 
-            AND o.status IN ('Pending', 'Order Placed', 'Confirmed')
+            WHERE roi.retail_order_id IN ({placeholders})
             GROUP BY c.id
             ORDER BY c.category, c.item_name
-        """, (start_datetime, end_datetime))
-        
+        """, order_ids)
+
         chef_list_raw = cur.fetchall()
-        
-        # 3. Format the data for your specific schema columns
-        chefs_list_dicts = []
+
+        chefs_list_dicts   = []
         shopping_list_lines = ["--- CHEF'S PRODUCTION LIST ---"]
-        
+
         for row in chef_list_raw:
-            item_name = row["item_name"]
-            qty = row["total_quantity"]
-            measure = row["unit_measure"]
-            
             chefs_list_dicts.append({
-                "item_name": item_name,
-                "unit_measure": measure,
-                "total_quantity_needed": qty
+                "item_name":           row["item_name"],
+                "category":            row["category"],
+                "unit_measure":        row["unit_measure"],
+                "total_quantity_needed": row["total_quantity"],
+                "order_count":         row["order_count"],
             })
-            shopping_list_lines.append(f"- {qty}x {measure} of {item_name}")
+            shopping_list_lines.append(
+                f"- {row['total_quantity']} × {row['unit_measure']} of {row['item_name']}"
+                f"  ({row['order_count']} orders)"
+            )
 
-        aggregated_json = json.dumps(chefs_list_dicts)
+        aggregated_json        = json.dumps(chefs_list_dicts)
         chef_shopping_list_text = "\n".join(shopping_list_lines)
+        final_cost             = computed_cost if computed_cost > 0 else total_batch_cost
 
-        # 4. Create the Batch Record using your EXACT schema
+        # 3. Insert the batch record
         cur.execute("""
-            INSERT INTO RETAIL_PRODUCTION_BATCHES 
-            (date_range_start, date_range_end, aggregated_items_json, chef_shopping_list, total_batch_cost, target_delivery_date, status)
+            INSERT INTO RETAIL_PRODUCTION_BATCHES
+            (date_range_start, date_range_end, aggregated_items_json, chef_shopping_list,
+             total_batch_cost, target_delivery_date, status)
             VALUES (?, ?, ?, ?, ?, ?, 'In Preparation')
-        """, (start_date, end_date, aggregated_json, chef_shopping_list_text, total_batch_cost, target_delivery_date))
-        
+        """, (start_date, end_date, aggregated_json, chef_shopping_list_text,
+               final_cost, target_delivery_date))
+
         batch_id = cur.lastrowid
 
-        # 5. Cascade Updates to all affected Orders (Updates the Customer's Frontend!)
-        cur.execute("""
-            UPDATE RETAIL_ORDERS 
-            SET status = 'In Preparation', delivery_date = ?
-            WHERE created_at >= ? AND created_at <= ? 
-            AND status IN ('Pending', 'Order Placed', 'Confirmed')
-        """, (target_delivery_date, start_datetime, end_datetime))
+        # 4. Link orders to this batch and update their status + delivery date
+        cur.execute(f"""
+            UPDATE RETAIL_ORDERS
+            SET batch_id = ?, status = 'Processing', delivery_date = ?
+            WHERE id IN ({placeholders})
+        """, [batch_id, target_delivery_date] + order_ids)
 
         conn.commit()
-        
+
         return {
-            "status": "success",
-            "message": f"Batch {batch_id} created. {order_count} orders updated.",
-            "batch_id": batch_id,
+            "status":            "success",
+            "message":           f"Batch {batch_id} created. {order_count} orders grouped.",
+            "batch_id":          batch_id,
             "target_delivery_date": target_delivery_date,
-            "orders_processed": order_count,
-            "chefs_list": chefs_list_dicts
+            "orders_processed":  order_count,
+            "total_batch_cost":  final_cost,
+            "chefs_list":        chefs_list_dicts,
         }
 
     except Exception as e:
@@ -690,26 +700,29 @@ def create_production_batch(
         conn.close()
 
 def get_all_production_batches(status_filter: str = None) -> dict:
-    """Fetches a high-level list of all production batches for the Kitchen Dashboard."""
+    """Fetches a high-level list of all production batches, including order count per batch."""
     conn = get_db_connection()
     cur = conn.cursor()
-    
+
     try:
         query = """
-            SELECT id, date_range_start, date_range_end, target_delivery_date, status, total_batch_cost 
-            FROM RETAIL_PRODUCTION_BATCHES 
+            SELECT b.id, b.date_range_start, b.date_range_end, b.target_delivery_date,
+                   b.status, b.total_batch_cost,
+                   COUNT(o.id) AS order_count
+            FROM RETAIL_PRODUCTION_BATCHES b
+            LEFT JOIN RETAIL_ORDERS o ON o.batch_id = b.id
             WHERE 1=1
         """
         params = []
         if status_filter:
-            query += " AND status = ?"
+            query += " AND b.status = ?"
             params.append(status_filter)
-            
-        query += " ORDER BY id DESC"
-        
+
+        query += " GROUP BY b.id ORDER BY b.id DESC"
+
         cur.execute(query, params)
         batches = cur.fetchall()
-        
+
         return {"status": "success", "data": [dict(b) for b in batches]}
     except Exception as e:
         return {"status": "error", "message": f"Could not fetch batches: {str(e)}"}
@@ -717,23 +730,33 @@ def get_all_production_batches(status_filter: str = None) -> dict:
         conn.close()
 
 def get_production_batch_details(batch_id: int) -> dict:
-    """Fetches the detailed Chef's Shopping list for a specific batch."""
+    """Fetches the batch record, parsed shopping list, and per-order summary."""
     conn = get_db_connection()
     cur = conn.cursor()
-    
+
     try:
         cur.execute("SELECT * FROM RETAIL_PRODUCTION_BATCHES WHERE id = ?", (batch_id,))
         batch = cur.fetchone()
-        
+
         if not batch:
             return {"status": "not_found", "message": f"Batch ID {batch_id} not found."}
-            
+
         batch_dict = dict(batch)
-        # Parse the JSON string back into a Python list so the frontend can render it nicely
         if batch_dict.get("aggregated_items_json"):
-            import json
             batch_dict["aggregated_items_json"] = json.loads(batch_dict["aggregated_items_json"])
-            
+
+        # Attach per-order summary for the detail view
+        cur.execute("""
+            SELECT o.id, u.name AS customer_name, u.phone_number,
+                   o.delivery_address, o.total_cost, o.status
+            FROM RETAIL_ORDERS o
+            JOIN USERS u ON u.id = o.user_id
+            WHERE o.batch_id = ?
+            ORDER BY o.id
+        """, (batch_id,))
+        batch_dict["orders"] = [dict(r) for r in cur.fetchall()]
+        batch_dict["order_count"] = len(batch_dict["orders"])
+
         return {"status": "success", "data": batch_dict}
     except Exception as e:
         return {"status": "error", "message": str(e)}
@@ -742,40 +765,44 @@ def get_production_batch_details(batch_id: int) -> dict:
 
 def update_production_batch_status(batch_id: int, new_status: str) -> dict:
     """
-    Updates the status of a batch (e.g., 'Completed', 'Out for Delivery') 
-    and automatically cascades that status to all corresponding retail orders.
+    Updates a batch status and bulk-updates all linked retail orders via batch_id.
+    Maps batch statuses to the retail order status vocabulary.
     """
+    # Batch status → retail order status mapping
+    ORDER_STATUS_MAP = {
+        "Planned":          "Confirmed",
+        "In Preparation":   "Processing",
+        "In Production":    "Processing",
+        "Out for Delivery": "Sent for Delivery",
+        "Delivered":        "Delivered",
+    }
+
     conn = get_db_connection()
     cur = conn.cursor()
-    
+
     try:
-        # 1. Fetch the batch to get the date range
-        cur.execute("SELECT date_range_start, date_range_end FROM RETAIL_PRODUCTION_BATCHES WHERE id = ?", (batch_id,))
-        batch = cur.fetchone()
-        
-        if not batch:
+        cur.execute("SELECT id FROM RETAIL_PRODUCTION_BATCHES WHERE id = ?", (batch_id,))
+        if not cur.fetchone():
             return {"status": "not_found", "message": "Batch not found."}
-            
-        # 2. Update the Batch Status
+
+        # 1. Update batch status
         cur.execute("UPDATE RETAIL_PRODUCTION_BATCHES SET status = ? WHERE id = ?", (new_status, batch_id))
-        
-        # 3. Cascade the status to the individual RETAIL_ORDERS
-        start_datetime = f"{batch['date_range_start']} 00:00:00"
-        end_datetime = f"{batch['date_range_end']} 23:59:59"
-        
+
+        # 2. Cascade to all orders linked to this batch (skip cancelled orders)
+        order_status = ORDER_STATUS_MAP.get(new_status, new_status)
         cur.execute("""
-            UPDATE RETAIL_ORDERS 
-            SET status = ? 
-            WHERE created_at >= ? AND created_at <= ? 
-            AND status NOT IN ('Cancelled', 'Pending') 
-        """, (new_status, start_datetime, end_datetime))
-        
+            UPDATE RETAIL_ORDERS
+            SET status = ?
+            WHERE batch_id = ? AND status != 'Cancelled'
+        """, (order_status, batch_id))
+
         orders_updated = cur.rowcount
         conn.commit()
-        
+
         return {
-            "status": "success", 
-            "message": f"Batch {batch_id} marked as '{new_status}'. {orders_updated} customer orders updated!"
+            "status":  "success",
+            "message": f"Batch {batch_id} → '{new_status}'. {orders_updated} orders updated to '{order_status}'.",
+            "orders_updated": orders_updated,
         }
     except Exception as e:
         conn.rollback()
