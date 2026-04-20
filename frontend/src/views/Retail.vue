@@ -48,7 +48,7 @@
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                 d="M21 21l-4.35-4.35m1.35-5.15a7 7 0 11-14 0 7 7 0 0114 0z" />
             </svg>
-            <input v-model="searchQuery" type="text" placeholder="Search sweets and snacks..."
+            <input v-model="searchQuery" type="text" placeholder="Search sweets and savouries..."
               class="w-full bg-white border border-[#e8ddd0] rounded-xl pl-11 pr-4 py-3 text-sm text-[#333] focus:outline-none focus:ring-2 focus:ring-[#7a1c2e]/20 focus:border-[#7a1c2e]/40" />
           </div>
         </div>
@@ -176,7 +176,7 @@
             style="background-image: repeating-linear-gradient(45deg, #fff 0, #fff 1px, transparent 0, transparent 50%); background-size: 12px 12px;">
           </div>
           <div class="relative z-10">
-            <h3 class="text-xl font-bold mb-2" style="font-family: 'Georgia', serif;">Need Custom Snack Combos?</h3>
+            <h3 class="text-xl font-bold mb-2" style="font-family: 'Georgia', serif;">Need Custom Retail Combos?</h3>
             <p class="text-white/70 text-sm mb-5">Share your quantity and preferences to get a quick custom quote.</p>
             <RouterLink to="/estimate"
               class="inline-flex items-center gap-2 px-6 py-3 bg-white text-[#7a1c2e] font-semibold rounded-lg hover:bg-[#f9f4ee] transition-colors text-sm shadow-sm">
@@ -201,13 +201,11 @@ const { cartItems, totalItems, subtotal, getQty, addItem, removeItem, increaseQt
 
 const API_BASE = 'http://127.0.0.1:8000'
 
-// ── State ──────────────────────────────────────────────────
 const loading = ref(true)
-const catalog = ref([])           // Raw API response array
+const catalog = ref([])
 const activeCategory = ref('all')
 const searchQuery = ref('')
 
-// ── Category definitions — derived dynamically from API ────
 const CATEGORY_META = {
   'Sweets': { icon: '🍭', label: 'Sweets' },
   'Savouries': { icon: '🍘', label: 'Savouries' },
@@ -234,7 +232,6 @@ const priceUnit = computed(() => {
   return sample?.unit_measure || 'kg'
 })
 
-// ── Catalog filtered for display ───────────────────────────
 const visibleItems = computed(() => {
   let items = activeCategory.value === 'all'
     ? catalog.value
@@ -245,14 +242,10 @@ const visibleItems = computed(() => {
   return items
 })
 
-// ── Load catalog on mount ──────────────────────────────────
 onMounted(async () => {
   try {
     const res = await fetch(`${API_BASE}/api/retail/catalog`)
     const data = await res.json()
-    console.log('raw catalog response:', JSON.stringify(data).slice(0, 500))
-
-    // API returns { "Category Name": [items...], ... }
     const items = []
     for (const [category, categoryItems] of Object.entries(data)) {
       for (const item of categoryItems) {
@@ -271,7 +264,6 @@ onMounted(async () => {
     catalog.value = items.filter(i => i.is_available)
   } catch (e) {
     console.warn('Retail catalog unavailable, using fallback', e)
-    // Fallback static data so page isn't broken during dev
     catalog.value = [
       { catalog_item_id: 1, category: 'Sweets', item_name: 'Mysore Pak', price: 480, unit_measure: 'kg', is_available: true },
       { catalog_item_id: 2, category: 'Sweets', item_name: 'Laddu', price: 420, unit_measure: 'kg', is_available: true },
@@ -291,7 +283,6 @@ onMounted(async () => {
   }
 })
 
-// ── Cart actions ───────────────────────────────────────────
 function handleAdd(item) {
   addItem({
     catalog_item_id: item.catalog_item_id,
@@ -302,12 +293,10 @@ function handleAdd(item) {
   })
 }
 
-// ── Auth-gated checkout ────────────────────────────────────
 function proceedToCheckout() {
   if (isLoggedIn()) {
     router.push('/retail/checkout')
   } else {
-    // Save intended destination so Login can redirect back
     router.push('/login?redirect=/retail/checkout')
   }
 }

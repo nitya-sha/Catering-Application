@@ -3,7 +3,7 @@
         <div class="max-w-2xl mx-auto px-6 py-8">
 
             <!-- Back -->
-            <button @click="router.push('/my-orders?tab=snacks')"
+            <button @click="router.push('/my-orders?tab=retail')"
                 class="flex items-center gap-1.5 text-sm text-[#555] hover:text-[#7a1c2e] transition-colors mb-6">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"

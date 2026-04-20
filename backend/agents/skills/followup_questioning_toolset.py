@@ -1,8 +1,7 @@
 # agents/skills/followup_questioning_toolset.py
 
 from pathlib import Path
-from google.adk.tools import skill_toolset
-from google.adk.skills import models
+from agents.skills import models
 
 
 def load_followup_questioning_skill():

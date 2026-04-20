@@ -38,10 +38,10 @@
               </svg>
               Get Catering Estimate
             </RouterLink>
-            <RouterLink to="/snacks"
+            <RouterLink to="/retail"
               class="flex items-center gap-2 px-6 py-3 bg-white/15 border border-white/40 text-white
                      font-semibold rounded-lg hover:bg-white/25 transition-all duration-200 text-sm backdrop-blur-sm">
-              Browse Snacks
+              Browse Retail
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3" />
               </svg>
@@ -152,7 +152,7 @@
             Take home the flavors of tradition. Our premium Mysore Pak, Laddu, Murukku, and more are
             handcrafted with the finest ingredients and time-honored recipes.
           </p>
-          <RouterLink to="/snacks"
+          <RouterLink to="/retail"
             class="inline-block px-6 py-3 bg-[#7a1c2e] text-white text-sm font-semibold rounded-lg
                    hover:bg-[#8f2035] transition-colors shadow-sm">
             Browse &amp; Order
@@ -274,7 +274,7 @@ const stats = [
 ]
 const footerLinks = [
   { label: 'Get Estimate', to: '/estimate' },
-  { label: 'Sweets & Savouries', to: '/snacks' },
+  { label: 'Sweets & Savouries', to: '/retail' },
   { label: 'My Orders', to: '/my-orders' },
   { label: 'Admin Login', to: '/admin/login' },
 ]

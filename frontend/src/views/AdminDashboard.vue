@@ -109,7 +109,7 @@
   </RouterLink>
 </div> 
             <div class="flex gap-2">
-              <button v-for="filter in ['All', 'Catering', 'Snacks']" :key="filter"
+              <button v-for="filter in ['All', 'Catering', 'Retail']" :key="filter"
                 @click="activeFilter = filter"
                 :class="activeFilter === filter ? 'bg-[#f5f0e8] text-[#7a1c2e] font-semibold border border-[#ddd]' : 'text-[#888] hover:text-[#555]'"
                 class="px-3 py-1.5 rounded-lg text-sm transition-all duration-150">
@@ -170,7 +170,7 @@
                         View
                       </button>
                       <!-- Items summary for snacks rows -->
-                      <span v-if="req.type === 'Snacks'" class="text-xs text-[#777] max-w-[200px] truncate" :title="req.items">
+                      <span v-if="req.type === 'Retail'" class="text-xs text-[#777] max-w-[200px] truncate" :title="req.items">
                         {{ req.items || '—' }}
                       </span>
                       <!-- Status dropdown — catering only -->
@@ -234,7 +234,7 @@
   Payment
 </button>
                       <!-- Payment button — snacks orders (unpaid only) -->
-                      <button v-if="req.type === 'Snacks' && !req.paymentMade && req.status !== 'cancelled'"
+                      <button v-if="req.type === 'Retail' && !req.paymentMade && req.status !== 'cancelled'"
   @click="openAdminPayment(req)"
   class="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#3a5a8a]
          border border-[#3a5a8a]/30 rounded-lg hover:bg-[#3a5a8a]/5 transition-colors whitespace-nowrap cursor-pointer">
@@ -496,7 +496,7 @@ import { useAuth } from '../composables/useAuth'
 import AnalyticsPanel from '../components/AnalyticsPanel.vue'
 import InvoicePanel from '../components/InvoicePanel.vue'
 import MenuPanel from '../components/MenuPanel.vue'
-import SnacksCatalogPanel from '../components/SnacksCatalogPanel.vue'
+import SnacksCatalogPanel from '../components/SnacksCatalogPanel.vue' // file kept as-is; heading updated inside
 import menuData from '../data/data.json'
 const API_BASE = 'http://127.0.0.1:8000'
 
@@ -516,7 +516,7 @@ const actionTabs = [
   { key: 'analytics',       label: '📊 Analytics'       },
   { key: 'invoice',         label: '🧾 Invoice'         },
   { key: 'menu',            label: '🍽️ Menu'            },
-  { key: 'snacks-catalog',  label: '🍬 Snacks Catalog'  },
+  { key: 'snacks-catalog',  label: '🍬 Retail Catalog'  },
 ]
 
 function normalizeRetailOrder(o) {
@@ -529,8 +529,8 @@ function normalizeRetailOrder(o) {
     id:           o.order_id,
     customer:     o.customer_name || '',
     phone:        o.phone_number  || '',
-    type:         'Snacks',
-    functionType: 'Snacks Order',
+    type:         'Retail',
+    functionType: 'Retail Order',
     items:        o.items_summary || '—',
     amount:       o.total_cost    || 0,
     amountPaid:   o.amount_paid   || 0,
@@ -677,7 +677,7 @@ const uniqueCustomers = computed(() => new Set(allOrders.value.map(o => o.phone)
 const filteredRequests = computed(() => {
   if (activeFilter.value === 'All')      return allOrders.value
   if (activeFilter.value === 'Catering') return allOrders.value.filter(o => o.type === 'Catering')
-  return allOrders.value.filter(o => o.type === 'Snacks')
+  return allOrders.value.filter(o => o.type === 'Retail')
 })
 async function handleStatusUpdate(leadId, newStatus) {
   const statusMap = {
@@ -866,7 +866,7 @@ async function submitAdminPayment() {
   adminPaymentError.value   = ''
   try {
     const o = adminPaymentOrder.value
-    const endpoint = o.type === 'Snacks'
+    const endpoint = o.type === 'Retail'
       ? `${API_BASE}/api/retail/admin/orders/${o.id}/pay`
       : `${API_BASE}/api/catering/admin/leads/${o.id}/payment`
 
@@ -877,7 +877,7 @@ async function submitAdminPayment() {
     if (res && res.ok) {
       adminPaymentSuccess.value = true
       // Update local state so UI reflects change immediately
-      const target = (o.type === 'Snacks' ? retailOrders : backendOrders).value.find(r => r.id === o.id)
+      const target = (o.type === 'Retail' ? retailOrders : backendOrders).value.find(r => r.id === o.id)
       if (target) {
         target.paymentMade = true
         target.amountPaid  = adminPaymentForm.value.amount_paid

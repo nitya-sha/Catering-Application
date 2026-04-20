@@ -3,7 +3,7 @@
     <!-- Header -->
     <div class="flex items-center justify-between mb-6">
       <div>
-        <h2 class="text-2xl font-bold text-[#1a1a1a]" style="font-family: 'Georgia', serif;">Snacks Catalog</h2>
+        <h2 class="text-2xl font-bold text-[#1a1a1a]" style="font-family: 'Georgia', serif;">Retail Catalog</h2>
         <p class="text-sm text-[#888] mt-1">Add, edit, and manage sweets & savouries items</p>
       </div>
       <div class="flex items-center gap-2">
@@ -193,7 +193,7 @@ onMounted(async () => {
       if (data.length > 0) activeCategory.value = data[0].category
     }
   } catch (e) {
-    console.warn('Could not load snacks catalog', e)
+    console.warn('Could not load retail catalog', e)
   } finally {
     loading.value = false
   }
