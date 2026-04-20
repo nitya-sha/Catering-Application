@@ -548,3 +548,273 @@ def test_update_inquiry_availability_conflict(client, visitor_headers):
     # 4. ASSERTION: Must be rejected with a 409 Conflict due to unavailability!
     assert put_res.status_code == 409
     assert "already fully booked" in put_res.json()["detail"].lower()
+
+
+# ── Catalog Item Management (US5: Menu Change Version Control) ──────────────
+
+def test_add_catalog_item_visitor_block(client, visitor_headers):
+    """Visitors must not be able to add catalog items"""
+    response = client.post("/api/catering/catalog", headers=visitor_headers, json={
+        "item_name": "Visitor Hack",
+        "course_category": "Dessert",
+        "price": 10.0
+    })
+    assert response.status_code == 403
+    assert "Admin privileges required" in response.json()["detail"]
+
+def test_update_catalog_item_visitor_block(client, visitor_headers):
+    """Visitors must not be able to patch catalog items"""
+    response = client.patch("/api/catering/catalog/1", headers=visitor_headers, json={
+        "price": 999.0
+    })
+    assert response.status_code == 403
+    assert "Admin privileges required" in response.json()["detail"]
+
+def test_update_catalog_item_success(client, admin_headers):
+    """Admin can partially update a catalog item and changes are reflected in the catalog"""
+    # 1. Fetch catalog to get a valid item id
+    catalog_res = client.get("/api/catering/catalog", headers=admin_headers)
+    items = catalog_res.json()["data"]
+    assert len(items) > 0
+    item_id = items[0]["id"]
+    original_price = items[0]["price"]
+
+    # 2. Update only the price
+    new_price = original_price + 25.0
+    patch_res = client.patch(f"/api/catering/catalog/{item_id}", headers=admin_headers, json={
+        "price": new_price
+    })
+    assert patch_res.status_code == 200
+    assert patch_res.json()["status"] == "success"
+
+    # 3. Verify the change is reflected
+    updated_res = client.get("/api/catering/catalog", headers=admin_headers)
+    updated_item = next((i for i in updated_res.json()["data"] if i["id"] == item_id), None)
+    assert updated_item is not None
+    assert updated_item["price"] == new_price
+
+
+# ── Lead Status Update (US4: Centralized Lead Tracking) ─────────────────────
+
+def test_update_lead_status_visitor_block(client, visitor_headers):
+    """Visitors must not be able to update lead pipeline status"""
+    response = client.put("/api/catering/leads/1/status", headers=visitor_headers, json={
+        "status": "Lost"
+    })
+    assert response.status_code == 403
+    assert "Admin privileges required" in response.json()["detail"]
+
+def test_update_lead_status_success(client, admin_headers):
+    """Admin can move a lead through the pipeline (US4)"""
+    conn = get_db_connection()
+    try:
+        cur = conn.cursor()
+        cur.execute("""
+            INSERT OR REPLACE INTO SALES_LEADS (id, user_id, function_id, status)
+            VALUES (301, 1, 1, 'New Lead')
+        """)
+        conn.commit()
+    finally:
+        conn.close()
+
+    response = client.put("/api/catering/leads/301/status", headers=admin_headers, json={
+        "status": "Lost"
+    })
+    assert response.status_code == 200
+    assert response.json()["status"] == "success"
+
+    conn = get_db_connection()
+    try:
+        cur = conn.cursor()
+        cur.execute("SELECT status FROM SALES_LEADS WHERE id = 301")
+        assert cur.fetchone()["status"] == "Lost"
+    finally:
+        conn.close()
+
+
+# ── Admin Menu Update (US5: Menu Change Version Control) ────────────────────
+
+def test_admin_update_menu_visitor_block(client, visitor_headers):
+    """Visitors must not be able to update a customer menu via the admin route"""
+    response = client.put("/api/catering/leads/1/menu", headers=visitor_headers, json={
+        "total_bill_amount": 1000.0,
+        "menu_data": {}
+    })
+    assert response.status_code == 403
+    assert "Admin privileges required" in response.json()["detail"]
+
+def test_admin_update_menu_increments_version(client, admin_headers):
+    """Admin menu update creates a new version instead of overwriting (US5)"""
+    from datetime import datetime
+    conn = get_db_connection()
+    try:
+        cur = conn.cursor()
+        cur.execute("""
+            INSERT OR REPLACE INTO SALES_LEADS (id, user_id, function_id, status)
+            VALUES (302, 1, 1, 'Confirmed')
+        """)
+        cur.execute("""
+            INSERT OR REPLACE INTO CATERING_ORDERS (id, lead_id, total_bill_amount)
+            VALUES (302, 302, 50000)
+        """)
+        # Seed version 1 using correct MENU_VERSIONS schema: order_id, version_number, menu_json, saved_at
+        cur.execute("""
+            INSERT OR IGNORE INTO MENU_VERSIONS (order_id, version_number, menu_json, saved_at)
+            VALUES (302, 1, '{}', ?)
+        """, (datetime.utcnow().isoformat(),))
+        conn.commit()
+    finally:
+        conn.close()
+
+    response = client.put("/api/catering/leads/302/menu", headers=admin_headers, json={
+        "total_bill_amount": 55000.0,
+        "menu_data": {"Dessert": [{"item_name": "Gulab Jamun", "quantity": "5kg"}]}
+    })
+    assert response.status_code == 200
+    assert response.json()["status"] == "success"
+
+    # Verify version 2 was created
+    conn = get_db_connection()
+    try:
+        cur = conn.cursor()
+        cur.execute("SELECT MAX(version_number) as v FROM MENU_VERSIONS WHERE order_id = 302")
+        assert cur.fetchone()["v"] >= 2
+    finally:
+        conn.close()
+
+
+# ── Customer Orders (US1: Online Catering Cost Estimation) ───────────────────
+
+def test_fetch_my_catering_orders_requires_auth(client):
+    """Unauthenticated users cannot view their catering orders"""
+    response = client.get("/api/catering/my-orders")
+    assert response.status_code == 401
+
+def test_fetch_my_catering_orders_success(client, visitor_headers):
+    """Logged-in customer can view their catering orders list"""
+    response = client.get("/api/catering/my-orders", headers=visitor_headers)
+    assert response.status_code == 200
+    data = response.json()
+    assert "data" in data or type(data) is list
+
+
+# ── Cancel My Catering Order ─────────────────────────────────────────────────
+
+def test_cancel_my_catering_order_success(client, visitor_headers):
+    """Customer can cancel their own active catering order"""
+    conn = get_db_connection()
+    try:
+        cur = conn.cursor()
+        cur.execute("SELECT id FROM USERS WHERE phone_number = '9998887777'")
+        row = cur.fetchone()
+        visitor_id = row[0] if type(row) is tuple else row["id"]
+        cur.execute("""
+            INSERT OR REPLACE INTO SALES_LEADS (id, user_id, function_id, status)
+            VALUES (303, ?, 1, 'Estimation Accepted')
+        """, (visitor_id,))
+        cur.execute("""
+            INSERT OR REPLACE INTO CATERING_ORDERS (id, lead_id, total_bill_amount)
+            VALUES (303, 303, 20000)
+        """)
+        conn.commit()
+    finally:
+        conn.close()
+
+    response = client.delete("/api/catering/my-orders/303", headers=visitor_headers)
+    assert response.status_code == 200
+    assert response.json()["status"] == "success"
+
+def test_cancel_my_catering_order_wrong_owner(client, visitor_headers):
+    """Customer cannot cancel an order that belongs to a different user"""
+    conn = get_db_connection()
+    try:
+        cur = conn.cursor()
+        cur.execute("""
+            INSERT OR REPLACE INTO SALES_LEADS (id, user_id, function_id, status)
+            VALUES (304, 9999, 1, 'Estimation Accepted')
+        """)
+        cur.execute("""
+            INSERT OR REPLACE INTO CATERING_ORDERS (id, lead_id, total_bill_amount)
+            VALUES (304, 304, 20000)
+        """)
+        conn.commit()
+    finally:
+        conn.close()
+
+    response = client.delete("/api/catering/my-orders/304", headers=visitor_headers)
+    assert response.status_code in [403, 404]
+
+
+# ── Admin Delete Order ────────────────────────────────────────────────────────
+
+def test_delete_catering_order_visitor_block(client, visitor_headers):
+    """Visitors must not be able to delete confirmed orders"""
+    response = client.delete("/api/catering/orders/1", headers=visitor_headers)
+    assert response.status_code == 403
+    assert "Admin privileges required" in response.json()["detail"]
+
+def test_delete_catering_order_success(client, admin_headers):
+    """Admin can delete a confirmed order, wiping menu versions and marking lead Cancelled"""
+    conn = get_db_connection()
+    try:
+        cur = conn.cursor()
+        cur.execute("""
+            INSERT OR REPLACE INTO SALES_LEADS (id, user_id, function_id, status)
+            VALUES (305, 1, 1, 'Confirmed')
+        """)
+        cur.execute("""
+            INSERT OR REPLACE INTO CATERING_ORDERS (id, lead_id, total_bill_amount)
+            VALUES (305, 305, 75000)
+        """)
+        conn.commit()
+    finally:
+        conn.close()
+
+    response = client.delete("/api/catering/orders/305", headers=admin_headers)
+    assert response.status_code == 200
+    assert response.json()["status"] == "success"
+
+    conn = get_db_connection()
+    try:
+        cur = conn.cursor()
+        cur.execute("SELECT status FROM SALES_LEADS WHERE id = 305")
+        assert cur.fetchone()["status"] == "Cancelled"
+    finally:
+        conn.close()
+
+
+# ── Archive (US4: Centralized Lead Tracking) ─────────────────────────────────
+
+def test_archive_lead_visitor_block(client, visitor_headers):
+    """Visitors must not be able to archive leads"""
+    response = client.patch("/api/catering/leads/1/archive", headers=visitor_headers)
+    assert response.status_code == 403
+
+def test_archive_lead_success(client, admin_headers):
+    """Admin can archive a lead to hide it from the active dashboard (US4)"""
+    conn = get_db_connection()
+    try:
+        cur = conn.cursor()
+        cur.execute("""
+            INSERT OR REPLACE INTO SALES_LEADS (id, user_id, function_id, status)
+            VALUES (306, 1, 1, 'Completed')
+        """)
+        conn.commit()
+    finally:
+        conn.close()
+
+    response = client.patch("/api/catering/leads/306/archive", headers=admin_headers)
+    assert response.status_code == 200
+    assert response.json()["status"] == "success"
+
+def test_fetch_archived_leads_visitor_block(client, visitor_headers):
+    """Visitors must not be able to view the archive"""
+    response = client.get("/api/catering/admin/leads/archived", headers=visitor_headers)
+    assert response.status_code == 403
+
+def test_fetch_archived_leads_success(client, admin_headers):
+    """Admin can retrieve all archived catering leads (US4)"""
+    response = client.get("/api/catering/admin/leads/archived", headers=admin_headers)
+    assert response.status_code == 200
+    data = response.json()
+    assert type(data) is list or "data" in data
