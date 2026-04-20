@@ -29,6 +29,7 @@ def execute_sql_query(query: str) -> Dict[str, Any]:
     - You generated a SQL query
     """
 
+    print("Running this Query: ", query)
     result = run_safe_query(query)
 
     return result

@@ -92,7 +92,7 @@
 
 - version_number: Integer representing the sequential version of the menu for a given order. Starts from 1 at initial creation (estimation stage) and increments by 1 with each modification. The highest version_number for an order represents the latest menu.
 
-- menu_json: JSON structure containing the complete menu definition for the order at this version. Includes all items, grouped and organized (typically date-wise and course-wise), along with associated attributes. Must be treated as the single source of truth for menu composition at that version. Requires full parsing and interpretation before use. Can be compared with previous versions to identify changes.
+- menu_json: JSON structure containing the complete menu definition for the order at this version. Includes all items, grouped and organized typically by date, day, and course, along with associated attributes such as quantities, pricing, and menu structure. This JSON is the single source of truth for anything related to the catering order at that version and must be fully parsed before use. It may also contain additional event-level details such as delivery address or location, guest count, day name, special cooking instructions, serving notes, dietary preferences, and other operational or client-specific information. It can be compared with previous versions to identify what changed.
 
 - saved_at: Timestamp indicating when this menu version was created. Should follow a consistent datetime format (ISO 8601 recommended). Used for analyzing edit frequency, timing of changes relative to event dates, and version history progression.
 

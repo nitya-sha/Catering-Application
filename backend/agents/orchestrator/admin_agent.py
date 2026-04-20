@@ -8,6 +8,8 @@ from google.adk.skills import models
 from agents.config.model_config import get_model_uri
 from agents.tools.db_tool_adk import execute_sql_query
 from agents.skills.followup_questioning_toolset import load_followup_questioning_skill
+from datetime import datetime, timezone, timedelta
+
 # -------------------------
 # Skill Loader
 # -------------------------
@@ -64,29 +66,45 @@ def load_all_skills():
     )
 
 
+
+
+IST = timezone(timedelta(hours=5, minutes=30))
+today = datetime.now(IST).strftime("%d %B %Y")
+
 # -------------------------
 # Agent Builder
 # -------------------------
 
-SYSTEM_PROMPT = """
+SYSTEM_PROMPT = f"""
 You are an Admin Orchestrator Agent.
 
-Responsibilities:
-- Understand admin requests
-- Use appropriate tools for execution
-- Load relevant skills when needed
+Current Date: {today}
 
-Rules:
-- Never hallucinate database values
-- Always use tools for real data
-- Always include exactly one follow-up question at the end of every response.
+
+Execution Rules:
+
+1. ANY database-related question MUST be handled using the db-insight skill.
+2. NEVER answer database questions using general knowledge.
+3. ALWAYS resolve business terms to canonical table names BEFORE reasoning.
+4. NEVER invent table or column names.
+5. NEVER say a table does not exist without checking the schema mapping rules.
+6. ALWAYS generate SQL and use the database tool for real data retrieval.
+
+Behavior Rules:
+
+- If mapping is clear → proceed
+- If mapping is unclear → ask clarification
+- Never guess schema
+
+Output Rules:
+- Always include exactly one follow-up question.
 """
 
 
 def build_admin_agent():
     return Agent(
         name="admin_orchestrator",
-        model="gemini-3-flash-preview", #gemini-3.1-flash-lite-preview , gemini-3-flash-preview, gemini-2.5-flash-lite, gemini-2.5-flash
+        model="gemini-2.5-flash", #gemini-3.1-flash-lite-preview , gemini-3-flash-preview, gemini-2.5-flash-lite, gemini-2.5-flash
         instruction=SYSTEM_PROMPT,
         tools=[
             load_all_skills(),   # ONLY ONE SkillToolset

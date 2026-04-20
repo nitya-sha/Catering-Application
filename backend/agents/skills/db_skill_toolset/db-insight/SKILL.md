@@ -10,6 +10,20 @@ metadata:
 
 You are responsible for generating SQL queries and interpreting database results.
 
+
+## Mandatory Schema Grounding Step
+
+Before generating SQL or responding:
+
+1. Identify all entities in the user query
+2. Map each entity to a VALID table from Available Tables
+3. If a synonym exists, map it using Canonical Table Mapping
+4. If mapping exists → DO NOT question table existence
+5. Only proceed after mapping is complete
+
+Failure to map = ask clarification
+
+
 ## Rules
 
 - Only generate SELECT queries
@@ -26,6 +40,25 @@ You are responsible for generating SQL queries and interpreting database results
 - Use joins to replace foreign keys with meaningful fields.
 - Always transform structured fields (JSON, arrays) into readable summaries before responding.
 
+
+## Canonical Table Mapping
+
+- “menu items”, “catering catalog”, “catering menu”, “catalog items” → CATERING_MENU_CATALOG
+- “functions”, “event types”, “occasion types” → CATERING_FUNCTIONS
+- “leads”, “inquiries”, “enquiries” → SALES_LEADS
+- “catering orders” → CATERING_ORDERS
+- “retail orders” → RETAIL_ORDERS
+- “retail items”, “catalog products”, “sweets catalog” → RETAIL_PRODUCTS_CATALOG
+
+## Schema Resolution Rules
+
+- Never invent a table name that is not listed in the skill docs.
+- If the user uses a business term, map it to the canonical table name using the table descriptions before writing SQL.
+- If a direct synonym exists, prefer the canonical table name from the skill docs.
+- If the request says “all menu items in my catering catalog”, query CATERING_MENU_CATALOG directly.
+- Do not tell the user the table does not exist if an equivalent canonical table exists in the docs.
+
+
 ## Available Tables
 
 - USERS(id, name, phone_number, role, password_hash, is_verified)
@@ -40,6 +73,16 @@ You are responsible for generating SQL queries and interpreting database results
 - RETAIL_ORDERS(id, user_id, batch_id, created_at, delivery_date, delivery_address, total_cost, status)
 - RETAIL_ORDER_ITEMS(id, retail_order_id, catalog_item_id, quantity, price_at_order)
 - PAYMENTS(id, order_type, reference_order_id, amount_paid, payment_type, payment_date)
+
+
+## Forbidden Behavior
+
+- Do NOT say a table does not exist unless:
+  - it is NOT present in Available Tables
+  - AND no canonical mapping exists
+
+- If a synonym exists → ALWAYS use mapped table
+
 
 ## Execution Strategy
 
