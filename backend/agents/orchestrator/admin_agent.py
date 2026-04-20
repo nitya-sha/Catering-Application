@@ -1,7 +1,12 @@
 # agents/orchestrator/admin_agent.py
 
+import os
 from pathlib import Path
+
+from dotenv import load_dotenv
 from google.adk.agents import Agent
+
+load_dotenv()  # ensure GOOGLE_API_KEY and LLM_MODEL are in env before ADK initializes
 
 from agents.tools.db_tool_adk import execute_sql_query
 
@@ -57,10 +62,10 @@ Responsibilities:
 # -------------------------
 
 def build_admin_agent():
+    model = os.getenv("LLM_MODEL", "gemini-2.0-flash").strip()
     return Agent(
-        # gemini-2.5-flash-lite, gemini-2.5-flash, gemini-2.0-flash
         name="admin_orchestrator",
-        model="gemini-2.0-flash",
+        model=model,
         instruction=SYSTEM_PROMPT,
         tools=[execute_sql_query],
     )
