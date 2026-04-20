@@ -28,8 +28,19 @@ const routes = [
   { path: '/menu', component: Menu },
   { path: '/customize-menu', redirect: '/menu' },
 
-  // ── Catering estimate (requires auth — handled inside the component) ──
-  { path: '/estimate', component: GetEstimate },
+  // ── Catering estimate: walkin=true is admin-only; otherwise requires login ──
+  {
+    path: '/estimate',
+    component: GetEstimate,
+    beforeEnter: (to) => {
+      const session = localStorage.getItem('sricaterers_session')
+      if (!session) return '/login'
+      if (to.query.walkin === 'true') {
+        const user = JSON.parse(session)
+        if (user.role?.toLowerCase() !== 'admin') return '/'
+      }
+    },
+  },
 
   // ── Retail storefront — PUBLIC browsing, auth only at checkout ──
   { path: '/retail', component: Retail },
