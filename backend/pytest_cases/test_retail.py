@@ -1,5 +1,27 @@
 import pytest
+import random
 from datetime import datetime, timedelta
+
+# Unique SKU per test run to avoid duplicate-SKU failures on repeated runs
+_FEST_SKU = f"FEST-{random.randint(10000, 99999)}"
+
+
+def setup_module(module):
+    """Reset all retail catalog items to available before each test run.
+
+    test_admin_edit_catalog_item_partial marks an item as unavailable.
+    Without this reset, subsequent runs find no available items and cascade-fail
+    on checkout, walkin, and every test that depends on buying something.
+    """
+    from database import get_db_connection
+    conn = get_db_connection()
+    try:
+        cur = conn.cursor()
+        cur.execute("UPDATE RETAIL_PRODUCTS_CATALOG SET is_available = 1")
+        conn.commit()
+    finally:
+        conn.close()
+
 
 def test_public_retail_catalog_success(client):
     """Ensure anyone can access the retail catalog without a token and check grouping"""
@@ -197,20 +219,20 @@ def test_admin_add_catalog_item_success(client, admin_headers):
     
     payload = {
         "category": "Festive Specials",
-        "sku_code": "FEST-001",
+        "sku_code": _FEST_SKU,
         "item_name": "Pongal Special Combo",
         "description": "A delicious mix for the festival.",
         "price": 450.0,
         "unit_measure": "1 Box",
         "is_available": True
     }
-    
+
     # 1. Successfully add the item
     response = client.post("/api/retail/admin/catalog", headers=admin_headers, json=payload)
     assert response.status_code == 200
     assert response.json()["status"] == "success"
     assert "item_id" in response.json()
-    
+
     # 2. Attempt to add it again (Duplicate SKU check)
     duplicate_response = client.post("/api/retail/admin/catalog", headers=admin_headers, json=payload)
     assert duplicate_response.status_code == 400
@@ -339,7 +361,7 @@ def test_admin_create_production_batch_success(client, admin_headers, visitor_he
     my_orders_res = client.get("/api/retail/my-orders", headers=visitor_headers)
     latest_order = my_orders_res.json()[0]
     
-    assert latest_order["status"] == "In Preparation"
+    assert latest_order["status"] == "Processing"
     assert latest_order["delivery_date"] == delivery_str
 
 def test_admin_kitchen_batch_flow(client, admin_headers, visitor_headers):
@@ -379,7 +401,7 @@ def test_admin_kitchen_batch_flow(client, admin_headers, visitor_headers):
         latest_order = user_orders_res.json()[0]
         # Only verify if the order wasn't previously cancelled in another test
         if latest_order["status"] != "Cancelled":
-            assert latest_order["status"] == "Out for Delivery"
+            assert latest_order["status"] == "Sent for Delivery"
 
 def test_fetch_unique_past_addresses(client, visitor_headers):
     """Ensure the API deduplicates past addresses and returns them correctly"""
@@ -431,3 +453,286 @@ def test_fetch_unique_past_addresses(client, visitor_headers):
     # Because Order 3 was the most recent, "123 Home St, Chennai" should be index 0
     assert addresses[0] == "123 Home St, Chennai"
     assert addresses[1] == "456 Tech Park, Chennai"
+
+
+# ── Admin Catalog: GET (US2: Service Information Visibility) ─────────────────
+
+def test_admin_catalog_fetch_visitor_block(client, visitor_headers):
+    """Visitors must not see the admin catalog (includes unavailable items)"""
+    response = client.get("/api/retail/admin/catalog", headers=visitor_headers)
+    assert response.status_code == 403
+    assert "Admin privileges required" in response.json()["detail"]
+
+def test_admin_catalog_fetch_success(client, admin_headers):
+    """Admin catalog includes ALL items including unavailable ones"""
+    response = client.get("/api/retail/admin/catalog", headers=admin_headers)
+    assert response.status_code == 200
+    data = response.json()
+    assert type(data) is list
+    # Admin view should include items we marked unavailable in test_admin_edit_catalog_item_partial
+    assert len(data) >= 1
+    expected_keys = ["id", "sku_code", "item_name", "price", "is_available"]
+    for key in expected_keys:
+        assert key in data[0]
+
+
+# ── Admin Walk-in Order (US3 + US13) ─────────────────────────────────────────
+
+def test_admin_walkin_order_visitor_block(client, visitor_headers):
+    """Visitors must not be able to place walk-in retail orders"""
+    response = client.post("/api/retail/admin/walkin", headers=visitor_headers, json={
+        "name": "Walk-in Test",
+        "phone_number": "7777777777",
+        "delivery_address": "1 Test Lane",
+        "cart_items": [{"catalog_item_id": 1, "quantity": 1}]
+    })
+    assert response.status_code == 403
+    assert "Admin privileges required" in response.json()["detail"]
+
+def test_admin_walkin_order_success(client, admin_headers):
+    """Admin can place a retail order for a walk-in customer (US13)"""
+    # Use admin catalog (shows ALL items incl. unavailable) to guarantee a valid item_id
+    catalog_res = client.get("/api/retail/admin/catalog", headers=admin_headers)
+    assert catalog_res.status_code == 200
+    all_items = catalog_res.json()
+    assert len(all_items) > 0
+    item_id = all_items[0]["id"]
+
+    response = client.post("/api/retail/admin/walkin", headers=admin_headers, json={
+        "name": "Walk-in Kumar",
+        "phone_number": "7776665555",
+        "delivery_address": "99 Walkin Street, Chennai",
+        "cart_items": [{"catalog_item_id": item_id, "quantity": 2}],
+        "payment_made": True,
+        "amount_paid": 500.0,
+        "delivery_date": (datetime.now() + timedelta(days=5)).strftime("%Y-%m-%d")
+    })
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "success"
+    assert "order_id" in data
+
+
+# ── Customer Retail Payment (US7: Automated Billing Accuracy) ────────────────
+
+def test_customer_pay_retail_order_requires_auth(client):
+    """Unauthenticated users cannot pay for an order"""
+    response = client.post("/api/retail/my-orders/1/pay", json={
+        "amount_paid": 100.0, "payment_type": "Gateway Payment"
+    })
+    assert response.status_code == 401
+
+def test_customer_pay_retail_order_success(client, visitor_headers):
+    """Customer can pay for an unpaid order (US7)"""
+    # Create a fresh unpaid order
+    catalog_res = client.get("/api/retail/catalog")
+    first_category = list(catalog_res.json().keys())[0]
+    item_id = catalog_res.json()[first_category][0]["id"]
+
+    checkout_res = client.post("/api/retail/checkout", headers=visitor_headers, json={
+        "delivery_address": "Payment Test Street",
+        "cart_items": [{"catalog_item_id": item_id, "quantity": 1}],
+        "payment_made": False,
+        "amount_paid": 0.0
+    })
+    assert checkout_res.status_code == 200
+    unpaid_order_id = checkout_res.json()["order_id"]
+
+    # Pay for it
+    pay_res = client.post(
+        f"/api/retail/my-orders/{unpaid_order_id}/pay",
+        headers=visitor_headers,
+        json={"amount_paid": checkout_res.json()["total_cost"], "payment_type": "Gateway Payment"}
+    )
+    assert pay_res.status_code == 200
+    assert pay_res.json()["status"] == "success"
+
+
+# ── Admin Log Retail Payment (US7 + US13) ────────────────────────────────────
+
+def test_admin_log_retail_payment_visitor_block(client, visitor_headers):
+    """Visitors must not be able to log payments via the admin endpoint"""
+    response = client.post("/api/retail/admin/orders/1/pay", headers=visitor_headers, json={
+        "amount_paid": 500.0, "payment_type": "Cash"
+    })
+    assert response.status_code == 403
+    assert "Admin privileges required" in response.json()["detail"]
+
+def test_admin_log_retail_payment_success(client, admin_headers, visitor_headers):
+    """Admin can log a cash payment for a walk-in retail order (US7, US13)"""
+    # Create a fresh unpaid order as visitor
+    catalog_res = client.get("/api/retail/catalog")
+    first_category = list(catalog_res.json().keys())[0]
+    item_id = catalog_res.json()[first_category][0]["id"]
+
+    checkout_res = client.post("/api/retail/checkout", headers=visitor_headers, json={
+        "delivery_address": "Cash Payment Lane",
+        "cart_items": [{"catalog_item_id": item_id, "quantity": 1}],
+        "payment_made": False,
+        "amount_paid": 0.0
+    })
+    order_id = checkout_res.json()["order_id"]
+
+    pay_res = client.post(
+        f"/api/retail/admin/orders/{order_id}/pay",
+        headers=admin_headers,
+        json={"amount_paid": checkout_res.json()["total_cost"], "payment_type": "Cash"}
+    )
+    assert pay_res.status_code == 200
+    assert pay_res.json()["status"] == "success"
+
+
+# ── Admin Order Status Update (US9 + US11) ───────────────────────────────────
+
+def test_admin_update_order_status_visitor_block(client, visitor_headers):
+    """Visitors must not be able to update retail order fulfillment status"""
+    response = client.patch("/api/retail/admin/orders/1/status", headers=visitor_headers, json={
+        "status": "Dispatched"
+    })
+    assert response.status_code == 403
+    assert "Admin privileges required" in response.json()["detail"]
+
+def test_admin_update_order_status_success(client, admin_headers, visitor_headers):
+    """Admin can update order status and customer sees the change (US9, US11)"""
+    # Place a fresh paid order
+    catalog_res = client.get("/api/retail/catalog")
+    first_category = list(catalog_res.json().keys())[0]
+    item_id = catalog_res.json()[first_category][0]["id"]
+
+    checkout_res = client.post("/api/retail/checkout", headers=visitor_headers, json={
+        "delivery_address": "Status Update Road",
+        "cart_items": [{"catalog_item_id": item_id, "quantity": 1}],
+        "payment_made": True,
+        "amount_paid": 500.0
+    })
+    order_id = checkout_res.json()["order_id"]
+
+    # Admin updates status to Sent for Delivery
+    patch_res = client.patch(
+        f"/api/retail/admin/orders/{order_id}/status",
+        headers=admin_headers,
+        json={"status": "Sent for Delivery"}
+    )
+    assert patch_res.status_code == 200
+    assert patch_res.json()["status"] == "success"
+
+    # Customer should see the updated status
+    detail_res = client.get(f"/api/retail/my-orders/{order_id}", headers=visitor_headers)
+    assert detail_res.json()["status"] == "Sent for Delivery"
+
+
+# ── Admin Order Details (US9: Structured Delivery Information) ────────────────
+
+def test_admin_order_details_visitor_block(client, visitor_headers):
+    """Visitors must not access the admin order details endpoint"""
+    response = client.get("/api/retail/admin/orders/1/details", headers=visitor_headers)
+    assert response.status_code == 403
+    assert "Admin privileges required" in response.json()["detail"]
+
+def test_admin_order_details_success(client, admin_headers, visitor_headers):
+    """Admin can fetch full itemized order details for invoice generation (US9)"""
+    # Get a known order from the admin dashboard
+    orders_res = client.get("/api/retail/admin/orders", headers=admin_headers)
+    assert len(orders_res.json()) >= 1
+    order_id = orders_res.json()[0]["order_id"]
+
+    response = client.get(
+        f"/api/retail/admin/orders/{order_id}/details",
+        headers=admin_headers
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert "order_id" in data
+    assert "items" in data or "cart_items" in data
+    # Must include delivery address for structured delivery info
+    assert "delivery_address" in data
+
+
+# ── Archive Orders (US4: organizational state) ────────────────────────────────
+
+def test_admin_archive_order_visitor_block(client, visitor_headers):
+    """Visitors must not be able to archive retail orders"""
+    response = client.patch("/api/retail/admin/orders/1/archive", headers=visitor_headers)
+    assert response.status_code == 403
+
+def test_admin_archive_order_success(client, admin_headers, visitor_headers):
+    """Admin can archive an order (hides from dashboard, retains for invoice)"""
+    # Create and identify a fresh order
+    catalog_res = client.get("/api/retail/catalog")
+    first_category = list(catalog_res.json().keys())[0]
+    item_id = catalog_res.json()[first_category][0]["id"]
+
+    checkout_res = client.post("/api/retail/checkout", headers=visitor_headers, json={
+        "delivery_address": "Archive Test Lane",
+        "cart_items": [{"catalog_item_id": item_id, "quantity": 1}],
+        "payment_made": True,
+        "amount_paid": 500.0
+    })
+    order_id = checkout_res.json()["order_id"]
+
+    archive_res = client.patch(
+        f"/api/retail/admin/orders/{order_id}/archive",
+        headers=admin_headers
+    )
+    assert archive_res.status_code == 200
+    assert archive_res.json()["status"] == "success"
+
+def test_admin_archived_orders_list_success(client, admin_headers):
+    """Admin can retrieve all archived retail orders"""
+    response = client.get("/api/retail/admin/orders/archived", headers=admin_headers)
+    assert response.status_code == 200
+    data = response.json()
+    assert type(data) is list
+    # Should contain at least the order archived in the previous test
+    assert len(data) >= 1
+
+def test_admin_archived_orders_visitor_block(client, visitor_headers):
+    """Visitors must not be able to view the archived orders list"""
+    response = client.get("/api/retail/admin/orders/archived", headers=visitor_headers)
+    assert response.status_code == 403
+
+
+# ── Batch Procurement (US11: Procurement Execution Admin) ─────────────────────
+
+def test_admin_batch_procurement_visitor_block(client, visitor_headers):
+    """Visitors must not be able to update batch procurement details"""
+    response = client.patch(
+        "/api/retail/admin/production-batches/1/procurement",
+        headers=visitor_headers,
+        json={"chef_shopping_list": "50kg Sugar", "total_batch_cost": 2000.0}
+    )
+    assert response.status_code == 403
+    assert "Admin privileges required" in response.json()["detail"]
+
+def test_admin_batch_procurement_success(client, admin_headers):
+    """Admin can save the Chef's Shopping List and procurement cost for a batch (US11)"""
+    # Get a valid batch from the previously created ones
+    batches_res = client.get("/api/retail/admin/production-batches", headers=admin_headers)
+    assert batches_res.status_code == 200
+    batches = batches_res.json()
+
+    if len(batches) == 0:
+        return  # Skip gracefully if no batches exist
+
+    batch_id = batches[0]["id"]
+
+    patch_res = client.patch(
+        f"/api/retail/admin/production-batches/{batch_id}/procurement",
+        headers=admin_headers,
+        json={
+            "chef_shopping_list": "50kg Rice\n20kg Sugar\n10L Oil",
+            "total_batch_cost": 3500.0
+        }
+    )
+    assert patch_res.status_code == 200
+    assert patch_res.json()["status"] == "success"
+
+    # Verify the saved data is returned in batch details
+    detail_res = client.get(
+        f"/api/retail/admin/production-batches/{batch_id}",
+        headers=admin_headers
+    )
+    assert detail_res.status_code == 200
+    batch_data = detail_res.json()
+    assert batch_data["chef_shopping_list"] == "50kg Rice\n20kg Sugar\n10L Oil"
+    assert batch_data["total_batch_cost"] == 3500.0

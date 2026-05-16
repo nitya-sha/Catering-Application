@@ -8,10 +8,10 @@ paths:
       tags:
       - Authentication
       summary: Signup
-      description: "\"API Endpoint to register a new user account. \nPartially fulfills\
+      description: "API Endpoint to register a new user account.\nPartially fulfills\
         \ User Story 13 (Walk-in Order Confirmation) by allowing admin staff to quickly\
-        \ \nregister a walk-in customer's details into the digital system before generating\
-        \ their \ncatering order."
+        \ register a walk-in customer's details into the digital system before generating\
+        \ their catering or retail order."
       operationId: signup_api_auth_signup_post
       requestBody:
         content:
@@ -36,7 +36,9 @@ paths:
       tags:
       - Authentication
       summary: Login
-      description: API Endpoint to authenticate an existing user.
+      description: "API Endpoint to authenticate an existing user and return a signed\
+        \ JWT. Supports all role-gated workflows across User Stories 1-13 by establishing\
+        \ the secure session required to access protected endpoints."
       operationId: login_api_auth_login_post
       requestBody:
         content:
@@ -83,6 +85,37 @@ paths:
                 $ref: '#/components/schemas/HTTPValidationError'
       security:
       - HTTPBearer: []
+  /api/auth/admin/customer-lookup:
+    get:
+      tags:
+      - Authentication
+      summary: Customer Lookup
+      description: "Admin-only API Endpoint to look up a registered customer by phone\
+        \ number to pre-fill walk-in order forms.\nFulfills User Story 13 (Walk-in\
+        \ Order Confirmation) by allowing staff to quickly retrieve an existing customer's\
+        \ account before initiating a walk-in catering or retail order on their behalf."
+      operationId: customer_lookup_api_auth_admin_customer_lookup_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: phone
+        in: query
+        required: true
+        schema:
+          type: string
+          title: Phone
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/auth/change-password:
     put:
       tags:
@@ -115,7 +148,13 @@ paths:
       tags:
       - Catering Configuration
       summary: Fetch Functions
-      description: API Endpoint to retrieve the list of all available event functions.
+      description: "API Endpoint to retrieve the list of all available catering event\
+        \ function types (e.g., Wedding, Birthday).\nPartially fulfills User Story\
+        \ 2 (Service Information Visibility) by exposing the range of catering services\
+        \ offered — note this endpoint requires a valid JWT, so unauthenticated visitors\
+        \ cannot access it directly.\nAlso supports User Story 1 (Online Catering\
+        \ Cost Estimation) and User Story 13 (Walk-in Order Confirmation) by populating\
+        \ the function selector before an inquiry is submitted."
       operationId: fetch_functions_api_catering_functions_get
       responses:
         '200':
@@ -161,11 +200,13 @@ paths:
       tags:
       - Catering Configuration
       summary: Submit Estimation
-      description: "API Endpoint to convert a Lead into an official Order. Fulfills\
-        \ User Story 1 (Online Catering Cost Estimation) by \npermanently recording\
-        \ the finalized budget and menu. Fulfills User Story 5 (Menu Change Version\
-        \ Control) by establishing \n'Version 1' of the menu history, and Partially\
-        \ fulfills User Story 13 for confirming physical walk-in bookings."
+      description: "API Endpoint to convert a Lead into an official Order.\nFulfills\
+        \ User Story 1 (Online Catering Cost Estimation) by permanently recording\
+        \ the finalized budget and menu.\nFulfills User Story 5 (Menu Change Version\
+        \ Control) by establishing Version 1 of the menu history.\nFulfills User Story\
+        \ 7 (Automated Billing Accuracy) by computing and locking the total bill from\
+        \ the confirmed menu selection.\nPartially fulfills User Story 13 (Walk-in\
+        \ Order Confirmation) by confirming physical walk-in bookings into the system."
       operationId: submit_estimation_api_catering_submit_estimation_post
       requestBody:
         content:
@@ -211,9 +252,10 @@ paths:
       tags:
       - Catering Configuration
       summary: Fetch User Orders
-      description: 'API Endpoint for the Customer''s "My Orders" page.
-
-        Automatically identifies the user via their JWT token.'
+      description: "API Endpoint for the Customer's \"My Orders\" page. Automatically\
+        \ identifies the user via their JWT token.\nSupports User Story 1 (Online\
+        \ Catering Cost Estimation) and User Story 7 (Automated Billing Accuracy)\
+        \ by giving customers visibility into their confirmed orders and billed amounts."
       operationId: fetch_user_orders_api_catering_my_orders_get
       responses:
         '200':
@@ -267,10 +309,11 @@ paths:
       - Catering Configuration
       summary: Update Menu
       description: "API Endpoint for Admins to edit a customer's menu and dynamically\
-        \ update the total bill. \nFulfills User Story 5 (Menu Change Version Control)\
-        \ by automatically incrementing the version number (Version 2, 3, etc.) \n\
-        instead of overwriting data, avoiding confusion and last-minute preparation\
-        \ errors."
+        \ update the total bill.\nFulfills User Story 5 (Menu Change Version Control)\
+        \ by automatically incrementing the version number (Version 2, 3, etc.) instead\
+        \ of overwriting data, preventing confusion and last-minute preparation errors.\n\
+        Supports User Story 7 (Automated Billing Accuracy) by recomputing the total\
+        \ bill whenever the menu is revised."
       operationId: update_menu_api_catering_leads__lead_id__menu_put
       security:
       - HTTPBearer: []
@@ -362,11 +405,34 @@ paths:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
   /api/catering/catalog:
+    get:
+      tags:
+      - Catering Configuration
+      summary: Fetch Catalog
+      description: "API Endpoint to fetch the entire dynamic catering menu catalog.\
+        \ Used by Admins for Menu Management and by Users for editing existing orders.\n\
+        Partially fulfills User Story 2 (Service Information Visibility) by exposing\
+        \ the full menu catalog with prices — note this endpoint requires a valid JWT,\
+        \ so it serves logged-in users rather than unauthenticated visitors.\nSupports\
+        \ User Story 5 (Menu Change Version Control) by providing the master catalog\
+        \ from which versioned customer menus are built.\nLOCKED: Requires a valid\
+        \ user token (Visitor or Admin)."
+      operationId: fetch_catalog_api_catering_catalog_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+      security:
+      - HTTPBearer: []
     post:
       tags:
       - Catering Configuration
       summary: Create Item
-      description: Adds a new item to the Sri Caterers catalog. Admin only.
+      description: "Adds a new item to the Sri Caterers catering menu catalog. Admin\
+        \ only.\nSupports User Story 5 (Menu Change Version Control) by allowing admins\
+        \ to expand the catalog from which versioned customer menus are built."
       operationId: create_item_api_catering_catalog_post
       requestBody:
         content:
@@ -393,8 +459,10 @@ paths:
       tags:
       - Catering Configuration
       summary: Update Item
-      description: "Updates item details like availability or price. \nOnly sends\
-        \ the fields that need to change. Admin only."
+      description: "Updates catering catalog item details like availability, price,\
+        \ or image. Only sends fields that need to change. Admin only.\nSupports User\
+        \ Story 5 (Menu Change Version Control) by keeping the master catalog accurate\
+        \ so future menu estimates reflect current offerings."
       operationId: update_item_api_catering_catalog__item_id__patch
       security:
       - HTTPBearer: []
@@ -423,6 +491,1126 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/catering/analytics:
+    get:
+      tags:
+      - Catering Configuration
+      summary: Fetch Analytics
+      description: 'API Endpoint to fetch monthly revenue and enquiry trends for the
+        Analytics Dashboard.
+
+        Fulfills User Story 12 (Financial Reporting for Owner).
+
+        LOCKED: Only users with a valid Admin token can access this.'
+      operationId: fetch_analytics_api_catering_analytics_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+      security:
+      - HTTPBearer: []
+  /api/catering/orders/{order_id}/procurement:
+    get:
+      tags:
+      - Catering Configuration
+      summary: Fetch Procurement Details
+      description: "API Endpoint to fetch saved procurement details for a catering\
+        \ order.\nFulfills User Story 10 (Vendor Procurement Clarity) by giving the\
+        \ procurement team a clear, itemized view of required raw materials and estimated\
+        \ vendor cost, enabling efficient sourcing decisions.\nLOCKED: Only users with\
+        \ a valid Admin token can access this."
+      operationId: fetch_procurement_details_api_catering_orders__order_id__procurement_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: order_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Order Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    post:
+      tags:
+      - Catering Configuration
+      summary: Save Procurement
+      description: "API Endpoint to create the initial procurement record for a confirmed\
+        \ catering order.\nFulfills User Story 8 (Raw Material Aggregation) by translating\
+        \ the finalized customer menu into an aggregated list of raw ingredients needed.\n\
+        Partially fulfills User Story 11 (Procurement Execution Admin) by establishing\
+        \ the procurement record that admins will subsequently manage.\nLOCKED: Only\
+        \ users with a valid Admin token can access this."
+      operationId: save_procurement_api_catering_orders__order_id__procurement_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: order_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Order Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProcurementRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    put:
+      tags:
+      - Catering Configuration
+      summary: Update Procurement
+      description: "API Endpoint for Admins to update the procurement record for a\
+        \ catering order (e.g., editing the shopping list or recording vendor costs).\n\
+        Fulfills User Story 11 (Procurement Execution Admin) by allowing the team\
+        \ to record actual procurement actions, update vendor costs, and mark procurement\
+        \ as completed, ensuring accurate financial tracking.\nLOCKED: Only users\
+        \ with a valid Admin token can access this."
+      operationId: update_procurement_api_catering_orders__order_id__procurement_put
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: order_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Order Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProcurementUpdateRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/catering/leads/{lead_id}/pay:
+    post:
+      tags:
+      - Catering Configuration
+      summary: Pay For Catering Lead
+      description: "API Endpoint to process a delayed payment for a catering inquiry\
+        \ and upgrade the lead status to 'Confirmed'.\nSupports User Story 1 (Online\
+        \ Catering Cost Estimation) by completing the booking flow after the customer\
+        \ reviews their cost estimate.\nSupports User Story 7 (Automated Billing Accuracy)\
+        \ by logging the payment amount and type against the confirmed order.\nLOCKED:\
+        \ Requires a valid user token and ownership of the lead."
+      operationId: pay_for_catering_lead_api_catering_leads__lead_id__pay_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: lead_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Lead Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CateringPaymentRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/catering/admin/leads/archived:
+    get:
+      tags:
+      - Catering Configuration
+      summary: Fetch Archived Leads
+      description: "Returns all archived catering leads for the admin Archive tab.\n\
+        Supports User Story 4 (Centralized Lead Tracking) by preserving the full\
+        \ historical lead record for admin reference and invoice generation after\
+        \ leads are removed from the active dashboard."
+      operationId: fetch_archived_leads_api_catering_admin_leads_archived_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+      security:
+      - HTTPBearer: []
+  /api/catering/leads/{lead_id}/archive:
+    patch:
+      tags:
+      - Catering Configuration
+      summary: Archive Lead
+      description: "Soft-deletes a catering lead by marking it Archived (hidden from\
+        \ the active dashboard but retained for historical reference).\nSupports User\
+        \ Story 4 (Centralized Lead Tracking) by keeping the admin dashboard clean\
+        \ without permanently destroying lead data."
+      operationId: archive_lead_api_catering_leads__lead_id__archive_patch
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: lead_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Lead Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/catering/admin/leads/{lead_id}/payment:
+    post:
+      tags:
+      - Catering Configuration
+      summary: Admin Log Catering Payment
+      description: "API Endpoint for Admins to manually log catering installments/payments.\
+        \ Auto-upgrades pending leads to 'Confirmed'.\nFulfills User Story 7 (Automated\
+        \ Billing Accuracy) by recording each payment installment against the order\
+        \ so the financial record stays accurate.\nPartially fulfills User Story 13\
+        \ (Walk-in Order Confirmation) by allowing staff to log cash payments made\
+        \ in person by walk-in customers.\nLOCKED: Only users with a valid Admin token\
+        \ can access this."
+      operationId: admin_log_catering_payment_api_catering_admin_leads__lead_id__payment_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: lead_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Lead Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminPaymentRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/catering/my-leads/{lead_id}/menu:
+    put:
+      tags:
+      - Catering Configuration
+      summary: Update My Menu
+      description: "API Endpoint for customers to edit their own catering menu. Parses\
+        \ the JSON event_details to enforce the 15-day freeze.\nFulfills User Story\
+        \ 5 (Menu Change Version Control) by automatically incrementing the version\
+        \ number instead of overwriting existing menu data.\nSupports User Story 7\
+        \ (Automated Billing Accuracy) by recomputing the total bill whenever the\
+        \ customer revises their menu selection.\nLOCKED: Requires valid user token."
+      operationId: update_my_menu_api_catering_my_leads__lead_id__menu_put
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: lead_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Lead Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateMenuRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/catering/admin/inquiry:
+    post:
+      tags:
+      - Catering Configuration
+      summary: Create Admin Walk In Inquiry
+      description: "API Endpoint for Admins to create catering leads for walk-in customers.\
+        \ Auto-registers new customers and bypasses the 15-day restriction.\nFulfills\
+        \ User Story 13 (Walk-in Order Confirmation) by allowing staff to digitally\
+        \ initiate and confirm a catering booking for an in-person customer in a single\
+        \ step, without requiring the customer to use the online portal.\nLOCKED:\
+        \ Only users with a valid Admin token can access this."
+      operationId: create_admin_walk_in_inquiry_api_catering_admin_inquiry_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminWalkInRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /api/catering/admin/submit-estimation:
+    post:
+      tags:
+      - Catering Configuration
+      summary: Admin Submit Lead Estimation
+      description: "API Endpoint for Admins to submit an estimation/menu for a customer.\
+        \ Creates the Order, saves Menu Version 1, and logs payment if provided.\n\
+        Fulfills User Story 1 (Online Catering Cost Estimation) by permanently recording\
+        \ the finalized budget and menu on behalf of the customer.\nFulfills User Story\
+        \ 5 (Menu Change Version Control) by establishing Version 1 of the menu history.\n\
+        Fulfills User Story 7 (Automated Billing Accuracy) by locking the total bill\
+        \ from the confirmed menu selection and recording any upfront payment.\nFulfills\
+        \ User Story 13 (Walk-in Order Confirmation) by completing the booking flow\
+        \ for walk-in customers handled by admin staff.\nLOCKED: Only users with a\
+        \ valid Admin token can access this."
+      operationId: admin_submit_lead_estimation_api_catering_admin_submit_estimation_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminEstimationRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /api/catering/leads/{lead_id}:
+    put:
+      tags:
+      - Catering Configuration
+      summary: Update Inquiry
+      description: "API Endpoint to update an existing lead's dates or function type.\
+        \ Re-runs availability checks and returns the appropriate pre-configured menu.\n\
+        Supports User Story 1 (Online Catering Cost Estimation) by allowing customers\
+        \ to revise their inquiry details before finalizing the estimation."
+      operationId: update_inquiry_api_catering_leads__lead_id__put
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: lead_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Lead Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InquiryRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/retail/catalog:
+    get:
+      tags:
+      - Retail Storefront
+      summary: Fetch Public Catalog
+      description: "API Endpoint to fetch the Sweets and Savouries retail catalog.\
+        \ Items are grouped by category. Unauthenticated public access allowed.\n\
+        Fulfills User Story 2 (Service Information Visibility) by allowing any visitor\
+        \ — even without an account — to browse available products and prices before\
+        \ deciding to place an order.\nFulfills User Story 3 (Online Sweets and Savouries\
+        \ Ordering) by presenting customers with a browsable, up-to-date product catalog\
+        \ before they proceed to checkout."
+      operationId: fetch_public_catalog_api_retail_catalog_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+  /api/retail/checkout:
+    post:
+      tags:
+      - Retail Storefront
+      summary: Checkout Retail Order
+      description: "API Endpoint to process a Sweets and Savouries order. Calculates\
+        \ total cost securely, sets a 5-day delivery date, creates the order, and\
+        \ logs payments if made online.\nFulfills User Story 3 (Online Sweets and\
+        \ Savouries Ordering) by accepting the customer's selected items and quantities,\
+        \ recording the order, and returning a confirmed order reference.\nSupports\
+        \ User Story 9 (Structured Delivery Information) by capturing and storing\
+        \ the delivery address at order time.\nLOCKED: Requires a valid user token."
+      operationId: checkout_retail_order_api_retail_checkout_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckoutRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /api/retail/my-orders:
+    get:
+      tags:
+      - Retail Storefront
+      summary: Fetch My Retail Orders
+      description: "API Endpoint for the Customer Profile page. Fetches the user's\
+        \ retail order history and status.\nFulfills User Story 3 (Online Sweets and\
+        \ Savouries Ordering) by giving customers full visibility into their past and\
+        \ active retail purchases.\nLOCKED: Requires a valid user token."
+      operationId: fetch_my_retail_orders_api_retail_my_orders_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+      security:
+      - HTTPBearer: []
+  /api/retail/my-orders/{order_id}:
+    get:
+      tags:
+      - Retail Storefront
+      summary: Fetch Retail Order Details
+      description: "API Endpoint for the Customer Digital Receipt. Fetches the itemized\
+        \ breakdown of a specific retail order.\nFulfills User Story 3 (Online Sweets\
+        \ and Savouries Ordering) by giving customers a complete record of their purchase.\n\
+        Fulfills User Story 9 (Structured Delivery Information) by returning the full\
+        \ delivery address, contact details, and itemized order so the customer has\
+        \ a clear record of what was ordered and where it will be delivered.\nLOCKED:\
+        \ Requires a valid user token and ownership of the order."
+      operationId: fetch_retail_order_details_api_retail_my_orders__order_id__get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: order_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Order Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/retail/my-orders/{order_id}/cancel:
+    patch:
+      tags:
+      - Retail Storefront
+      summary: Cancel Retail Order
+      description: "API Endpoint to self-cancel an unpaid, newly placed retail order.\n\
+        Supports User Story 3 (Online Sweets and Savouries Ordering) by giving customers\
+        \ control to cancel orders they no longer want before payment is processed.\n\
+        LOCKED: Requires valid user token and ownership."
+      operationId: cancel_retail_order_api_retail_my_orders__order_id__cancel_patch
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: order_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Order Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/retail/my-orders/{order_id}/pay:
+    post:
+      tags:
+      - Retail Storefront
+      summary: Pay Retail Order
+      description: "Logs a payment for a retail order. Used for testing until a real\
+        \ payment gateway is integrated.\nSupports User Story 7 (Automated Billing\
+        \ Accuracy) by recording the payment amount and type against the retail order\
+        \ for accurate financial tracking."
+      operationId: pay_retail_order_api_retail_my_orders__order_id__pay_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: order_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Order Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RetailPaymentRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/retail/admin/orders/{order_id}/pay:
+    post:
+      tags:
+      - Retail Storefront
+      summary: Admin Log Retail Payment
+      description: "Admin endpoint to log a payment for any retail order (e.g. cash\
+        \ on delivery).\nFulfills User Story 7 (Automated Billing Accuracy) by allowing\
+        \ staff to record offline or cash payments so the financial record stays accurate.\n\
+        Partially fulfills User Story 13 (Walk-in Order Confirmation) by enabling\
+        \ admins to log payments made in person by walk-in retail customers."
+      operationId: admin_log_retail_payment_api_retail_admin_orders__order_id__pay_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: order_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Order Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RetailPaymentRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/retail/admin/orders/{order_id}/status:
+    patch:
+      tags:
+      - Retail Storefront
+      summary: Update Order Status
+      description: "Admin: update the fulfillment status of a retail order (e.g., Pending\
+        \ → Dispatched → Delivered).\nSupports User Story 9 (Structured Delivery Information)\
+        \ by keeping the order status current so customers and staff can track where\
+        \ a delivery stands.\nSupports User Story 11 (Procurement Execution Admin)\
+        \ by reflecting when a batch's constituent orders transition to dispatched\
+        \ or completed state."
+      operationId: update_order_status_api_retail_admin_orders__order_id__status_patch
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: order_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Order Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RetailStatusUpdateRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/retail/admin/catalog:
+    get:
+      tags:
+      - Retail Storefront
+      summary: Fetch Admin Catalog
+      description: "Returns ALL retail catalog items (including unavailable ones) for\
+        \ admin management.\nPartially fulfills User Story 2 (Service Information\
+        \ Visibility) by giving admins a complete view of the product catalog to manage\
+        \ availability and pricing.\nSupports User Story 3 (Online Sweets and Savouries\
+        \ Ordering) by enabling admins to keep the customer-facing catalog accurate\
+        \ and up to date."
+      operationId: fetch_admin_catalog_api_retail_admin_catalog_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+      security:
+      - HTTPBearer: []
+    post:
+      tags:
+      - Retail Storefront
+      summary: Create Catalog Item
+      description: "API Endpoint to add a new item to the retail storefront catalog.\n\
+        Supports User Story 3 (Online Sweets and Savouries Ordering) by allowing\
+        \ admins to expand the product offering available to customers.\nLOCKED: Only\
+        \ users with a valid Admin token can access this."
+      operationId: create_catalog_item_api_retail_admin_catalog_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RetailItemCreate'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /api/retail/admin/catalog/{item_id}:
+    patch:
+      tags:
+      - Retail Storefront
+      summary: Edit Catalog Item
+      description: "API Endpoint to partially update an existing retail storefront\
+        \ item. Useful for price changes or toggling availability out-of-stock.\n\
+        Supports User Story 3 (Online Sweets and Savouries Ordering) by keeping the\
+        \ customer-facing catalog accurate with current prices and availability.\n\
+        Supports User Story 2 (Service Information Visibility) by ensuring the publicly\
+        \ visible product information stays up to date.\nLOCKED: Only users with a\
+        \ valid Admin token can access this."
+      operationId: edit_catalog_item_api_retail_admin_catalog__item_id__patch
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Item Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RetailItemUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/retail/admin/orders/archived:
+    get:
+      tags:
+      - Retail Storefront
+      summary: Fetch Archived Retail Orders
+      description: "Returns all archived retail orders for the admin Archive tab.\n\
+        Supports User Story 4 (Centralized Lead Tracking) by preserving the full\
+        \ historical order record for admin reference and invoice generation after\
+        \ orders are removed from the active dashboard."
+      operationId: fetch_archived_retail_orders_api_retail_admin_orders_archived_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+      security:
+      - HTTPBearer: []
+  /api/retail/admin/orders/{order_id}/details:
+    get:
+      tags:
+      - Retail Storefront
+      summary: Fetch Retail Order Details Admin
+      description: "Admin: full itemized order details for invoice generation.\nFulfills\
+        \ User Story 9 (Structured Delivery Information) by providing admin staff\
+        \ with the customer's complete delivery address, contact details, and itemized\
+        \ order breakdown, enabling accurate dispatch and invoice generation."
+      operationId: fetch_retail_order_details_admin_api_retail_admin_orders__order_id__details_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: order_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Order Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/retail/admin/orders/{order_id}/archive:
+    patch:
+      tags:
+      - Retail Storefront
+      summary: Archive Order
+      description: "Soft-deletes a retail order by hiding it from the active admin\
+        \ dashboard while retaining the full record for historical reference.\nSupports\
+        \ User Story 4 (Centralized Lead Tracking) by keeping the admin dashboard\
+        \ clean without permanently destroying order data."
+      operationId: archive_order_api_retail_admin_orders__order_id__archive_patch
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: order_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Order Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/retail/admin/walkin:
+    post:
+      tags:
+      - Retail Storefront
+      summary: Retail Walk In Order
+      description: "Admin: create a retail order on behalf of a walk-in or phone customer.\n\
+        Fulfills User Story 3 (Online Sweets and Savouries Ordering) by digitizing\
+        \ in-person retail transactions into the same system as online orders.\nFulfills\
+        \ User Story 13 (Walk-in Order Confirmation) by allowing staff to quickly\
+        \ register and confirm a walk-in customer's retail purchase without requiring\
+        \ them to use the online portal."
+      operationId: retail_walk_in_order_api_retail_admin_walkin_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RetailWalkInRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /api/retail/admin/orders:
+    get:
+      tags:
+      - Retail Storefront
+      summary: View All Retail Orders
+      description: "API Endpoint for the Admin Orders Dashboard. Supports filtering\
+        \ via query parameters: ?start_date=YYYY-MM-DD&status_filter=Pending\nFulfills\
+        \ User Story 4 (Centralized Lead Tracking) by providing a single source of\
+        \ truth for all retail orders and their current status.\nSupports User Story\
+        \ 6 (Event Load Visibility) by allowing date-range filtering to help planners\
+        \ understand order volumes across any given period.\nLOCKED: Only users with\
+        \ a valid Admin token can access this."
+      operationId: view_all_retail_orders_api_retail_admin_orders_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: start_date
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Start Date
+      - name: end_date
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: End Date
+      - name: status_filter
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Status Filter
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/retail/admin/production-batches:
+    post:
+      tags:
+      - Retail Storefront
+      summary: Create Retail Batch
+      description: "API Endpoint for Admins to group pending retail orders into a production\
+        \ batch. Cascades delivery dates to customers and returns an aggregated order\
+        \ summary.\nFulfills User Story 8 (Raw Material Aggregation) by aggregating\
+        \ items from multiple customer orders into one production unit, enabling efficient\
+        \ bulk preparation by the kitchen team.\nLOCKED: Only users with a valid Admin\
+        \ token can access this."
+      operationId: create_retail_batch_api_retail_admin_production_batches_post
+      security:
+      - HTTPBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductionBatchRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    get:
+      tags:
+      - Retail Storefront
+      summary: View All Batches
+      description: "API for Kitchen/Admin to view a high-level list of all production\
+        \ batches.\nFulfills User Story 8 (Raw Material Aggregation) by consolidating\
+        \ individual retail orders into production batches, giving the kitchen a single\
+        \ aggregated view of what needs to be prepared.\nSupports User Story 10 (Vendor\
+        \ Procurement Clarity) by exposing batch-level order revenue and aggregated\
+        \ item totals."
+      operationId: view_all_batches_api_retail_admin_production_batches_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: status_filter
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Status Filter
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/retail/admin/production-batches/{batch_id}:
+    get:
+      tags:
+      - Retail Storefront
+      summary: View Batch Details
+      description: "API for the Chef to view the full details of a production batch,\
+        \ including the aggregated order summary, chef's shopping list, and procurement\
+        \ cost.\nFulfills User Story 10 (Vendor Procurement Clarity) by providing\
+        \ the procurement team with a clear breakdown of what materials are needed\
+        \ for this batch and at what estimated cost, enabling efficient vendor negotiations."
+      operationId: view_batch_details_api_retail_admin_production_batches__batch_id__get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: batch_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Batch Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/retail/admin/production-batches/{batch_id}/status:
+    patch:
+      tags:
+      - Retail Storefront
+      summary: Update Batch Status Endpoint
+      description: "API to update a retail production batch status (e.g., Pending →\
+        \ In Production → Completed) and cascade the status update to the customers'\
+        \ orders.\nFulfills User Story 11 (Procurement Execution Admin) by giving\
+        \ the kitchen and operations team clear status control over each batch's lifecycle,\
+        \ ensuring procurement and production are synchronized."
+      operationId: update_batch_status_endpoint_api_retail_admin_production_batches__batch_id__status_patch
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: batch_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Batch Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BatchStatusUpdateRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/retail/admin/production-batches/{batch_id}/procurement:
+    patch:
+      tags:
+      - Retail Storefront
+      summary: Update Batch Procurement Endpoint
+      description: "API for the Chef to save or update the shopping list and procurement\
+        \ cost for a retail production batch.\nFulfills User Story 11 (Procurement\
+        \ Execution Admin) by enabling the team to document actual shopping requirements\
+        \ and vendor cost estimates per batch, keeping procurement decisions visible\
+        \ and trackable."
+      operationId: update_batch_procurement_endpoint_api_retail_admin_production_batches__batch_id__procurement_patch
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: batch_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Batch Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BatchProcurementUpdateRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/retail/my-addresses:
+    get:
+      tags:
+      - Retail Storefront
+      summary: Fetch My Past Addresses
+      description: "API Endpoint to fetch a unique list of a user's past delivery\
+        \ addresses, used to populate the checkout address dropdown.\nSupports User\
+        \ Story 3 (Online Sweets and Savouries Ordering) by making the checkout experience\
+        \ faster for repeat customers.\nSupports User Story 9 (Structured Delivery\
+        \ Information) by surfacing previously saved delivery addresses so customers\
+        \ can reuse accurate details.\nLOCKED: Requires valid user token."
+      operationId: fetch_my_past_addresses_api_retail_my_addresses_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+      security:
+      - HTTPBearer: []
+  /api/admin/agent/chat:
+    post:
+      tags:
+      - Admin Agent
+      summary: Chat
+      operationId: chat_api_admin_agent_chat_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /:
     get:
       summary: Home
@@ -435,6 +1623,121 @@ paths:
               schema: {}
 components:
   schemas:
+    AdminEstimationRequest:
+      properties:
+        lead_id:
+          type: integer
+          title: Lead Id
+        total_bill_amount:
+          type: number
+          title: Total Bill Amount
+        menu_data:
+          additionalProperties: true
+          type: object
+          title: Menu Data
+        payment_made:
+          type: boolean
+          title: Payment Made
+        amount_paid:
+          type: number
+          title: Amount Paid
+        payment_type:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Payment Type
+          default: Cash
+      type: object
+      required:
+      - lead_id
+      - total_bill_amount
+      - menu_data
+      - payment_made
+      - amount_paid
+      title: AdminEstimationRequest
+    AdminPaymentRequest:
+      properties:
+        amount_paid:
+          type: number
+          title: Amount Paid
+        payment_type:
+          type: string
+          title: Payment Type
+      type: object
+      required:
+      - amount_paid
+      - payment_type
+      title: AdminPaymentRequest
+    AdminWalkInRequest:
+      properties:
+        name:
+          type: string
+          title: Name
+        phone_number:
+          type: string
+          title: Phone Number
+        function_id:
+          type: integer
+          title: Function Id
+        dates_of_function:
+          items:
+            type: string
+          type: array
+          title: Dates Of Function
+      type: object
+      required:
+      - name
+      - phone_number
+      - function_id
+      - dates_of_function
+      title: AdminWalkInRequest
+    BatchProcurementUpdateRequest:
+      properties:
+        chef_shopping_list:
+          type: string
+          title: Chef Shopping List
+          default: ''
+        total_batch_cost:
+          type: number
+          title: Total Batch Cost
+          default: 0.0
+      type: object
+      title: BatchProcurementUpdateRequest
+    BatchStatusUpdateRequest:
+      properties:
+        status:
+          type: string
+          title: Status
+      type: object
+      required:
+      - status
+      title: BatchStatusUpdateRequest
+    CartItem:
+      properties:
+        catalog_item_id:
+          type: integer
+          title: Catalog Item Id
+        quantity:
+          type: number
+          title: Quantity
+      type: object
+      required:
+      - catalog_item_id
+      - quantity
+      title: CartItem
+    CateringPaymentRequest:
+      properties:
+        amount_paid:
+          type: number
+          title: Amount Paid
+        payment_type:
+          type: string
+          title: Payment Type
+          default: Gateway Payment
+      type: object
+      required:
+      - amount_paid
+      title: CateringPaymentRequest
     ChangePasswordRequest:
       properties:
         current_password:
@@ -448,6 +1751,43 @@ components:
       - current_password
       - new_password
       title: ChangePasswordRequest
+    ChatRequest:
+      properties:
+        message:
+          type: string
+          title: Message
+        session_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Session Id
+      type: object
+      required:
+      - message
+      title: ChatRequest
+    CheckoutRequest:
+      properties:
+        delivery_address:
+          type: string
+          title: Delivery Address
+        cart_items:
+          items:
+            $ref: '#/components/schemas/CartItem'
+          type: array
+          title: Cart Items
+        payment_made:
+          type: boolean
+          title: Payment Made
+          default: false
+        amount_paid:
+          type: number
+          title: Amount Paid
+          default: 0.0
+      type: object
+      required:
+      - delivery_address
+      - cart_items
+      title: CheckoutRequest
     EstimationRequest:
       properties:
         lead_id:
@@ -457,6 +1797,7 @@ components:
           type: number
           title: Total Bill Amount
         menu_data:
+          additionalProperties: true
           type: object
           title: Menu Data
         payment_made:
@@ -552,6 +1893,205 @@ components:
       - item_name
       - course_category
       title: NewItemRequest
+    ProcurementRequest:
+      properties:
+        shopping_list_text:
+          type: string
+          title: Shopping List Text
+        total_material_cost:
+          type: number
+          title: Total Material Cost
+        delivery_status:
+          type: string
+          title: Delivery Status
+          default: Pending
+      type: object
+      required:
+      - shopping_list_text
+      - total_material_cost
+      title: ProcurementRequest
+    ProcurementUpdateRequest:
+      properties:
+        shopping_list_text:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Shopping List Text
+        total_material_cost:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Total Material Cost
+        delivery_status:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Delivery Status
+      type: object
+      title: ProcurementUpdateRequest
+    ProductionBatchRequest:
+      properties:
+        start_date:
+          type: string
+          title: Start Date
+        end_date:
+          type: string
+          title: End Date
+        target_delivery_date:
+          type: string
+          title: Target Delivery Date
+        total_batch_cost:
+          type: number
+          title: Total Batch Cost
+          default: 0.0
+      type: object
+      required:
+      - start_date
+      - end_date
+      - target_delivery_date
+      title: ProductionBatchRequest
+    RetailItemCreate:
+      properties:
+        category:
+          type: string
+          title: Category
+        sku_code:
+          type: string
+          title: Sku Code
+        item_name:
+          type: string
+          title: Item Name
+        description:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Description
+          default: ''
+        price:
+          type: number
+          title: Price
+        unit_measure:
+          type: string
+          title: Unit Measure
+        image_base64:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Image Base64
+        is_available:
+          type: boolean
+          title: Is Available
+          default: true
+      type: object
+      required:
+      - category
+      - sku_code
+      - item_name
+      - price
+      - unit_measure
+      title: RetailItemCreate
+    RetailItemUpdate:
+      properties:
+        category:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Category
+        sku_code:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Sku Code
+        item_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Item Name
+        description:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Description
+        price:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Price
+        unit_measure:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Unit Measure
+        image_base64:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Image Base64
+        is_available:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Is Available
+      type: object
+      title: RetailItemUpdate
+    RetailPaymentRequest:
+      properties:
+        amount_paid:
+          type: number
+          title: Amount Paid
+        payment_type:
+          type: string
+          title: Payment Type
+          default: Gateway Payment
+      type: object
+      required:
+      - amount_paid
+      title: RetailPaymentRequest
+    RetailStatusUpdateRequest:
+      properties:
+        status:
+          type: string
+          title: Status
+      type: object
+      required:
+      - status
+      title: RetailStatusUpdateRequest
+    RetailWalkInRequest:
+      properties:
+        name:
+          type: string
+          title: Name
+        phone_number:
+          type: string
+          title: Phone Number
+        delivery_address:
+          type: string
+          title: Delivery Address
+        cart_items:
+          items:
+            $ref: '#/components/schemas/CartItem'
+          type: array
+          title: Cart Items
+        payment_made:
+          type: boolean
+          title: Payment Made
+          default: false
+        amount_paid:
+          type: number
+          title: Amount Paid
+          default: 0.0
+        delivery_date:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Delivery Date
+      type: object
+      required:
+      - name
+      - phone_number
+      - delivery_address
+      - cart_items
+      title: RetailWalkInRequest
     SignupRequest:
       properties:
         name:
@@ -589,6 +2129,9 @@ components:
         is_available:
           type: boolean
           title: Is Available
+        image_base64:
+          type: string
+          title: Image Base64
       type: object
       title: UpdateItemRequest
     UpdateMenuRequest:
@@ -597,6 +2140,7 @@ components:
           type: number
           title: Total Bill Amount
         menu_data:
+          additionalProperties: true
           type: object
           title: Menu Data
       type: object
@@ -636,6 +2180,11 @@ components:
         type:
           type: string
           title: Error Type
+        input:
+          title: Input
+        ctx:
+          type: object
+          title: Context
       type: object
       required:
       - loc
