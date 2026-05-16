@@ -4,6 +4,14 @@
 A catering management web application built with Vue 3 and Tailwind CSS, supporting customer and admin workflows.
 
 ---
+## Team Members
+
+PRASANNA PHANINDRAN S (22f1000322)
+NITYA SHARMA (23f3003687)
+RITWIK TRIVEDI (22f1000120)
+VIJAYAKUMAR K (21f1004356)
+
+
 
 ## Overview
 
